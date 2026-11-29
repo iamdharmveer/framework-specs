@@ -42,6 +42,19 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.15 (2026-12-08) — GAP-2026-11-28-RELEASE1-PART2 rev 2 (owner rulings O-1..O-5, 2026-11-28). NEW Cluster R1B:
+      bc_rekey_refresh (K1 — a re-key / R5b / terminal key decision refreshes key / correct_option / answer, key_smiles,
+      key_inchikey, clone_check.fingerprint.keys, key_set_size; distractor records and concept never changed;
+      rekey_refresh recorded), r1b_deciding_rule_findings (K2 — G-DECIDING-RULE / G-RULE-LEAK, soft pre-review gates in
+      qg_item_gates), r1b_solver_doubt (each solver's single_answer 'no', contested selectivity, rule_scope
+      out_of_scope and D-SECOND-ANSWER / D-AMBIGUOUS / D-RULE-SCOPE / D-KEY-WRONG evidence reach the adjudicator, with
+      the author's deciding_rule), bc_open_findings / r1b_finding_codes (K3 — open findings with codes, footer names
+      them), bc_delivery_verdict(_line) and paper_clean_findings (K5, LAW-PRINT-2). BV_BRIEF_ADJUDICATOR,
+      BV_BRIEF_REVIEWER and BV_BRIEF_REVIEWER_R3 gain the ratio sentence (a ratio-only key is not a single answer);
+      BV_BRIEF_VISION, BV_BRIEF_REVIEWER and BV_BRIEF_REVIEWER_R3 gain the scheme sentence (K4: every drawn molecule
+      in one reaction SMILES). bc_version_record: a version the adjudicator called two-answer is never confirmed (R5b).
+      bc_review_record: an adjudicated / re-keyed key disclosed for another reason is 'clean (adjudicated)'. No new
+      stop, loop, review round, terminal, hard gate or state.
     v2.14 (2026-12-04) — GAP-2026-11-26-RENDER-PARITY (owner rulings RP-A..RP-H, 2026-11-26). NEW Cluster RPAR
       (LAW-PRINT-1): stem_record (one structured stem: lead, stem_lines, closing ask, position — the record and the
       printed block are composed by one function; no line = the legacy fields, byte-identical), safe_stem_lines (the
@@ -234,6 +247,10 @@ import re
 BLUEPRINT_CORE_VERSION = '2.6'
 
 __all__ = [
+    # release 2026.12.08 — Cluster R1B
+    "bc_rekey_refresh", "bc_permute_refresh", "r1b_deciding_rule_findings", "r1b_amber_lines", "r1b_solver_doubt", "bc_open_findings",
+    "r1b_finding_codes", "bc_delivery_verdict", "bc_delivery_verdict_line", "paper_clean_findings",
+    "DECIDING_RULE_TAGS", "R1B_KEY_DOUBT_CODES", "R1B_RATIO_SENTENCE", "R1B_SCHEME_SENTENCE", "R1B_PAPER_MARKERS",
     "AllocationError",
     "PlacementError",
     "min_possible_adjacent",
@@ -9159,6 +9176,74 @@ def _bc_self_test(check):
         else:
             ends.add('UNBOUNDED')
     check('bc_bounded_random_walk', 'UNBOUNDED' not in ends and ends <= {'settled', 'disclosed', 'no_model', 'stop'})
+    # release 2026.12.08 (T1, GAP-2026-11-28-RELEASE1-PART2): 300 seeded trials over structure options with a
+    # selectivity decision and no deciding_rule; adjudications with single_answer yes / "no: ratio", contested solvers,
+    # re-keys to random positions, hostile figure reads — every trial ends settled / disclosed / no_model inside the
+    # round budget, and every settled re-keyed entry names the delivered key (or no key structure)
+    _rg2 = _rnd.Random(20261128)
+    _osm = {'A': 'CC(O)CCC', 'B': 'CCC(O)CC', 'C': 'CC(=O)CCC', 'D': 'CC(O)CC'}
+    ends2, bad_key2 = set(), []
+
+    def _R2(left_k):
+        o = {}
+        for k in (1, 2, 3):
+            o[f'grader_{k}'] = G(_rg2.choice(L), k)
+            a = _rg2.choice([1, 2, 2, 2, 3, 4, None])
+            if a is not None:
+                o[f'solver_{k}'] = S(a, k, single=_rg2.choice(['yes', 'yes', 'no: ratio 70:30']),
+                                     sel=_rg2.choice(['clean', 'clean', 'contested: ratio dependent']))
+        o['vision_1_1'] = {'result': {'smiles': _rg2.choice(['CC(O)CCC', 'C', 'CCO>>CC=O'])}, 'sha256': 'v1',
+                           'context': 'fresh'}
+        return o
+    for _trial in range(300):
+        en = {'stem_text': f'Predict the major product {_trial}.', 'option_texts': [], 'organic': True, 'qtype': 'mcq',
+              'option_smiles': dict(_osm), 'key': 2, 'key_smiles': 'CCC(O)CC', 'decisions_author': ['regioselectivity'],
+              'clone_check': {'fingerprint': {'keys': ['CCC(O)CC']}},
+              'distractor_mechanisms': ['regioisomer', 'over_reaction', 'under_reaction'],
+              'figure_dicts': [{'file': 'q1.png', 'smiles': 'CC(O)CCC>>CC(=O)CCC', 'stereo_mode': 'abs'}],
+              'figure_files': ['q1.png']}
+        _tg = _rg2.choice(['Hard', 'Medium', None])
+        left = BV_MAX_ROUNDS
+        _vc = lambda a, b, m: {'match': _rg2.choice([True, True, False, None])}
+        _fp = lambda fd: {'identity_ok': True, 'gates_ok': True,
+                          'vision_ok': any(r.get('match') is True for r in fd.get('vision_reads') or []), 'missing': []}
+        for _step in range(80):
+            rr_ = bc_apply(en, _tg, L, {}, 2, rounds_left=left, vision_compare=_vc, figure_proof=_fp)
+            en = rr_['entry']
+            act = rr_['action']
+            if act in ('settled', 'disclosed', 'no_model', 'stop'):
+                ends2.add(act)
+                _kv2 = en.get('key_votes') or {}
+                if act != 'no_model' and _kv2.get('rekeyed_from') is not None:
+                    _dk2 = bc_canon_key(_kv2.get('decided_key'))
+                    _want = _r1b_pos_smiles(en).get(_dk2)
+                    if en.get('key_smiles') not in (None, _want) or (_want is None and 'key_smiles' in en):
+                        bad_key2.append(_trial)
+                break
+            if act == 'grade':
+                en = bc_apply(en, _tg, L, {}, 2, results=_R2(left), rounds_left=left - 1, vision_compare=_vc,
+                              figure_proof=_fp)['entry']
+                left -= 1
+            elif act == 'adjudicate':
+                en = bc_apply(en, _tg, L, {}, 2, results=A(_rg2.choice(BC_ADJ_VERDICTS), _rg2.choice([1, 2, 3, 4]),
+                              conf=_rg2.choice(['high', 'medium', 'low']), single=_rg2.choice(['yes', 'no: ratio 70:30'])),
+                              rounds_left=left - 1, vision_compare=_vc, figure_proof=_fp)['entry']
+                left -= 1
+            elif act == 'rewrite':
+                en = dict(en, stem_text=en['stem_text'] + 'r')
+            elif act == 'recount':
+                en = bc_apply(en, _tg, L, {}, 2, results=R(bands=tuple(_rg2.choice(L) for _ in range(3)),
+                              answers=(None, None, None)), rounds_left=left - 1, vision_compare=_vc,
+                              figure_proof=_fp)['entry']
+                left -= 1
+            elif act == 'permute':
+                ends2.add('PERMUTE_ON_STRUCTURES')
+                break
+            elif act == 'restore':
+                en = dict(en, **{k: v for k, v in rr_['restore']['entry'].items() if k != 'bv'})
+        else:
+            ends2.add('UNBOUNDED')
+    check('r1b_bounded_random_walk', ends2 and ends2 <= {'settled', 'disclosed', 'no_model'} and not bad_key2)
 
 
 def _ld_synthetic_ladder(labels=('Easy', 'Medium', 'Hard'), n=100, seed=7, noise=0.6, scope='s'):
@@ -9985,6 +10070,165 @@ def _r29_self_test(check):
           and levers_for('general') == LD_LEVERS and lever_to_apply('general') is None)
     # G13 — the stamp is the release that ran
     check('r29_op_release_stamp', OP_RELEASE >= '2026.11.29')
+
+
+def _r1b_self_test(check):
+    """Cluster R1B self-tests (release 2026.12.08)."""
+    import copy as _cp
+    # ── K1 ──
+    base = {'qtype': 'mcq', 'organic': True, 'key': 2, 'concept': 'C-ALC-OX',
+            'option_smiles': {'A': 'CC(O)CCC', 'B': 'CCC(O)CC', 'C': 'CC(=O)CCC', 'D': 'CC(O)CC'},
+            'key_smiles': 'CCC(O)CC', 'key_inchikey': 'XXXXXXXXXXXXXX-YYYYYYYYYY-N',
+            'clone_check': {'fingerprint': {'keys': ['CCC(O)CC'], 'starting': []}},
+            'distractor_mechanisms': ['regioisomer', 'over_reaction', 'under_reaction'],
+            'distractor_pathways': ['p1', 'p2', 'p3']}
+    b0 = _cp.deepcopy(base)
+    r = bc_rekey_refresh(base, 3, 2, 'mcq')
+    check('rk_structure_rekey', r['key_smiles'] == 'CC(=O)CCC' and r['clone_check']['fingerprint']['keys'] == ['CC(=O)CCC']
+          and 'key_inchikey' not in r and r['key'] == 3 and r['distractor_mechanisms'] == b0['distractor_mechanisms']
+          and r['distractor_pathways'] == b0['distractor_pathways'] and r['concept'] == 'C-ALC-OX'
+          and r['rekey_refresh']['from'] == 2 and r['rekey_refresh']['to'] == 3 and base == b0)
+    t = dict(_cp.deepcopy(base), option_smiles={'A': 'CC(O)CCC', 'B': 'CCC(O)CC'})
+    rt = bc_rekey_refresh(t, 4, 2, 'mcq')
+    check('rk_text_option_target', 'key_smiles' not in rt and 'key_inchikey' not in rt
+          and rt['clone_check']['fingerprint']['keys'] == [] and rt['key'] == 4)
+    m = dict(_cp.deepcopy(base), qtype='msq', key=[1, 2], key_set_size=2)
+    rm = bc_rekey_refresh(m, [2, 4], [1, 2], 'msq')
+    check('rk_msq', 'key_smiles' not in rm and rm['clone_check']['fingerprint']['keys'] == ['CCC(O)CC', 'CC(O)CC']
+          and rm['key_set_size'] == 2 and rm['key'] == [2, 4])
+    rm3 = bc_rekey_refresh(dict(m), [1, 2, 4], [1, 2], 'msq')
+    check('rk_msq_size', rm3['key_set_size'] == 3)
+    check('rk_nat_noop', bc_rekey_refresh({'qtype': 'nat', 'key': 4.2}, 5.0, 4.2, 'nat') == {'qtype': 'nat', 'key': 4.2})
+    check('rk_same_key_noop', bc_rekey_refresh(base, 2, 2, 'mcq') is base)
+    check('rk_idempotent', bc_rekey_refresh(r, 3, 2, 'mcq') == r)
+    rs = bc_rekey_refresh(dict(_cp.deepcopy(base), key=3, key_smiles='CC(O)CCC'), 3, 3, 'mcq')
+    check('rk_restore_snapshot', rs.get('key_smiles') == 'CC(=O)CCC' and rs['rekey_refresh']['from'] == 1)
+    _st = {'qtype': 'mcq', 'key': 1, 'key_smiles': 'C[C@@H](O)[C@H](C)Cl',
+           'option_smiles': {'1': 'C[C@@H](O)[C@H](C)Cl', '2': 'C[C@H](O)[C@H](C)Cl', '3': 'C[C@@H](O)[C@@H](C)Cl',
+                             '4': 'C[C@H](O)[C@@H](C)Cl'}}
+    _rd = _qq_rdkit() is not None
+    if _rd:
+        _Chem = _qq_rdkit()
+        _alt = _Chem.MolToSmiles(_Chem.MolFromSmiles(_st['option_smiles']['1']), rootedAtAtom=5)
+    else:
+        _alt = 'unparsed-alt'
+    _st2 = dict(_st, key_smiles=_alt)                      # option 1 written another way (identity, not string)
+    _rs2 = bc_rekey_refresh(_st2, 4, 4, 'mcq')
+    check('rk_near_isomer_old_pos', (not _rd and _rs2 is _st2) or (_rd and _alt != _st['option_smiles']['1']
+                                                                    and _rs2.get('key_smiles') == _st['option_smiles']['4']
+                                                                    and _rs2['rekey_refresh']['from'] == 1))
+    check('rk_label_form', bc_rekey_refresh(dict(_cp.deepcopy(base), key='B', correct_option='(b)'), 3, 2,
+                                            'mcq')['correct_option'] == '(c)'
+          and bc_rekey_refresh(dict(_cp.deepcopy(base), key='B'), 3, 2, 'mcq')['key'] == 'C'
+          and bc_rekey_refresh(dict(_cp.deepcopy(base), key='2'), 4, 2, 'mcq')['key'] == '4'
+          and _r1b_label_like('iii', 2) == 'ii' and _r1b_label_like('(ii)', 4) == '(iv)')
+    check('rk_value_answer_untouched', bc_rekey_refresh(dict(_cp.deepcopy(base), answer='2-pentanol'), 3, 2,
+                                                        'mcq')['answer'] == '2-pentanol'
+          and bc_rekey_refresh(dict(_cp.deepcopy(base), answer='(b) (40%)'), 3, 2, 'mcq')['answer'] == '(b) (40%)'
+          and bc_rekey_refresh(dict(_cp.deepcopy(base), answer='(b)'), 3, 2, 'mcq')['answer'] == '(c)'
+          and bc_rekey_refresh(dict(_cp.deepcopy(base), key='(b) (40%)'), 3, 2, 'mcq')['key'] == 3
+          and _r1b_bare_label('B, D') and not _r1b_bare_label('option 2: 18') and not _r1b_bare_label(True))
+    _mq = dict(_cp.deepcopy(base), qtype='msq', key='B, D', key_set_size=2,
+               clone_check={'fingerprint': {'keys': ['CCC(O)CC', 'CC(O)CC']}})
+    _mqr = bc_rekey_refresh(_mq, [1, 3], [2, 4], 'msq')
+    check('rk_msq_string_form', _mqr['key'] == 'A, C' and bc_canon_key(_mqr['key'], 'msq') == [1, 3]
+          and _mqr['clone_check']['fingerprint']['keys'] == ['CC(O)CCC', 'CC(=O)CCC'])
+    _mqs = bc_rekey_refresh(dict(_mq, key=[1, 3]), [1, 3], [1, 3], 'msq')      # restored snapshot, stale structures
+    check('rk_msq_restore_snapshot', _mqs.get('rekey_refresh', {}).get('from') == [2, 4]
+          and _mqs['clone_check']['fingerprint']['keys'] == ['CC(O)CCC', 'CC(=O)CCC'] and _mqs['key'] == [1, 3])
+    _pt = {'qtype': 'mcq', 'key': 2, 'key_smiles': 'CCO', 'option_texts': ['a', 'b', 'c', 'd'],
+           'clone_check': {'fingerprint': {'keys': ['CCO']}}}
+    _ptr = bc_permute_refresh(_pt, [2, 3])
+    check('rk_permute_refresh', 'key_smiles' not in _ptr and _ptr['clone_check']['fingerprint']['keys'] == []
+          and _ptr['key'] == 2 and _ptr['rekey_refresh']['permuted'] == [2, 3] and _pt['key_smiles'] == 'CCO'
+          and bc_permute_refresh(_ptr, [2, 3]) is _ptr
+          and bc_permute_refresh({'qtype': 'mcq', 'key': 2, 'option_texts': ['a', 'b']}, [2, 1]) == {'qtype': 'mcq', 'key': 2,
+                                                                                                    'option_texts': ['a', 'b']}
+          and bc_permute_refresh(None, [1, 2]) is None and bc_permute_refresh(_pt, None) is _pt)
+    check('rk_never_raises', bc_rekey_refresh(None, 1, 2) is None and bc_rekey_refresh({'qtype': 'mcq'}, 'x', 2) == {'qtype': 'mcq'})
+    _keys = [k for row in series_registry_rows(series_registry_add({}, 'MOCK:M01', [dict(r, q='1')]))
+             for k in (row.get('keys') or [])]
+    check('rk_series_registry', _keys == ['CC(=O)CCC'])
+    _ids = op_key_ids(r)
+    check('rk_op_key_ids', (not _rd) or (_ids == {_op_ik('CC(=O)CCC')} and _op_ik('CCC(O)CC') not in _ids))
+    # ── K2 ──
+    it = {'organic': True, 'decisions_author': ['regioselectivity'], 'stem_text': 'Predict the major product.',
+          'option_texts': []}
+    check('dr_gate_missing', any(f.startswith('G-DECIDING-RULE') for f in r1b_deciding_rule_findings(it)))
+    check('dr_gate_keep_decision', 'keep that decision' in r1b_deciding_rule_findings(it)[0])
+    it2 = dict(it, deciding_rule={'rule': 'Markovnikov', 'why': 'more substituted cation'})
+    check('dr_gate_present', r1b_deciding_rule_findings(it2) == [])
+    check('dr_gate_nonorganic', r1b_deciding_rule_findings(dict(it, organic=False)) == [])
+    check('dr_gate_stereospecific', r1b_deciding_rule_findings(dict(it, decisions_author=['stereospecificity'])) == [])
+    check('dr_leak', any(f.startswith('G-RULE-LEAK') for f in r1b_deciding_rule_findings(
+        dict(it2, stem_lines=['I. the Markovnikov adduct forms']))))
+    check('dr_leak_rule_name_only', any(f.startswith('G-RULE-LEAK') for f in r1b_deciding_rule_findings(
+        dict(it, deciding_rule={'rule': 'Zaitsev (small base)', 'why': 'x'}, option_texts=['the Zaitsev alkene']))))
+    check('dr_leak_why_only_none', r1b_deciding_rule_findings(dict(it2, deciding_rule={'rule': 'Markovnikov',
+                                                                                       'why': 'Markovnikov cation'})) == [])
+    check('dr_not_hard', not r3_hard_gate('G-DECIDING-RULE: x') and not r3_hard_gate('G-RULE-LEAK: x'))
+    check('dr_amber_line', r1b_amber_lines(4, it) == [('AMBER', 'Q4: deciding-rule check still open (G-DECIDING-RULE) — '
+                                                                 'reviewed and delivered as it stands')]
+          and r1b_amber_lines(4, it2) == [] and r1b_amber_lines(4, None) == [])
+    check('dr_in_item_gates', any(f.startswith('G-DECIDING-RULE') for f in qg_item_gates(it)))
+    check('dr_not_to_solvers', 'deciding_rule' not in BV_GRADER_FIELDS)
+    _sv = [{'answer': 2, 'moves': [], 'assumptions': []},
+           {'answer': 2, 'single_answer': 'no: option 3 forms 30% (ratio 70:30)', 'rule_scope': 'out_of_scope',
+            'defects': [{'code': 'D-SECOND-ANSWER', 'evidence': 'ratio'}, {'code': 'D-NOTATION', 'evidence': 'x'}]},
+           {'answer': 2, 'selectivity_basis': 'contested: ratio dependent'}]
+    _aj = bc_adjudicator_job('5', it2, 2, _sv)
+    _rows2 = _aj['packet']['solvers']
+    check('ct_doubt_to_adjudicator', _rows2[1].get('single_answer', '').startswith('no:') and _rows2[1].get('rule_scope')
+          == 'out_of_scope' and [d['code'] for d in _rows2[1].get('defects') or []] == ['D-SECOND-ANSWER']
+          and _rows2[2].get('selectivity_basis', '').startswith('contested') and set(_rows2[0]) == {'solver', 'answer',
+                                                                                                'moves', 'assumptions'})
+    check('ct_rule_to_adjudicator', _aj['packet']['author'].get('deciding_rule', {}).get('rule') == 'Markovnikov'
+          and 'deciding_rule' not in bc_adjudicator_job('5', it, 2, _sv)['packet']['author'])
+    _plain = bc_adjudicator_job('5', {'stem_text': 's'}, 2, [{'answer': 2}])
+    check('ct_packet_unchanged_without_doubt', _plain['packet']['solvers'] == [{'solver': 'A', 'answer': 2, 'moves': [],
+                                                                               'assumptions': []}]
+          and 'deciding_rule' not in _plain['packet']['author'])
+    check('ct_brief_ratio', 'measured ratio' in BV_BRIEF_ADJUDICATOR and 'measured ratio' in BV_BRIEF_REVIEWER_R3
+          and 'measured ratio' in BV_BRIEF_REVIEWER_R3_FIG and 'measured ratio' in BV_BRIEF_REVIEWER)
+    _adj_no = {'verdict': 'author_correct', 'correct_answer': 2, 'single_answer': 'no: ratio 70:30',
+               'missing_condition': '', 'reason': 'ratio', 'confidence': 'high'}
+    _svk = [{'answer': 2}, {'answer': 2}, {'answer': 3}]
+    _kd = bc_key_decision(2, _svk, _adj_no)
+    check('ct_single_no_climbs', _kd['state'] == 'climb')
+    _vr = bc_version_record(1, 'sha', {}, 2, _kd, _svk, _adj_no, True)
+    _vr2 = bc_version_record(1, 'sha', {}, 2, _kd, _svk, dict(_adj_no, verdict='solver_correct', correct_answer=3), True)
+    _vr3 = bc_version_record(1, 'sha', {}, 2, _kd, _svk, dict(_adj_no, single_answer='yes'), True)
+    check('ct_r5b_excludes_two_answer', _vr['confirmed'] is False and _vr2['confirmed'] is False and _vr3['confirmed'] is True)
+    # ── K3 ──
+    _of = bc_open_findings({'finding_open': ['D-DISTRACTOR-WEAK (quorum): option 3', 'distractor not credible named by 2 of 3 reviewers: x',
+                                             'G-STEMFORM: y', 'D-DISTRACTOR-WEAK again']})
+    check('of_codes_parsed', _of[0]['code'] == 'D-DISTRACTOR-WEAK' and _of[2]['code'] == 'G-STEMFORM')
+    check('of_uncoded', _of[1]['code'] == 'UNCODED' and r1b_finding_codes(_of) == ['D-DISTRACTOR-WEAK', 'G-STEMFORM', 'UNCODED'])
+    check('of_absent_inert', bc_open_findings({}) == [] and bc_open_findings(None) == [])
+    _ln = bc_amber_lines(7, {'bv': {'amber': ['finding_open']}, 'open_findings': _of})
+    check('of_footer_line', any('reviewer finding still open after rung 2 (D-DISTRACTOR-WEAK, G-STEMFORM, UNCODED)' in t
+                                for _c, t in _ln))
+    _ln0 = bc_amber_lines(7, {'bv': {'amber': ['finding_open']}})
+    check('of_footer_legacy_byte_identical', any(t == 'Q7: reviewer finding still open after rung 2 — question kept, not '
+                                                     'replaced by text' for _c, t in _ln0))
+    # ── K5 ──
+    check('dv_clean_ship', bc_delivery_verdict({'chain_footer': {'amber': [], 'info': ['Q3: x']}}) == {'verdict': 'SHIP', 'qs': []}
+          and bc_delivery_verdict(None)['verdict'] == 'SHIP' and bc_delivery_verdict({})['verdict'] == 'SHIP')
+    _dv = bc_delivery_verdict({'chain_footer': {'amber': ['Q24: a', 'Q22: b', 'Q22: c'], 'info': ['Q3: i']}})
+    check('dv_disclosed', _dv == {'verdict': 'SHIP-WITH-DISCLOSURES', 'qs': [22, 24]})
+    check('dv_gate_line_no_q', bc_delivery_verdict({'chain_footer': {'amber': ['A-X: AMBER — ESCALATED items Q5 Q9']}})['qs'] == [5, 9]
+          and bc_delivery_verdict({'chain_footer': {'amber': ['Difficulty anchors: x']}}) == {'verdict': 'SHIP-WITH-DISCLOSURES', 'qs': []})
+    check('dv_line', bc_delivery_verdict_line(_dv) == 'DELIVERY VERDICT: SHIP-WITH-DISCLOSURES — check Q22, Q24 before sending'
+          and bc_delivery_verdict_line({'verdict': 'SHIP'}) == 'DELIVERY VERDICT: SHIP'
+          and bc_delivery_verdict_line({'verdict': 'SHIP-WITH-DISCLOSURES', 'qs': []}).endswith('check the delivery lines before sending')
+          and bc_delivery_verdict_line({'verdict': 'SHIP-WITH-DISCLOSURES', 'qs': list(range(1, 26))}).endswith('Q20 and 5 more before sending'))
+    _paras = ['Q.1 Which product forms?', '1. A', 'Q.2 Name the reagent.']
+    check('pc_clean_paper', paper_clean_findings(_paras, ['Q2: reviewer finding still open after rung 2 — question kept']) == [])
+    check('pc_marker_hit', [h['q'] for h in paper_clean_findings(['⚠️ Q3: something'], [])] == [None]
+          and paper_clean_findings(['Q.4 text P0 recorded'], [])[0]['q'] == 4)
+    check('pc_footer_text_hit', paper_clean_findings(['reviewer finding still open after rung 2 here'],
+                                                     ['Q9: reviewer finding still open after rung 2'])[0]['q'] == 9)
+    check('pc_never_raises', paper_clean_findings(None, None) == [] and paper_clean_findings([None, 3], [None]) == [])
 
 
 def self_test():
@@ -15177,6 +15421,7 @@ PYQ_IMAGE_ANALYSIS:
     _a3_self_test(check)                     # Cluster A3 (release 2026.11.28 — GAP-2026-11-21-A3-OMML-PARITY)
     _rpar_self_test(check)                   # Cluster RPAR (release 2026.12.04 — GAP-2026-11-26-RENDER-PARITY)
     _r29_self_test(check)                    # release 2026.11.29 — GAP-2026-11-22 (maths display + one difficulty scale)
+    _r1b_self_test(check)                    # Cluster R1B (release 2026.12.08 — GAP-2026-11-28-RELEASE1-PART2 rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -29017,6 +29262,26 @@ BV_BRIEF_GRADER = (
     "\"computation_generic\": <true|false>, \"concept\": <a short label of the concept tested>}. Open and look at "
     "every figure file named in item.figure_files (they are in <JOB_DIR>). Reply with ONE "
     "line: \"GRADE DONE\" or \"GRADE FAILED <reason>\".")
+# ════════════════════════════════════════════════════════════════════════════
+# CLUSTER R1B — release 2026.12.08 (GAP-2026-11-28-RELEASE1-PART2 rev 2): answer-key integrity (K1), debatable keys
+# (K2), auditable open findings (K3), delivery verdict and the clean paper (K5). Pure functions; never raise; inert
+# where their data is absent. No new stop, loop, review round or state.
+# ════════════════════════════════════════════════════════════════════════════
+R1B_KEY_FIELDS = ('key', 'correct_option', 'answer')           # the entry's own copies of the key (auditor key index)
+R1B_KEY_DOUBT_CODES = ('D-SECOND-ANSWER', 'D-AMBIGUOUS', 'D-RULE-SCOPE', 'D-KEY-WRONG')
+DECIDING_RULE_TAGS = ('chemoselectivity', 'regioselectivity', 'facial_selectivity')   # subset of DECISION_TAGS
+R1B_RULE_MIN_CHARS = 4
+R1B_RATIO_SENTENCE = (' A key that holds only as the major product of a measured ratio, or rests on a result the '
+                      'literature disputes, is not a single answer: write single_answer "no: <why>".')
+R1B_SCHEME_SENTENCE = (' If the image is a reaction scheme (it has an arrow), write one reaction SMILES '
+                       'reactants>agents>products holding every molecule drawn, once each (several arrows or rows: '
+                       'every drawn molecule, intermediates included), molecules on one side joined by \'.\'; put a '
+                       'reagent drawn as a structure in the middle; leave out reagents written as text and any \'?\' or '
+                       'letter that stands for an unknown.')
+R1B_PAPER_MARKERS = ('⚠️', 'ℹ️', '\U0001f7e9', 'SHIP-WITH-DISCLOSURES', 'P0 recorded',
+                     'G-RENDER-PARITY', 'LAW-BC-')
+R1B_VERDICT_QS_MAX = 20
+
 BV_BRIEF_REVIEWER = (
     "You are a FRESH BLIND REVIEWER of exam questions. You did not write them and you are not told the level any of "
     "them was written for. Read ONLY <JOB_DIR>/packet.json. It holds 'items' (each: 'q', 'item' — the question as a "
@@ -29030,8 +29295,9 @@ BV_BRIEF_REVIEWER = (
     "'principles' (distinct), 'speed_hack' with its 'shortcut', and 'negative' — what the solution needed, never "
     "aim at a band; (3) also name "
     "the band whose exemplars it most resembles; (4) for each file in its 'figures_to_read', transcribe the "
-    "structure it shows as ONE SMILES with stereochemistry exactly as drawn (read it from the image only); (5) check "
+    "structure it shows as ONE SMILES with stereochemistry exactly as drawn (read it from the image only)." + R1B_SCHEME_SENTENCE + " (5) check "
     "the item (MockReview S2-2): 'single_answer' \"yes\" or \"no: <which other option is also defensible and why>\"; "
+    + R1B_RATIO_SENTENCE.strip() + " "
     "'leak_or_paraphrase' \"none\" or what in the stem gives the answer away / which past question it paraphrases; "
     "'distractor_existence_and_class' for each wrong option \"<label>: <real species/value of the same class, wrong "
     "because ...>\" or \"<label>: NOT a credible distractor (<why>)\"; 'consistency_and_names' \"ok\" or the formula / "
@@ -29052,7 +29318,7 @@ BV_BRIEF_REVIEWER = (
 BV_BRIEF_VISION = (
     "You are a FRESH VISION READER. You never saw how this figure was made. Read ONLY <JOB_DIR>/packet.json: "
     "'figures' names ONE image file in <JOB_DIR> — open it and look at it. Transcribe the chemical structure it shows "
-    "as ONE SMILES string, with stereochemistry exactly as drawn (wedges, hashes, E/Z). Do not open any other file. "
+    "as ONE SMILES string, with stereochemistry exactly as drawn (wedges, hashes, E/Z)." + R1B_SCHEME_SENTENCE + " Do not open any other file. "
     "Write <JOB_DIR>/result.json as {\"smiles\": <the SMILES>, \"stereo_mode\": <abs|rel|rac|none>, \"notes\": <what "
     "was hard to read, or empty>}. Reply with ONE line: \"VISION DONE\" or \"VISION FAILED <reason>\".")
 BV_BRIEF_SOLVER = (
@@ -30337,6 +30603,8 @@ BV_BRIEF_ADJUDICATOR = (
     "\"correct_answer\": <option number 1-based, a list for multiple-select, or the value>, \"single_answer\": \"yes\" "
     "| \"no: <which other option is also defensible and why>\", \"missing_condition\": <the condition the stem must "
     "state for one answer to hold, or empty>, \"reason\": <one or two sentences>, \"confidence\": <high|medium|low>}. "
+    "A solver row may carry its doubt (single_answer, selectivity_basis, rule_scope, defects) and 'author' a "
+    "deciding_rule: judge them." + R1B_RATIO_SENTENCE + " "
     "'question_defective' = no option is right, two are defensible, or the stem cannot be solved as written. When "
     "the packet has 'claims' (defects ONE reviewer reported: code, where, evidence), check each against the question "
     "and also write \"claims\": [{\"code\": <the code>, \"confirmed\": true | false, \"reason\": <one sentence>}] — "
@@ -30586,12 +30854,16 @@ def bc_adjudicator_job(q, entry, author_key, solvers, labels=None, claims=None):
     sol = src.get('author_moves') or _qr.get('author_moves') or _do.get('moves') or None
     rows = []
     for i, s in enumerate([x for x in (solvers or []) if isinstance(x, dict)]):
-        rows.append({'solver': 'ABC'[i] if i < 3 else str(i + 1), 'answer': s.get('answer'),
-                     'moves': list(s.get('moves') or [])[:20], 'assumptions': list(s.get('assumptions') or [])[:6]})
+        rows.append(dict({'solver': 'ABC'[i] if i < 3 else str(i + 1), 'answer': s.get('answer'),
+                          'moves': list(s.get('moves') or [])[:20], 'assumptions': list(s.get('assumptions') or [])[:6]},
+                         **r1b_solver_doubt(s)))         # release 2026.12.08 (K2): absent evidence = row unchanged
     pk = {'item': it, 'proven_structures': prov,
           'author': {'answer': author_key, 'solution': list(sol) if isinstance(sol, (list, tuple)) else (sol or
                      'the author recorded no solution')},
           'solvers': rows}
+    _dr = src.get('deciding_rule')
+    if isinstance(_dr, dict) and str(_dr.get('rule') or '').strip():
+        pk['author']['deciding_rule'] = {'rule': str(_dr.get('rule'))[:60], 'why': str(_dr.get('why') or '')[:200]}
     _cl = [{'code': str(c.get('code')), 'where': str(c.get('where') or ''), 'evidence': str(c.get('evidence') or '')}
            for c in (claims or []) if isinstance(c, dict) and c.get('code')]
     if _cl:                                             # release 2026.11.24 (C1): single-report claims, verified here
@@ -30692,9 +30964,11 @@ def bc_version_record(rung, sha, entry, author_key, key_dec, solvers, adjudicati
     answers = [s.get('answer') for s in (solvers or []) if isinstance(s, dict) and s.get('answer') is not None]
     if kd.get('state') == 'settled':
         conf_key, confirmed = kd.get('decided_key'), True
-    elif adj.get('verdict') == 'author_correct':
+    elif adj.get('verdict') == 'author_correct' and not str(adj.get('single_answer') or '').lower().startswith('no'):
         conf_key, confirmed = author_key, True
-    elif adj.get('verdict') == 'solver_correct' and adj.get('correct_answer') is not None:
+    elif adj.get('verdict') == 'solver_correct' and adj.get('correct_answer') is not None \
+            and not str(adj.get('single_answer') or '').lower().startswith('no'):
+        # release 2026.12.08 (K2): a version the adjudicator called two-answer ('single_answer' no) is never confirmed
         conf_key, confirmed = adj.get('correct_answer'), True
     else:
         conf_key, confirmed = None, False
@@ -31332,6 +31606,13 @@ def _bc_settle(e, bvs, sha, kd, author_key, qt, tolerance, labs, ruler, tgt, m, 
         # R5a: the slot's planned format is recorded so the Axis-1 count (A-AXIS1) treats it as disclosed, not a defect
         e['bc_fallback'] = {'rung': 3, 'from_figure': any(bool((v.get('entry') or {}).get('figure_files'))
                                                           for v in (bvs.get('versions') or []) if isinstance(v, dict))}
+    if kd.get('certified_by') in ('rekey', 'disclosed'):
+        # release 2026.12.08 (K1): every key-dependent field follows the delivered key (no-op when nothing moved)
+        e = bc_rekey_refresh(e, dk, author_key, qt)
+        if kd.get('permuted'):
+            e = bc_permute_refresh(e, kd.get('permuted'))   # text options swapped: the key position kept, content moved
+    if bvs.get('finding_open'):
+        e['open_findings'] = bc_open_findings(bvs)      # release 2026.12.08 (K3): code + text, registry-carried
     kv = _bc_key_votes(bvs, author_key, dk, sha)
     e['key_votes'] = kv
     bvs['amber'] = sorted(set(amber))
@@ -31515,7 +31796,9 @@ def bc_review_record(entry, item_hash, round_no=None):
            'amber': list(bvs.get('amber') or []), 'content_sha': bvs.get('content_sha')}
     if kd.get('certified_by') in ('adjudicated', 'rekey', 'disclosed'):
         # the adjudicator decided the key: a solver's 'low' or 'contested' on the disputed text is the dispute itself
-        rec['selectivity_basis'] = rec['selectivity_basis'] if st == 'disclosed' or not str(
+        # release 2026.12.08: kept only on an R5b / terminal ('disclosed') key — an adjudicated / re-keyed key that is
+        # disclosed for ANOTHER reason (level off-slot, K-BAL) was decided by the adjudicator (A-REVIEW never voids it)
+        rec['selectivity_basis'] = rec['selectivity_basis'] if kd.get('certified_by') == 'disclosed' or not str(
             rec['selectivity_basis'] or '').lower().startswith('contested') else 'clean (adjudicated)'
         if st == 'settled' and str(rec.get('confidence') or '').lower() == 'low':
             rec['confidence'] = 'medium'
@@ -31566,7 +31849,9 @@ def bc_amber_lines(q, entry):
     if 'two_reviewers' in am:
         out.append(('AMBER', f"Q{q}: 2 of 3 reviewers available"))
     if 'finding_open' in am:
-        out.append(('AMBER', f"Q{q}: reviewer finding still open after rung 2 — question kept, not replaced by text"))
+        _ofc = r1b_finding_codes(e.get('open_findings')) if isinstance(e.get('open_findings'), list) else []
+        out.append(('AMBER', f"Q{q}: reviewer finding still open after rung 2"
+                             + (f" ({', '.join(_ofc)})" if _ofc else '') + " — question kept, not replaced by text"))
     if 'repeat' in am:
         out.append(('AMBER', f"Q{q}: within-paper repeat / key leak disclosed after rung 2"))
     if bvs.get('reopened_in_last_batch'):
@@ -33315,6 +33600,8 @@ def qg_item_gates(entry, key=None, top_band=False, context=None):
     # reviewed as it stands and render_mock_text repairs the region (t3_compile_lenient) with an AMBER line. Empty for
     # every item whose regions compile (byte-identical output for every earlier caller).
     out += math_compile_findings(entry if isinstance(entry, dict) else {})
+    # release 2026.12.08 (K2): G-DECIDING-RULE / G-RULE-LEAK — organic selectivity items only; soft (never a rung)
+    out += r1b_deciding_rule_findings(e)
     return out
 
 
@@ -33474,8 +33761,8 @@ BV_BRIEF_REVIEWER_R3 = (
     "them all from EASIEST to HARDEST for a well-prepared candidate within the exam's time — judge what the "
     "candidate must know and decide, never length or arithmetic — and write the labels in 'ranking'; when task is "
     "'count': write 'facets', 'moves', 'principles', 'speed_hack', 'shortcut', 'negative' with counting_rules "
-    "exactly; (3) for each file in 'figures_to_read' transcribe the structure as ONE SMILES exactly as drawn; (4) "
-    "review the item: " + R3_DEFECTS_TEXT + " (5) the solver fields. Measure with " + "'decision_rule'" + ". Do not "
+    "exactly; (3) for each file in 'figures_to_read' transcribe the structure as ONE SMILES exactly as drawn." + R1B_SCHEME_SENTENCE + " (4) "
+    "review the item: " + R3_DEFECTS_TEXT + R1B_RATIO_SENTENCE + " (5) the solver fields. Measure with " + "'decision_rule'" + ". Do not "
     "open any other file. Write <JOB_DIR>/result.json as {\"items\": {\"<q>\": {\"answer\": <option number 1-based, "
     "a list for multiple-select, or the value>, \"confidence\": <high|medium|low>, \"assumptions\": [{\"about\": "
     "<stereo|conditions|data|wording|other>, \"text\": <...>, \"changes_answer\": <true|false>}], \"ranking\": "
@@ -36789,6 +37076,385 @@ def lever_to_apply(family, used=None, salt=None):
     fam_first = [k for k in cand if not k.startswith('H')] or cand
     k = fam_first[int(_bv_sha([salt, family])[:8], 16) % len(fam_first)]
     return {'id': k, 'text': lv[k]}
+
+
+def _r1b_label_like(old, pos):
+    """The 1-based position `pos` written in the same form as the stored key value `old` (int, '3', 'C', 'c', '(c)',
+    'iii', '(iii)'); an unknown form -> the int position. Pure."""
+    if isinstance(old, bool) or not isinstance(pos, int):
+        return pos
+    if isinstance(old, int):
+        return pos
+    s = str(old).strip()
+    _roman = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii']
+    paren = s.startswith('(') and s.endswith(')')
+    core = s[1:-1].strip() if paren else s.rstrip('.').strip()
+    if core.isdigit():
+        out = str(pos)
+    elif core.lower() in _roman:                            # 'i' / 'v' are roman here: no exam has a 9th / 22nd option
+        out = _roman[pos - 1] if 1 <= pos <= 8 else str(pos)
+        out = out.upper() if core.isupper() else out
+    elif len(core) == 1 and core.isalpha():
+        out = chr((ord('A') if core.isupper() else ord('a')) + pos - 1) if 1 <= pos <= 26 else str(pos)
+    else:
+        return pos
+    return f'({out})' if paren else out
+
+
+def _r1b_bare_label(v):
+    """True for a bare key position / label: an int, '3', 'C', '(c)', 'c.', 'iii', or a list / comma list of them. Pure."""
+    if isinstance(v, bool):
+        return False
+    if isinstance(v, int):
+        return True
+    if isinstance(v, (list, tuple)):
+        return bool(v) and all(_r1b_bare_label(x) for x in v)
+    if not isinstance(v, str) or not v.strip():
+        return False
+    if ',' in v:
+        return all(_r1b_bare_label(x) for x in v.split(','))
+    return bool(_r3_re.fullmatch(r'\s*\(?\s*(\d{1,2}|[A-Za-z]|[ivxIVX]{1,4})\s*\)?\.?\s*', v))
+
+
+def _r1b_key_value(old, decided, qt='mcq'):
+    """`decided` (an int position or a sorted list of them) in the form of the stored `old` value ('B', '(b)', 'iii',
+    '2', 2; an MSQ list, or an MSQ string 'B, D'). The result always reads back (bc_canon_key) as `decided`; a form that
+    would not -> the canonical int / sorted list. Pure."""
+    if isinstance(decided, list):
+        if isinstance(old, (list, tuple)) and old:
+            nv = [_r1b_label_like(old[0], p) for p in decided]
+        elif isinstance(old, str) and ',' in old:
+            tok0 = old.split(',')[0].strip()
+            nv = ', '.join(str(_r1b_label_like(tok0, p)) for p in decided)
+        else:
+            nv = list(decided)
+    else:
+        nv = _r1b_label_like(old, decided)
+    return nv if bc_canon_key(nv, qt) == decided else decided
+
+
+def _r1b_pos_smiles(entry):
+    """{position: smiles} of the entry's option_smiles (labels read with _review_norm_key). Pure."""
+    osm = entry.get('option_smiles') if isinstance(entry.get('option_smiles'), dict) else {}
+    out = {}
+    for lab, smi in osm.items():
+        try:
+            p = _review_norm_key(lab)
+        except Exception:                                   # noqa: BLE001
+            p = None
+        if isinstance(p, int) and not isinstance(p, bool) and isinstance(smi, str) and smi.strip():
+            out[p] = smi
+    return out
+
+
+def _r1b_old_pos(entry, pos_smi, author_key, qt):
+    """The position(s) the record itself believes is the key: its key_smiles matched to exactly one option (exact
+    string, then full structure identity with stereo — never connectivity only); else the author's key. Pure."""
+    if qt == 'msq':
+        # the record's own key structures (clone_check.fingerprint.keys), each matched to exactly one option, first
+        fp = ((entry.get('clone_check') or {}).get('fingerprint') or {}) if isinstance(entry.get('clone_check'), dict) else {}
+        ks_l = [k for k in (fp.get('keys') or []) if isinstance(k, str) and k.strip()] if isinstance(fp, dict) else []
+        if ks_l and pos_smi:
+            pos = []
+            for k in ks_l:
+                hit = [p for p, s in pos_smi.items() if s == k]
+                if len(hit) != 1:
+                    pos = []
+                    break
+                pos.append(hit[0])
+            if pos and len(set(pos)) == len(pos):
+                return sorted(pos)
+        a = bc_canon_key(author_key, 'msq')
+        return a if isinstance(a, list) and a else None
+    ks = entry.get('key_smiles')
+    if isinstance(ks, str) and ks.strip() and pos_smi:
+        hit = [p for p, s in pos_smi.items() if s == ks]
+        if len(hit) == 1:
+            return hit[0]
+        if not hit:
+            try:
+                kid = structure_identity(ks, reperceive=False)
+            except Exception:                               # noqa: BLE001
+                kid = None
+            if kid is not None:
+                hit = []
+                for p, s in pos_smi.items():
+                    try:
+                        if structure_identity(s, reperceive=False) == kid:
+                            hit.append(p)
+                    except Exception:                       # noqa: BLE001
+                        pass
+                if len(hit) == 1:
+                    return hit[0]
+    a = bc_canon_key(author_key, qt)
+    return a if isinstance(a, int) and not isinstance(a, bool) else None
+
+
+def bc_rekey_refresh(entry, decided_key, author_key, qtype='mcq'):
+    """K1 — after a key decision that moved the key (re-key kept at its position, R5b, the terminal), every field
+    that names the key follows it: key / correct_option / answer (same written form), key_smiles, key_inchikey,
+    clone_check.fingerprint.keys, key_set_size (MSQ). distractor_mechanisms / distractor_pathways / concept are
+    NEVER changed (they describe the author's key; the auditor skips its key-relative checks for an entry carrying
+    rekey_refresh). Writes entry['rekey_refresh'] = {'from', 'to', 'fields'} only when it changes something.
+    NAT, no decided key, or a key already where the record says -> the entry unchanged. Idempotent. Pure; returns a
+    new dict when it changes anything; never raises."""
+    try:
+        if not isinstance(entry, dict):
+            return entry
+        qt = str(qtype or 'mcq').lower()
+        if qt == 'nat':
+            return entry
+        dk = bc_canon_key(decided_key, qt)
+        if qt == 'msq':
+            if not (isinstance(dk, list) and dk):
+                return entry
+        elif not isinstance(dk, int) or isinstance(dk, bool):
+            return entry
+        done = entry.get('rekey_refresh') if isinstance(entry.get('rekey_refresh'), dict) else None
+        if done is not None and done.get('to') == dk:
+            return entry                                    # already refreshed to this key
+        pos_smi = _r1b_pos_smiles(entry)
+        old = _r1b_old_pos(entry, pos_smi, author_key, qt)
+        if old is None or old == dk:
+            return entry
+        import copy as _c
+        e = _c.deepcopy(entry)
+        fields = []
+        _ak = bc_canon_key(author_key, qt)
+        for f in R1B_KEY_FIELDS:
+            # only a field that names the old / author key position is rewritten; 'answer' only when it is a bare
+            # position or label (a value or text answer such as '2-pentanol' is left exactly as written)
+            v = e.get(f)
+            if v is None or bc_canon_key(v, qt) not in (old, _ak) or (f == 'answer' and not _r1b_bare_label(v)):
+                continue
+            nv = _r1b_key_value(v, dk, qt)
+            if nv != v:
+                e[f] = nv
+                fields.append(f)
+        cc = e.get('clone_check') if isinstance(e.get('clone_check'), dict) else None
+        fp = cc.get('fingerprint') if cc is not None and isinstance(cc.get('fingerprint'), dict) else None
+        if qt == 'msq':
+            new_keys = [pos_smi[p] for p in dk if p in pos_smi]
+            for f in ('key_smiles', 'key_inchikey'):
+                if f in e:
+                    e.pop(f, None)
+                    fields.append(f)
+            if e.get('key_set_size') is not None and e.get('key_set_size') != len(dk):
+                e['key_set_size'] = len(dk)
+                fields.append('key_set_size')
+        else:
+            ns = pos_smi.get(dk)
+            new_keys = [ns] if ns else []
+            if ns:
+                if e.get('key_smiles') != ns:
+                    e['key_smiles'] = ns
+                    fields.append('key_smiles')
+            elif 'key_smiles' in e:
+                e.pop('key_smiles', None)
+                fields.append('key_smiles')
+            if 'key_inchikey' in e:                         # op_key_ids recomputes it from key_smiles
+                e.pop('key_inchikey', None)
+                fields.append('key_inchikey')
+        if fp is not None and list(fp.get('keys') or []) != new_keys:
+            fp['keys'] = list(new_keys)                     # never the old value: series_registry_add falls back to it
+            fields.append('clone_check.fingerprint.keys')
+        e['rekey_refresh'] = {'from': old, 'to': dk, 'fields': sorted(set(fields))}
+        return e
+    except Exception:                                       # noqa: BLE001 — never raises
+        return entry
+
+
+def bc_permute_refresh(entry, swap):
+    """K1 (permute path) — after R12 swapped the corrected option's TEXT into the planned key position, the key position
+    is unchanged but the key's content is the other option's: an answer structure recorded for the author's text
+    (key_smiles / key_inchikey / clone_check.fingerprint.keys — possible on a text-option item) no longer describes the
+    delivered key and is removed; rekey_refresh records it (the auditor then skips key-relative mechanism checks). No
+    such field -> the entry unchanged. Idempotent. Pure; never raises."""
+    try:
+        if not isinstance(entry, dict) or not (isinstance(swap, (list, tuple)) and len(swap) == 2):
+            return entry
+        done = entry.get('rekey_refresh') if isinstance(entry.get('rekey_refresh'), dict) else None
+        if done is not None and done.get('permuted') == list(swap):
+            return entry
+        fp = ((entry.get('clone_check') or {}).get('fingerprint') or {}) if isinstance(entry.get('clone_check'), dict) else {}
+        has_fp = isinstance(fp, dict) and bool(fp.get('keys'))
+        if not ('key_smiles' in entry or 'key_inchikey' in entry or has_fp):
+            return entry
+        import copy as _c
+        e = _c.deepcopy(entry)
+        fields = []
+        for f in ('key_smiles', 'key_inchikey'):
+            if f in e:
+                e.pop(f, None)
+                fields.append(f)
+        if has_fp:
+            e['clone_check']['fingerprint']['keys'] = []
+            fields.append('clone_check.fingerprint.keys')
+        e['rekey_refresh'] = {'from': int(swap[1]) if str(swap[1]).isdigit() else swap[1],
+                              'to': int(swap[0]) if str(swap[0]).isdigit() else swap[0],
+                              'permuted': list(swap), 'fields': sorted(fields)}
+        return e
+    except Exception:                                       # noqa: BLE001
+        return entry
+
+
+def r1b_deciding_rule_findings(entry):
+    """K2 (a) — G-DECIDING-RULE / G-RULE-LEAK on one organic item. Soft (not in R3_HARD_GATES): after
+    BC_PREREVIEW_TRIES the item is reviewed as it stands. [finding]. Pure; never raises."""
+    try:
+        e = entry if isinstance(entry, dict) else {}
+        if e.get('organic') is not True:
+            return []
+        dec = e.get('decisions_author')
+        tags = sorted({str(t).strip().lower() for t in (dec if isinstance(dec, (list, tuple, set)) else [])}
+                      & set(DECIDING_RULE_TAGS))
+        dr = e.get('deciding_rule') if isinstance(e.get('deciding_rule'), dict) else {}
+        rule = str(dr.get('rule') or '').strip()
+        out = []
+        if tags and not rule:
+            out.append(f"G-DECIDING-RULE: the answer rests on {', '.join(tags)}; keep that decision and record "
+                       f"deciding_rule {{rule, why}} naming the rule that decides it — a measured product ratio is "
+                       f"not a rule: if no named rule decides it, change the conditions so one does")
+        if rule:
+            name = rule.split('(', 1)[0].strip().casefold()
+            if len(name) >= R1B_RULE_MIN_CHARS:
+                texts = [e.get('stem_text'), e.get('stem_lead'), e.get('stem_closing_ask')]
+                for k in ('stem_lines', 'option_texts'):
+                    v = e.get(k)
+                    texts += list(v) if isinstance(v, (list, tuple)) else [v]
+                if any(name in str(t).casefold() for t in texts if t):
+                    out.append(f"G-RULE-LEAK: the stem or an option names the deciding rule ({rule}) — it gives the "
+                               f"answer away; keep it in deciding_rule only")
+        return out
+    except Exception:                                       # noqa: BLE001
+        return []
+
+
+def r1b_amber_lines(q, entry):
+    """K2 — the DeliveryFooter §LADDER-BC AMBER line a SETTLED organic question carries when its delivered record still
+    trips G-DECIDING-RULE / G-RULE-LEAK after the pre-review tries (it was reviewed and delivered as it stands):
+    [('AMBER', text)]; [] otherwise. Pure."""
+    codes = []
+    for f in r1b_deciding_rule_findings(entry):
+        c = f.split(':', 1)[0]
+        if c not in codes:
+            codes.append(c)
+    if not codes:
+        return []
+    return [('AMBER', f"Q{q}: deciding-rule check still open ({', '.join(codes)}) — reviewed and delivered as it stands")]
+
+
+def r1b_solver_doubt(s):
+    """K2 (d) — the key-doubt evidence one solver record carries, for the adjudicator packet: single_answer 'no: …',
+    selectivity_basis 'contested: …', rule_scope 'out_of_scope', and its defects in R1B_KEY_DOUBT_CODES. {} when it
+    carries none (the packet row is then byte-identical). Pure."""
+    s = s if isinstance(s, dict) else {}
+    out = {}
+    sa = str(s.get('single_answer') or '').strip()
+    if sa.lower().startswith('no'):
+        out['single_answer'] = sa[:300]
+    sb = str(s.get('selectivity_basis') or '').strip()
+    if sb.lower().startswith('contested'):
+        out['selectivity_basis'] = sb[:300]
+    if str(s.get('rule_scope') or '').strip().lower() == 'out_of_scope':
+        out['rule_scope'] = 'out_of_scope'
+    dfx = [{'code': str(d.get('code')), 'evidence': str(d.get('evidence') or '')[:300]}
+           for d in (s.get('defects') or []) if isinstance(d, dict)
+           and str(d.get('code') or '').strip().upper() in R1B_KEY_DOUBT_CODES]
+    if dfx:
+        out['defects'] = dfx[:4]
+    return out
+
+
+def bc_open_findings(bvs):
+    """K3 — [{'code', 'text'}] for every bv['finding_open'] string: code = its leading D-/G- code, else 'UNCODED'.
+    [] when there is none. Pure."""
+    b = bvs if isinstance(bvs, dict) else {}
+    out = []
+    for x in (b.get('finding_open') or []) if isinstance(b.get('finding_open'), list) else []:
+        t = str(x)[:200]
+        m = _r3_re.match(r'^([DG]-[A-Z0-9][A-Z0-9-]*)', t)
+        out.append({'code': m.group(1) if m else 'UNCODED', 'text': t})
+    return out
+
+
+def r1b_finding_codes(open_findings):
+    """The codes of open_findings, each once in order of first appearance, 'UNCODED' last. Pure."""
+    seen = []
+    for f in (open_findings or []):
+        c = str((f or {}).get('code') or 'UNCODED') if isinstance(f, dict) else 'UNCODED'
+        if c != 'UNCODED' and c not in seen:
+            seen.append(c)
+    if any((str((f or {}).get('code') or 'UNCODED') if isinstance(f, dict) else 'UNCODED') == 'UNCODED'
+           for f in (open_findings or [])):
+        seen.append('UNCODED')
+    return seen
+
+
+def bc_delivery_verdict(difficulty_state):
+    """K5 — {'verdict': 'SHIP' | 'SHIP-WITH-DISCLOSURES', 'qs': [question numbers named in AMBER lines]}. An
+    INFORMATIONAL line never changes the verdict; no chain_footer -> SHIP. Pure; never raises."""
+    try:
+        ds = difficulty_state if isinstance(difficulty_state, dict) else {}
+        cf = ds.get('chain_footer') if isinstance(ds.get('chain_footer'), dict) else {}
+        amber = [str(x) for x in (cf.get('amber') or []) if str(x).strip()] if isinstance(cf.get('amber'), list) else []
+        if not amber:
+            return {'verdict': 'SHIP', 'qs': []}
+        qs = sorted({int(m) for a in amber for m in _r3_re.findall(r'\bQ(\d{1,4})\b', a)})
+        return {'verdict': 'SHIP-WITH-DISCLOSURES', 'qs': qs}
+    except Exception:                                       # noqa: BLE001
+        return {'verdict': 'SHIP', 'qs': []}
+
+
+def bc_delivery_verdict_line(verdict):
+    """K5 — the one chat line: 'DELIVERY VERDICT: SHIP' or 'DELIVERY VERDICT: SHIP-WITH-DISCLOSURES — check Q<a>, Q<b>
+    before sending' (at most R1B_VERDICT_QS_MAX numbers, then 'and <k> more'). Pure."""
+    v = verdict if isinstance(verdict, dict) else {}
+    if v.get('verdict') != 'SHIP-WITH-DISCLOSURES':
+        return 'DELIVERY VERDICT: SHIP'
+    qs = [int(q) for q in (v.get('qs') or []) if isinstance(q, int)]
+    if not qs:
+        return 'DELIVERY VERDICT: SHIP-WITH-DISCLOSURES — check the delivery lines before sending'
+    head = ', '.join(f'Q{q}' for q in qs[:R1B_VERDICT_QS_MAX])
+    more = f' and {len(qs) - R1B_VERDICT_QS_MAX} more' if len(qs) > R1B_VERDICT_QS_MAX else ''
+    return f'DELIVERY VERDICT: SHIP-WITH-DISCLOSURES — check {head}{more} before sending'
+
+
+def paper_clean_findings(paragraph_texts, footer_lines):
+    """K5 (LAW-PRINT-2) — framework text found in the question paper: [{'para': i, 'q': <Q number or None>,
+    'what'}] for every paragraph that holds (i) a delivery-footer line (its 'Q<n>: ' prefix removed, >= 20 chars) or
+    (ii) a framework-only marker (R1B_PAPER_MARKERS). [] for a clean paper. Pure; never raises."""
+    out = []
+    try:
+        bodies = []
+        for ln in (footer_lines or []):
+            t = str(ln or '')
+            m = _r3_re.match(r'^\s*Q(\d{1,4})\s*:\s*(.*)$', t)
+            b = (m.group(2) if m else t).strip()
+            if len(b) >= 20:
+                bodies.append((b, int(m.group(1)) if m else None))
+        for i, p in enumerate(paragraph_texts or []):
+            s = str(p or '')
+            if not s.strip():
+                continue
+            hit = None
+            for mk in R1B_PAPER_MARKERS:
+                if mk in s:
+                    hit = ('marker', mk, None)
+                    break
+            if hit is None:
+                for b, q in bodies:
+                    if b in s:
+                        hit = ('footer', b[:60], q)
+                        break
+            if hit is not None:
+                qm = _r3_re.match(r'^\s*Q\.?\s*(\d{1,4})', s)
+                out.append({'para': i, 'q': hit[2] if hit[2] is not None else (int(qm.group(1)) if qm else None),
+                            'what': f'{hit[0]}: {hit[1]}'})
+    except Exception:                                       # noqa: BLE001
+        return out
+    return out
+
 
 
 if __name__ == '__main__':

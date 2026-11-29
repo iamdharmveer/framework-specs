@@ -1,34 +1,7 @@
-# Framework_DeliveryFooter v1.58.1 — Universal Delivery Footer (F1/F2) Contract
-# v1.58.1 — 2026-11-27 — release 2026.12.05: §8 wording only (registry lane 1 = input_tray view).
-# v1.58.0 — 2026-12-04 — GAP-2026-11-26-RENDER-PARITY (release 2026.12.04; with MockTestCreate v8.11): §LADDER-BC gains
-#   the G-RENDER-PARITY lines (batch_state['rpar_footer'], S13-2L.0). Disclosure only; the paper carries none.
-# v1.57.0 — 2026-11-22 — GAP-2026-11-21-A3-OMML-PARITY (release 2026.11.28; with MockTestCreate v8.7): §LADDER-BC gains
-#   the A3-TEXT line — a question STEP A3 bound to its delivered block after its one text-guard refusal (batch_state
-#   ['a3_footer'], collected at S13-2L.0). Disclosure only — STEP A3 never holds a paper on it.
-# v1.56.0 — 2026-11-21 — GAP-2026-11-21-MATH-TYPESET C-S15 + GAP-2026-11-21-FIGURE-NEED C-S6 (release 2026.11.27; with
-#   MockTestCreate v8.6, blueprint_core v2.12, audit_canonical v2.46): §LADDER-BC gains two question lines written by
-#   bc.p1_amber_lines when a question settles still tripping a SOFT Phase 1 gate after the pre-review tries ("maths
-#   written as text", "the figure restates the stem" — delivered with its figure); §LADDER-NF gains the A-TYPESET
-#   composition line (the paper's typeset-maths density in a strict subject against the exam's own profile).
-#   Disclosure only — no stop, no repair.
-# v1.55.0 — 2026-11-20 — GAP-2026-11-20-RUNG3-BIND-DEADLOCK (release 2026.11.26; with MockTestCreate v8.5): §LADDER-BC
-#   gains the F9 line (a rung-3 text replacement that kept its figure, delivered as reviewed); "replaced by a text
-#   question" is printed only for the TEXT fallback (bc.bc_is_text_fallback), never for a text / figure rebuild or an
-#   R5b figure version. Text only — no new field is composed by this contract.
-# v1.54.0 — 2026-11-19 — GAP-2026-11-19-S13-2F-LOOP + GAP-2026-11-19-FIGURE-LOSS (release 2026.11.25; with MockTestCreate
-#   v8.4): §LADDER-NF names the shape-mix disclosure (A-SHAPEMIX is a composition gate) and the plan relief; the figure
-#   floor and a moved figure grant are named. Text only — no new field is composed by this contract.
-# v1.53.0 — 2026-11-18 — GAP-2026-11-18-DIFFICULTY-AND-CORRECTNESS v4.1 (release 2026.11.24; with MockTestCreate v8.3):
-#   §2R gains the slot ledger, the S1 band swap, the paper level vs the real exam (E3), the E1 notice and the figure
-#   plan lines (final_assembly.bv_r31_lines); §LADDER-BC gains three question lines. Disclosure only — no stop.
-# v1.52.1 — 2026-11-17 — GAP-2026-11-17-FALLBACK-CASCADE (with MockTestCreate v8.1): one more chain line — a
-#   reviewer finding still open after rung 2 (the question is kept, never replaced by text). Disclosure only.
-# v1.52.0 — 2026-11-21 — GAP-2026-11-16-DIFFICULTY-YARDSTICK (Cluster R3; paired with MockTestCreate v8.0): §2R names
-#   the difficulty-mode, count-rule, paper-rule, void-placement and figure-share lines Create S13-2L.0 prints
-#   (final_assembly.bv_r3_report). Disclosure only — no line here stops a paper.
-# v1.51.1 — 2026-11-20 — GAP-2026-11-15-RUN-ANALYSIS (paired with MockTestCreate v7.3.1): §LADDER-BC names the line
-#   Create S13-2L.0 prints for a figure proof that fails at Final Assembly (S13-2P's P0 record; expected never) — the
-#   catalogue is complete again. No other change. Entry v1.51.0 moved to SPEC_HISTORY.md.
+# Framework_DeliveryFooter v1.59.0 — Universal Delivery Footer (F1/F2) Contract
+# v1.59.0 — 2026-12-08 — GAP-2026-11-28-RELEASE1-PART2 (release 2026.12.08; with MockTestCreate v8.13): §LADDER-BC — the
+#   open-finding line names its codes; the DELIVERY VERDICT line (SHIP / SHIP-WITH-DISCLOSURES). Chat and registry only.
+#   Entries v1.51.1–v1.58.1 moved to SPEC_HISTORY.md.
 ---
 
 ## §1 — FOOTER TYPES
@@ -1295,7 +1268,9 @@ verbatim by Create S13-6 / S13-9A and MockDeliver — never composed by this con
   ⚠️ Q<n>: a reviewer's correctness report (<codes>) got no adjudicator verdict                C1 (v1.53.0)
   ⚠️ Q<n>: planned as a figure question (blueprint figure target), delivered as text — <reason>   FG-3 (v1.53.0)
   ⚠️ Q<n>: 2 of 3 reviewers available                                                         minimum results (LAW-BC-4)
-  ⚠️ Q<n>: reviewer finding still open after rung 2 — question kept, not replaced by text      R3_FINDING_MAX_RUNG (v1.52.1)
+  ⚠️ Q<n>: reviewer finding still open after rung 2 (<codes>) — question kept, not replaced by text   R3_FINDING_MAX_RUNG
+     (<codes>: the open findings' codes, UNCODED last; registry question_index open_findings — v1.59.0)
+  ⚠️ Q<n>: deciding-rule check still open (G-DECIDING-RULE | G-RULE-LEAK) — reviewed and delivered as it stands  (v1.59.0)
   ⚠️ Q<n>: within-paper repeat / key leak disclosed after rung 2                              LAW-BC-2
   ⚠️ Q<n>: figure family without an answer engine — went from rung 2 to R5b (R10)             R10
   ⚠️ Q<n>: maths written as text (G-MATH-TYPESET <arms>)                                      Create S12-NEW-31 (v1.56.0;
@@ -1310,6 +1285,10 @@ verbatim by Create S13-6 / S13-9A and MockDeliver — never composed by this con
   ⚠️ Q<n>: label does not verify at Final Assembly — engine defect (LAW-BC-8, P0 recorded)    expected never
   ⚠️ Q<n>: figure proof failed at Final Assembly (<proofs>) — engine defect (LAW-BC-8, P0 recorded)   S13-2P (v1.51.1); expected never
   ⚠️ <gate>: AMBER — ESCALATED (LAW-BC-8 ...) items Q<a> ...                                  S13-2F escalation; expected never
+DELIVERY VERDICT (v1.59.0, LAW-PRINT-2): the handoff's first line after the title is "Delivery verdict: SHIP" or
+"Delivery verdict: SHIP-WITH-DISCLOSURES — check Q<a>, Q<b> before sending" (bc.bc_delivery_verdict over these lines:
+any AMBER line -> SHIP-WITH-DISCLOSURES; INFORMATIONAL lines never change it). Every line here lives in the chat and the
+registry only — never in the question paper (auditor A-PAPER-CLEAN warns if one is found there).
 Removed from the normal path (rendered only for a paper begun before Create v7.0): INFRA-CARRY, "independent review:
 round k", majority certification, last-resort and dispute-chain lines.
 ```

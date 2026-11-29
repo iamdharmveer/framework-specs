@@ -541,11 +541,19 @@ def transcription_confidence(objects, image_counts, reviewed=False):
 
 
 def readback_compare(intended_smiles, readback_smiles, stereo_mode='abs'):
-    """v3 (GAP-2026-11-10 G-12 F-12.3, G-VISION) — does a FRESH vision read-back of a RENDERED figure (a pass
-    that never saw the SMILES) equal the intended structure? Compared by standard InChI including stereo
+    """v4 (release 2026.12.08, GAP-2026-11-28-RELEASE1-PART2 K4) — does a FRESH vision read-back of a RENDERED figure (a
+    pass that never saw the SMILES) equal the intended structure? Compared by standard InChI including stereo
     layers ('abs'); for stereo_mode 'rel' the /m layer (absolute sense) is ignored; for 'rac' / 'mixture' /
     'none' only the connectivity + H layers are compared. Returns {'match': bool | None, 'why'} — None when
-    RDKit is unavailable or either SMILES does not parse (DORMANT: never a pass). Never raises."""
+    RDKit is unavailable or either SMILES does not parse (DORMANT: never a pass). Never raises.
+    v4: an intended REACTION SMILES (it holds '>', a scheme figure) is compared by its DRAWN MOLECULES, never by
+    arrow side: every molecule of the intended reaction (reactants, structure agents, products) must be found among
+    the molecules read back (the read-back pooled over '>' and '.'); an extra molecule read back (an intermediate the
+    canonical omits, another row of a panel, a text reagent written as a structure) is ignored. Missing molecule ->
+    False, unless the read-back has no '>' (read as one structure: inconclusive) or holds an unparseable component
+    -> None. A non-reaction intended SMILES takes the v3 path unchanged."""
+    if '>' in str(intended_smiles or ''):
+        return _readback_compare_reaction(intended_smiles, readback_smiles, stereo_mode)
     import importlib as _il
     try:
         Chem = _il.import_module('rdkit.Chem')
@@ -569,6 +577,61 @@ def readback_compare(intended_smiles, readback_smiles, stereo_mode='abs'):
             return '/'.join(parts)
         ok = layers(a) == layers(b)
         return {'match': ok, 'why': 'ok' if ok else f'read-back {b} != intended {a}'}
+    except Exception as e:                                    # noqa: BLE001
+        return {'match': None, 'why': f'error {type(e).__name__}'}
+
+
+def _rxn_molecules(smiles):
+    """Every molecule of a (reaction) SMILES: split on '>' then '.', blanks dropped. Pure."""
+    return [c.strip() for side in str(smiles or '').split('>') for c in side.split('.') if c.strip()]
+
+
+def _readback_compare_reaction(intended_smiles, readback_smiles, stereo_mode='abs'):
+    """K4 — the reaction path of readback_compare (molecule inclusion; see its docstring). Never raises."""
+    import importlib as _il
+    try:
+        Chem = _il.import_module('rdkit.Chem')
+        _il.import_module('rdkit.RDLogger').DisableLog('rdApp.*')
+    except Exception:                                        # noqa: BLE001
+        return {'match': None, 'why': 'rdkit unavailable'}
+    try:
+        def key(s):
+            m = Chem.MolFromSmiles(s)
+            if m is None:
+                return None
+            x = Chem.MolToInchi(m)
+            if not x:
+                return None
+            parts = x.split('/')
+            if stereo_mode in ('rac', 'mixture', 'none'):
+                parts = [p for p in parts if not p[:1] in ('b', 't', 'm', 's')]
+            elif stereo_mode == 'rel':
+                parts = [p for p in parts if not p[:1] in ('m', 's')]
+            return '/'.join(parts)
+        want = _rxn_molecules(intended_smiles)
+        if not want:
+            return {'match': None, 'why': 'intended reaction draws no molecule'}
+        wk = [key(s) for s in want]
+        if any(k is None for k in wk):
+            return {'match': None, 'why': 'unparseable intended reaction'}
+        got = _rxn_molecules(readback_smiles)
+        if not got:
+            return {'match': None, 'why': 'unparseable SMILES'}
+        gk = [key(s) for s in got]
+        pool = [k for k in gk if k is not None]
+        missing = []
+        for s, k in zip(want, wk):
+            if k in pool:
+                pool.remove(k)
+            else:
+                missing.append(s)
+        if not missing:
+            return {'match': True, 'why': 'ok'}
+        if '>' not in str(readback_smiles or ''):
+            return {'match': None, 'why': 'read back as one structure, not as a scheme'}
+        if any(k is None for k in gk):
+            return {'match': None, 'why': 'unparseable read-back component'}
+        return {'match': False, 'why': 'drawn molecule(s) not read back: ' + '.'.join(missing)[:200]}
     except Exception as e:                                    # noqa: BLE001
         return {'match': None, 'why': f'error {type(e).__name__}'}
 
@@ -821,6 +884,30 @@ def self_test():
         and readback_compare('C[C@H]1CC[C@@H](C)CC1', 'C[C@@H]1CC[C@H](C)CC1', 'rel')['match'] is True
         and readback_compare('xx', 'CC')['match'] is None) if rendered_counts('C') is not None
        else readback_compare('CC', 'CC')['match'] is None)
+    # release 2026.12.08 (K4): a scheme is compared by its drawn molecules, never by arrow side
+    _rx = rendered_counts('C') is not None
+    _fc = 'CC(C)(C)Cl.c1ccccc1>Cl[Al](Cl)Cl>CC(C)(C)c1ccccc1'
+    ck('fv_rxn_same', (readback_compare(_fc, _fc)['match'] is True) if _rx else readback_compare(_fc, _fc)['match'] is None)
+    if _rx:
+        ck('fv_rxn_order_free', readback_compare(_fc, 'c1ccccc1.ClC(C)(C)C>[Al](Cl)(Cl)Cl>c1ccc(C(C)(C)C)cc1')['match'] is True)
+        ck('fv_rxn_single_mol_none', readback_compare(_fc, 'CC(C)(C)c1ccccc1')['match'] is None)
+        ck('fv_rxn_all_molecules_without_arrow', readback_compare(_fc, 'CC(C)(C)Cl.c1ccccc1.Cl[Al](Cl)Cl.CC(C)(C)c1ccccc1')['match'] is True)
+        ck('fv_rxn_product_differs', readback_compare(_fc, 'CC(C)(C)Cl.c1ccccc1>Cl[Al](Cl)Cl>CC(C)c1ccccc1')['match'] is False)
+        ck('fv_rxn_placeholder_side', readback_compare('CC1=CCCC1>>', 'CC1=CCCC1>>')['match'] is True
+           and readback_compare('CC1=CCCC1>>', '>>CC1=CCCC1')['match'] is True)
+        ck('fv_rxn_agent_missing', readback_compare(_fc, 'CC(C)(C)Cl.c1ccccc1>>CC(C)(C)c1ccccc1')['match'] is False)
+        ck('fv_rxn_text_agent_ignored', readback_compare('CC(C)=O>>CC(C)O', 'CC(C)=O>[BH4-].[Na+]>CC(C)O')['match'] is True)
+        ck('fv_rxn_intermediate_ignored', readback_compare('CC(C)=O>>C=CC', 'CC(C)=O>>CC(O)C>>C=CC')['match'] is True
+           and readback_compare('CC(C)=O>>C=CC', 'CC(C)=O>>CC(O)C.C=CC')['match'] is True)
+        ck('fv_rxn_other_row_ignored', readback_compare('CC(C)=O>>CC(C)O', 'CC(C)=O>>CC(C)O.CCO>>CC=O')['match'] is True)
+        ck('fv_rxn_stereo_abs', readback_compare('C[C@H](O)CC>>C[C@H](Cl)CC', 'C[C@H](O)CC>>C[C@@H](Cl)CC')['match'] is False)
+        ck('fv_rxn_stereo_rac', readback_compare('C[C@H](O)CC>>C[C@H](Cl)CC', 'C[C@H](O)CC>>C[C@@H](Cl)CC', 'rac')['match'] is True)
+        ck('fv_rxn_unparseable_none', readback_compare(_fc, 'CC(C)(C)Cl.c1ccccc1>>XX(')['match'] is None)
+        ck('fv_rxn_bad_intended_none', readback_compare('XX(>>CC', 'CC>>CC')['match'] is None
+           and readback_compare('>>', 'CC>>CC')['match'] is None)
+        ck('fv_mol_path_unchanged', readback_compare('CCO', 'CCO>>CC=O')['match'] is None
+           and readback_compare('C[C@H](O)CC', 'CC[C@H](C)O')['match'] is True)
+    ck('fv_rxn_never_raises', isinstance(readback_compare(None, None), dict) and isinstance(readback_compare('C>>', None), dict))
 
     for m in msgs:
         print(m)

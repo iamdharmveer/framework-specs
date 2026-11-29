@@ -1,5 +1,59 @@
 # Changelog
 
+## 2026.12.08 — GAP-2026-11-28-RELEASE1-PART2 rev 2: answer-key integrity, debatable keys, auditable findings, scheme read-back, clean paper — every exam
+
+(over release 2026.12.07. Owner rulings O-1..O-5 (2026-11-26 / 2026-11-28): the paper carries only the questions (O-2);
+debatable keys prevented at writing, caught at review through existing mechanisms, no new reviewer code (O-3); never a
+new hard stop, every repeat bounded, no new review round (O-4); two delivered files unchanged (O-5). The GAP as first
+written was corrected before build (review doc GAP-2026-11-28-RELEASE1-PART2-REVIEW: 13 corrections) — chiefly: the
+ladder / counted modes every exam runs use BV_BRIEF_REVIEWER_R3, which never asked selectivity_basis; the reviewers'
+figure reads are vision reads there; scheme canonicals omit intermediates and other rows; the auditor's key index
+prefers the entry's own 'key'.)
+
+**Root causes.** (K1) a re-key wrote only answers[q]: key / correct_option, key_smiles, key_inchikey and
+clone_check.fingerprint.keys kept the author's key, so the final audit checked the wrong option and the series registry
+recorded an answer the paper never used. (K2) a ratio-only key reached the adjudicator without the reviewers' doubt and
+without a rule to judge it by, and R5b could restore a version the adjudicator had called two-answer; the S0-OP-6
+"raise a band" rule steered writers into selectivity. (K3) an open reviewer finding was delivered with no code in the
+footer and no trace in the registry. (K4) a scheme figure's reaction SMILES was parsed as ONE molecule — vision
+read-back always None, layout identity / gates always False — so no correct scheme figure could be proven. (K5) every
+paper was logged "SHIP", disclosures or not; nothing guarded the clean paper. (K6) Step 5 read a statement paragraph
+"A. … B. …" as an extra option.
+
+**Fix.** blueprint_core v2.15 Cluster R1B: bc_rekey_refresh at _bc_settle for a re-key / R5b / terminal key (distractor
+records and concept never changed; a key field is rewritten only when it names the old / author key, in its own form
+and always reading back as the delivered key; 'answer' only when a bare label; rekey_refresh recorded);
+bc_permute_refresh (a text-option permute drops an answer structure recorded for the author's text); G-DECIDING-RULE / G-RULE-LEAK (soft pre-review gates,
+BC_PREREVIEW_TRIES, never a rung; still open at settle -> one AMBER line, r1b_amber_lines); each solver's single_answer "no", contested selectivity, rule_scope out_of_scope and
+D-SECOND-ANSWER / D-AMBIGUOUS / D-RULE-SCOPE / D-KEY-WRONG evidence, and the author's deciding_rule, reach the
+adjudicator; the ratio sentence in BV_BRIEF_ADJUDICATOR, BV_BRIEF_REVIEWER and BV_BRIEF_REVIEWER_R3 (a ratio-only key
+-> single_answer "no" -> the existing ladder: fix, replace, fallback, terminal); bc_version_record never confirms a
+two-answer version; bc_review_record keeps 'contested' only on an R5b / terminal key; bc_open_findings + footer codes;
+bc_delivery_verdict / paper_clean_findings; the scheme sentence in BV_BRIEF_VISION, BV_BRIEF_REVIEWER and
+BV_BRIEF_REVIEWER_R3. figural_vision v4: a reaction intended SMILES is compared molecule by molecule (every drawn
+molecule found; extras ignored; read as one structure or an unparseable component -> None, never a redraw order).
+final_assembly v1.31.0: the r1b_amber_lines footer line (ladder / counted modes); QINDEX_OP_FIELDS += deciding_rule, open_findings, rekey_refresh; session_log verdict SHIP /
+SHIP-WITH-DISCLOSURES + disclosed_qs (a paper without an AMBER line: byte-identical entry); bc_figure_with_layout
+proves a reaction SMILES molecule by molecule. audit_canonical v2.49: A-DISTRACTOR skips record / c2 / c for a
+rekey_refresh question ((a), (b), (f) run) and names it; NEW A-PAPER-CLEAN (WARN only, not an item gate);
+_QQ_V590_FIELDS += the three fields. analyse_engine v1.10: statement_sequence_split (K6). handshake_audit: H-OPENF,
+H-PCLEAN. Framework_MockTestCreate v8.13 (S0-OP-6 wording, deciding_rule in the candidate record, S13-9 verdict line);
+Framework_DeliveryFooter v1.59.0; LAW_REGISTRY NEW LAW-PRINT-2.
+
+**Also.** Every route's read stayed inside SPEC-READ-GROWTH by moving Framework_DeliveryFooter entries v1.51.1-v1.58.1
+to SPEC_HISTORY.md (no baseline raised). audit_canonical AUDITOR_ID = v2.49. Step 5 golden set not run here (its
+artefact is not in the repository); K6 is inert unless the extras form a label sequence (st_* fixtures).
+
+**Bounds.** No new stop, loop, review round, terminal, hard gate or state (G1 grep over the diff: 0 additions). K1 once
+per key decision, idempotent; K2 gates 2 tries per rung (existing), contested keys climb the existing 4 rungs inside
+BV_MAX_ROUNDS = 12, ending in the existing adjudicated_disclosed terminal; K4 inside the existing figure ladder;
+K5 pure / WARN only; K6 once per question. CERT-CONTRACT cannot be newly triggered (disclosed items derive from findings).
+
+**Verification.** blueprint_core 1709/1709 (+49, incl. r1b_bounded_random_walk: 300 seeded trials, 145 re-keys, every
+end settled / disclosed, every re-keyed key structure = the delivered option), final_assembly 282/282 (+6),
+audit_canonical 702/702 (+5; rk_a_distractor_unrekeyed_fails_c2 is the 27e3eae regression proof), analyse_engine 335/335
+(+10), figural_vision 69/69 (+16), corpus_io 595/595, handshake 272 ok / 0 FAIL (+2).
+
 ## 2026.12.07 — GAP-2026-11-28-NUMBER-RANGES-EMPTY-LIST: Step 5 crash on a decimal-only percentage — every exam
 
 (over release 2026.12.06. Owner decision 2026-11-28: crash-only fix, byte-preserving; no new stop.)

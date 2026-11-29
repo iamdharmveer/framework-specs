@@ -9,10 +9,10 @@
     },
     "Framework_DeliveryFooter.md": {
       "end_sentinel": "```",
-      "lines": 1488,
-      "sha256": "9dab814b05469ffc116f1afb701ede84b0e81dc6f32a03ee41c130abe483a962",
-      "size_bytes": 95663,
-      "version_header": "# Framework_DeliveryFooter v1.58.1 — Universal Delivery Footer (F1/F2) Contract"
+      "lines": 1467,
+      "sha256": "d34e86eefe494d1562fffaca2467eeaaca6ad3ce20200c78b6319ef1215b7dce",
+      "size_bytes": 93327,
+      "version_header": "# Framework_DeliveryFooter v1.59.0 — Universal Delivery Footer (F1/F2) Contract"
     },
     "Framework_MockDeliver.md": {
       "end_sentinel": "# END OF Framework_MockDeliver v1.29.0",
@@ -37,10 +37,10 @@
     },
     "Framework_MockTestCreate.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
-      "lines": 15794,
-      "sha256": "e9ccbfb3766ca831e59a302ce80f884499b453d62ca2edcd7a659bb33fe53f16",
-      "size_bytes": 1115513,
-      "version_header": "# Framework_MockTestCreate v8.12"
+      "lines": 15800,
+      "sha256": "c91bb8c1dee8fae22362ccd3fc242ddca64c40b3a4b5d4450d1390d0a04de2e9",
+      "size_bytes": 1116067,
+      "version_header": "# Framework_MockTestCreate v8.13"
     },
     "Framework_MockTestExplain.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
@@ -177,9 +177,9 @@
     },
     "LAW_REGISTRY.json": {
       "end_sentinel": "}",
-      "lines": 1495,
-      "sha256": "1bb489525e76413f4f268615e7e85c8aa9eb2427fa5b70ac3d85885c6694d1ea",
-      "size_bytes": 138376,
+      "lines": 1514,
+      "sha256": "929052703ecdaf60c36fbf6b95b060d497df7018744a92eb40f47a82295c3f92",
+      "size_bytes": 140225,
       "version_header": "{"
     },
     "audit_callgraph.py": {
@@ -191,9 +191,9 @@
     },
     "audit_canonical.py": {
       "end_sentinel": "    main()",
-      "lines": 15230,
-      "sha256": "ea0f2db48a55e8b5f592f129c44e4121decb18b4e76f389681bac690eb9f264a",
-      "size_bytes": 934491,
+      "lines": 15315,
+      "sha256": "617d871a3000adbb2fa08415e2b6a935ac7e049c2d2cff21183a9b91180814cf",
+      "size_bytes": 940638,
       "version_header": "#!/usr/bin/env python3"
     },
     "audit_deep.py": {
@@ -233,9 +233,9 @@
     },
     "blueprint_core.py": {
       "end_sentinel": "    print(\"blueprint_core.py — shared allocation core. Run with --self-test.\")",
-      "lines": 36798,
-      "sha256": "8975630bbf1a9d6e4fc608b95438d098fdeaa81c92808154e6c410e9c2c92939",
-      "size_bytes": 2253790,
+      "lines": 37464,
+      "sha256": "f2936d6a33c8889bbe5d3b7ca183894a3f969f97be8516bff777bb0ddf727ade",
+      "size_bytes": 2296724,
       "version_header": "\"\"\""
     },
     "build_spec_manifest.py": {
@@ -289,9 +289,9 @@
     },
     "figural_vision.py": {
       "end_sentinel": "          \"Run with --self-test.\")",
-      "lines": 835,
-      "sha256": "889cfdd537a316e3037357fd1a082b28dd716b9dcc3c9b9626e745ee60a0cf04",
-      "size_bytes": 41224,
+      "lines": 922,
+      "sha256": "b7b6334b18d63f9a3ff522bca5d16d86f7d207107883ebc4f1b9d62370df16cb",
+      "size_bytes": 46916,
       "version_header": "#!/usr/bin/env python3"
     },
     "figure_types.py": {
@@ -303,9 +303,9 @@
     },
     "final_assembly.py": {
       "end_sentinel": "    print(\"final_assembly.py — Step 7 Final Assembly engine. Run with --self-test.\")",
-      "lines": 6108,
-      "sha256": "2a96a3ff0113554c14820dd294b80dc90063a3d346499eb09ef0b36751d09e5c",
-      "size_bytes": 425780,
+      "lines": 6191,
+      "sha256": "dd1ee688cafe9545e2c02630161d958ec78610f46821ad0b5870b8a5616e9279",
+      "size_bytes": 433142,
       "version_header": "\"\"\""
     },
     "frequency_xlsx.py": {
@@ -317,9 +317,9 @@
     },
     "handshake_audit.py": {
       "end_sentinel": "    print(__doc__)",
-      "lines": 2335,
-      "sha256": "a7f2b32fb9120ec45bfc9346f19972583ac93966b8596642c5224db5b74fa6d6",
-      "size_bytes": 197652,
+      "lines": 2341,
+      "sha256": "566d1b2f3b2929585702adb2398091a566711aeb4915d4626971aeea9e6f7ab7",
+      "size_bytes": 198518,
       "version_header": "#!/usr/bin/env python3"
     },
     "input_tray.py": {

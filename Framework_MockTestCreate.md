@@ -1,6 +1,6 @@
-# Framework_MockTestCreate v8.12
-# v8.12 — 2026-11-27 — release 2026.12.05 (GAP-2026-11-27-ATTACHMENT-INPUT-LANE): inputs read from /tmp/fw_inputs
-#   (Files + chat attachments, input_tray). Entry v8.11 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.13
+# v8.13 — 2026-11-28 — release 2026.12.08 (GAP-2026-11-28-RELEASE1-PART2 rev 2): deciding_rule (S0-OP-6, candidate
+#   record), S13-9 delivery verdict. Engines own K1-K6. Entry v8.12 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -259,7 +259,8 @@
   key (the correct option / value), key_smiles (the
   answer structure, when it is one), starting_smiles, reagents [...], species [{role: stem|scheme, id, smiles,
   stereo_mode}], declarations, irrelevance, ask_format, answer_kind, task_template, asked_reaction,
-  structure_named (a structure given by name only), chain, decisions_author. A field that does not apply is
+  structure_named (a structure given by name only), chain, decisions_author, deciding_rule {rule, why} (the
+  named rule a selectivity decision rests on; never printed, never shown to solvers). A field that does not apply is
   omitted, never invented; key_smiles and every option_smiles value are stereo-checked by C1 even when species
   does not list them:
     C1 STEM STEREO (organic) — bc.stem_stereo_gate: every stereo element of the stem, key and options drawn,
@@ -321,7 +322,8 @@
 ### S0-OP-6 — BAND OPERATORS (F-10.2; DR2, refill, last-resort generation)
 
   (v6.1: the operators for a NON-organic item are defined in S0-NF-3 — they replace "one inferential move".)
-  To RAISE a band: add a decision (chemo-, regio- or facial selectivity), add a controlling stereocentre,
+  To RAISE a band: add a decision (chemo-, regio- or facial selectivity that a named rule decides — record it in
+  deciding_rule; never a key that holds only by a measured ratio), add a controlling stereocentre,
   ask for the starting material or for A and B, tighten the distractors to near-isomers. To LOWER: remove a
   decision, or ask the forward product of one step. Operators are drawn from the exam's recipe (S0-OP-2), so
   they work for any exam and any subject (a non-organic item raises / lowers by one inferential move or one
@@ -14947,12 +14949,16 @@ if AUDIT_AVAILABLE:
   _bs9 = json.load(open(f'/home/claude/{EXAM}_M{N}_batch_state.json', encoding='utf-8'))
   _bs9['state'] = 'DELIVERED'
   json.dump(_bs9, open(f'/home/claude/{EXAM}_M{N}_batch_state.json', 'w', encoding='utf-8'), indent=2)
+  # v8.13 (release 2026.12.08, K5): the delivery verdict — SHIP-WITH-DISCLOSURES names the questions to check
+  import blueprint_core as bc
+  print(bc.bc_delivery_verdict_line(bc.bc_delivery_verdict(_bs9.get('difficulty_state'))))
   ```
 
   Print exactly this block (no question content — MANDATE 0), filling brackets:
 
   ```
   === MOCK [N] COMPLETE — Step 7 done ===
+  Delivery verdict: [the S13-9 'DELIVERY VERDICT:' line, its text after the colon]
   Delivered (2 files — always exactly these two, v5.91):
     • [ExamCode]_Mock[N]_Create.docx   — the mock paper            → Use locally
     • [ExamCode]_registry.json           — updated registry           → Replace in Project Files
@@ -15711,7 +15717,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.12
+# END OF Framework_MockTestCreate v8.13
 # Version: 5.8 | Date: 2026-07-04
 # (Full per-version rationale was RELOCATED 2026-07-31 to CHANGELOG.md, section
 #  'ARCHIVE — Framework_MockTestCreate' — that archive is authoritative for history.

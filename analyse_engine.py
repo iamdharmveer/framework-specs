@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""analyse_engine.py v1.9.1 — Step 5 (PYQExtract) shared extraction engine.
+"""analyse_engine.py v1.10 — Step 5 (PYQExtract) shared extraction engine.
+
+v1.10 (2026-11-28, GAP-2026-11-28-RELEASE1-PART2 K6; release 2026.12.08): extract_presorted moves a statement set
+  that the option detector read as EXTRA options ('A. … B. …' in one paragraph, or consecutive 'A. …' / 'B. …'
+  paragraphs, before the real options_count options) back to the stem (statement_sequence_split). Only when more
+  paragraphs than options_count were read, the extras form one label sequence from its first label, and the kept
+  options do not continue it; every other question is byte-identical. Never raises. Self-test st_*.
 
 v1.9.1 (2026-11-28, GAP-2026-11-28-NUMBER-RANGES-EMPTY-LIST; release 2026.12.07): extract_number_ranges no longer
   crashes when a variable collects no whole number (decimal-only percentage '2.5%', bare '₹,', missing stem): an
@@ -1419,6 +1425,68 @@ def _stem_line_pos(raw, options_count):
         return None
 
 
+_ST_ROMAN = ('i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii')
+_ST_LABEL_RE = re.compile(r'(?:^|\s)\(?([A-Za-z]{1,4})[.)](?=\s|$)')
+
+
+def _st_label_index(tok, style):
+    """The 1-based index of a statement label token in a style ('upper' A.., 'lower' a.., 'roman_u' I.., 'roman_l'
+    i..), or None. Pure."""
+    t = str(tok or '')
+    if style == 'upper':
+        return ord(t) - ord('A') + 1 if len(t) == 1 and 'A' <= t <= 'H' else None
+    if style == 'lower':
+        return ord(t) - ord('a') + 1 if len(t) == 1 and 'a' <= t <= 'h' else None
+    if style == 'roman_u':
+        return _ST_ROMAN.index(t.lower()) + 1 if t.isupper() and t.lower() in _ST_ROMAN else None
+    if style == 'roman_l':
+        return _ST_ROMAN.index(t) + 1 if t.islower() and t in _ST_ROMAN else None
+    return None
+
+
+def statement_sequence_split(options_raw, options_count):
+    """release 2026.12.08 (GAP-2026-11-28-RELEASE1-PART2 K6): how many LEADING option paragraphs are really the
+    question's statement set ('A. … B. …' in one paragraph, or 'A. …' / 'B. …' in consecutive paragraphs) and belong to
+    the stem. Non-zero only when options_count is a positive int, more paragraphs than options_count were read as
+    options, and the extras — the paragraphs before the last options_count — read in order as ONE label sequence that
+    starts at its first label (A, I, (a) or (i)), every extra opening with a label of it, at least 2 labels in strict
+    order, and the kept options do NOT continue that same sequence (six real options A-F with options_count 4 stay
+    options). Otherwise 0 (the question is unchanged). Pure; never raises."""
+    try:
+        if not isinstance(options_count, int) or isinstance(options_count, bool) or options_count <= 0:
+            return 0
+        raw = [str(x or '') for x in (options_raw or [])]
+        n_ex = len(raw) - options_count
+        if n_ex <= 0:
+            return 0
+        extras = raw[:n_ex]
+        m0 = _ST_LABEL_RE.match(extras[0].lstrip())
+        if not m0:
+            return 0
+        first = m0.group(1)
+        style = {'A': 'upper', 'a': 'lower', 'I': 'roman_u', 'i': 'roman_l'}.get(first)
+        if style is None:
+            return 0
+        nxt, count = 1, 0
+        for para in extras:
+            toks = [m.group(1) for m in _ST_LABEL_RE.finditer(para.strip())]
+            ms = _ST_LABEL_RE.match(para.strip())
+            if not ms or _st_label_index(ms.group(1), style) != nxt:
+                return 0                                    # every extra opens with the next label of the sequence
+            for tk in toks:
+                if _st_label_index(tk, style) == nxt:
+                    nxt += 1
+                    count += 1
+        if count < 2:
+            return 0
+        mk = _ST_LABEL_RE.match(raw[n_ex].strip())
+        if mk and (_st_label_index(mk.group(1), style) or 0) > 1:
+            return 0                                        # the kept options continue the same list: one option list
+        return n_ex
+    except Exception:                                       # noqa: BLE001
+        return 0
+
+
 def extract_presorted(doc, year, shift, paper_id, q_roles, options_count, multi_select,
                       marking_scheme=None):
     questions = []
@@ -1575,6 +1643,13 @@ def extract_presorted(doc, year, shift, paper_id, q_roles, options_count, multi_
                 _raw.append((stem_parts[-1], 'stem'))
             i += 1
 
+        # release 2026.12.08 (K6): a statement set read as extra options goes back to the stem, in order (the S-7 raw
+        # sequence _raw is untouched); every other question is byte-identical
+        _mv_st = statement_sequence_split(options_raw, options_count)
+        if _mv_st:
+            stem_parts += options_raw[:_mv_st]
+            del options[:_mv_st]
+            del options_raw[:_mv_st]
         full_stem  = ' '.join(stem_parts)
         clean_stem, note, note_found = extract_note_block(full_stem)
         blank_pos  = detect_blank_position(clean_stem)
@@ -5385,6 +5460,22 @@ def self_test():
                               ('4. A, B and C', 'opt')], 4) == 'before_figure'
           and _stem_line_pos([('A. x B. y C. z', 'stem'), ('1. a', 'opt')], 4) is None
           and _stem_line_pos(None, None) is None)
+    # release 2026.12.08 (K6): a statement set read as extra options moves to the stem — and only then
+    _ss = statement_sequence_split
+    _q39 = ['A. Pd/C, H2 (1 atm)\nB. NaBH4, ZnCl2\nC. LiAlH4\nD. BH3\u00b7Me2S', '1. Only A', '2. Only B and C',
+            '3. Only B, C and D', '4. Only A, B and D']
+    check('st_q39_one_paragraph', _ss(_q39, 4) == 1)
+    check('st_split_paragraphs', _ss(['A. Pd/C', 'B. NaBH4', '1. Only A', '2. Only B', '3. A and B', '4. None'], 4) == 2)
+    check('st_roman', _ss(['I. x is true', 'II. y is true', '(a) I only', '(b) II only', '(c) both', '(d) neither'], 4) == 2)
+    check('st_lower_paren', _ss(['(a) x (b) y (c) z', '1. a only', '2. b only', '3. a and b', '4. all'], 4) == 1)
+    check('st_not_sequence', _ss(['B. NaBH4', 'C. LiAlH4', '1. a', '2. b', '3. c', '4. d'], 4) == 0)
+    check('st_single_label', _ss(['A. only', '1. a', '2. b', '3. c', '4. d'], 4) == 0)
+    check('st_count_unknown', _ss(_q39, 0) == 0 and _ss(_q39, None) == 0 and _ss(_q39, True) == 0)
+    check('st_equal_count_inert', _ss(['1. a', '2. b', '3. c', '4. d'], 4) == 0 and _ss(['A. a', 'B. b'], 4) == 0)
+    check('st_same_list_continues_kept', _ss(['A. one', 'B. two', 'C. three', 'D. four', 'E. five', 'F. six'], 4) == 0
+          and _ss(['A. heat to 0 C. then B. cool', 'C. three', 'D. four', 'E. five', 'F. six'], 4) == 0
+          and _ss(['A. Pd/C', 'B. NaBH4', 'A. Only A', 'B. Only B', 'C. both', 'D. neither'], 4) == 2)
+    check('st_never_raises', _ss(None, 4) == 0 and _ss([None, 3, 'A. x'], 1) == 0)
     check('qstart_Q.1', detect_question_start('Q.1 What is x?') == 1)
     check('qstart_Q.10_two_digits', detect_question_start('Q.10') == 10)
     check('qstart_Q1.', detect_question_start('Q1.') == 1)
@@ -7815,7 +7906,7 @@ def self_test():
               and _w17t.rstrip('\n').split('\n')[-1][:len('FIGURE_STYLE_PROFILE: ')] == 'FIGURE_STYLE_PROFILE: '
               and 'MATH_TYPESET_PROFILE' not in _w7txt)
 
-    EXPECTED_CHECKS = 320  # v1.9.1 GAP-2026-11-28-NUMBER-RANGES-EMPTY-LIST: +7 (nr_* extractor never crashes, byte-identical); v1.8 GAP-2026-11-26-RENDER-PARITY S-7: +1 (statement-line position from the raw paragraph sequence); v1.7 GAP-2026-11-21-MATH-TYPESET: +4 (rows from docx, profiles sorted / skipping, chem subjects, section_rules round trip); v1.6 GAP-2026-11-11-NONORGANIC-MOCK-FIDELITY F-02: +3 (T-06 papers not year/shift, T-07 shifts unchanged, EC-12 legacy key); v1.4 GAP-2026-11-07-ORGANIC-DIFFICULTY-RULER: +1 (bank profile sha + blind grades); GAP-2026-11-07-MUTATION-FIXTURE-FS-ORDER: +1 (artefact lister injection point is live); v1.3 join ambiguity: +1; mutation-kill: +3 order fixtures (quality keys sorted, artefact first-in-sorted-order, typicality median); v1.2 release review: +10 (n, profile join, lexicon feed, exemplar rows, entity sets, measured leaks); (GAP-2026-11-03): +7 (item-rule ids, middle-value, quality fields, reader round-trip, common/pyq_mode, exemplar bank); 2026.11.02 pass-3: +2 fuzz fixtures (style-block line separators, list paper value); v1.1d: +1 extent guard (pass-2); v1.1c: +1 corrupt-docx skip (review #9); v1.1b: +2 section_rules round trips (style line, ask counts); v1.1: +43 FIGURE_STYLE_PROFILE (GAP-2026-11-02-QUESTION-AND-FIGURE-FIDELITY); GAP-2026-11-01 final review: +1 zero-PYQ PYQ_IMAGE_ANALYSIS key; +6 figure-type registry; v2.56: +50 style +13 mutation-kill +6 JAM +1 exam-class +3 threshold/window (GAP-2026-08-29-STYLE-FIDELITY §9.2)
+    EXPECTED_CHECKS = 330  # v1.10 GAP-2026-11-28-RELEASE1-PART2 K6: +10 (st_* statement set read as extra options moves to the stem, and only then); v1.9.1 GAP-2026-11-28-NUMBER-RANGES-EMPTY-LIST: +7 (nr_* extractor never crashes, byte-identical); v1.8 GAP-2026-11-26-RENDER-PARITY S-7: +1 (statement-line position from the raw paragraph sequence); v1.7 GAP-2026-11-21-MATH-TYPESET: +4 (rows from docx, profiles sorted / skipping, chem subjects, section_rules round trip); v1.6 GAP-2026-11-11-NONORGANIC-MOCK-FIDELITY F-02: +3 (T-06 papers not year/shift, T-07 shifts unchanged, EC-12 legacy key); v1.4 GAP-2026-11-07-ORGANIC-DIFFICULTY-RULER: +1 (bank profile sha + blind grades); GAP-2026-11-07-MUTATION-FIXTURE-FS-ORDER: +1 (artefact lister injection point is live); v1.3 join ambiguity: +1; mutation-kill: +3 order fixtures (quality keys sorted, artefact first-in-sorted-order, typicality median); v1.2 release review: +10 (n, profile join, lexicon feed, exemplar rows, entity sets, measured leaks); (GAP-2026-11-03): +7 (item-rule ids, middle-value, quality fields, reader round-trip, common/pyq_mode, exemplar bank); 2026.11.02 pass-3: +2 fuzz fixtures (style-block line separators, list paper value); v1.1d: +1 extent guard (pass-2); v1.1c: +1 corrupt-docx skip (review #9); v1.1b: +2 section_rules round trips (style line, ask counts); v1.1: +43 FIGURE_STYLE_PROFILE (GAP-2026-11-02-QUESTION-AND-FIGURE-FIDELITY); GAP-2026-11-01 final review: +1 zero-PYQ PYQ_IMAGE_ANALYSIS key; +6 figure-type registry; v2.56: +50 style +13 mutation-kill +6 JAM +1 exam-class +3 threshold/window (GAP-2026-08-29-STYLE-FIDELITY §9.2)
     # ── v1.6 F-02 (GAP-2026-11-11) — T-06 / T-07: papers, not (year, shift) pairs ──────────
     def _f02(qs):
         ent = [{'section': 'I', 'topic': 't', 'subtopic': 's'}]

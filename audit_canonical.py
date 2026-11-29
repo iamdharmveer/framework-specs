@@ -15,6 +15,11 @@
 # section_rules.md / subtopic_manifest.json / registry.json. The SAME script
 # audits any exam with valid Step 0/1/2 outputs.
 #
+# v2.49 — 2026-12-08 — GAP-2026-11-28-RELEASE1-PART2 rev 2 (release 2026.12.08; with blueprint_core v2.15,
+#   final_assembly v1.31.0): A-DISTRACTOR skips its key-relative checks (record count, c2, c) for a question whose
+#   record carries rekey_refresh (the mechanism record describes the author's key; (a), (b), (f) still run) and names
+#   it; NEW A-PAPER-CLEAN (WARN only, never an item finding — LAW-PRINT-2: framework text in the paper); _QQ_V590_FIELDS
+#   += deciding_rule, open_findings, rekey_refresh.
 # v2.48 — 2026-12-04 — GAP-2026-11-26-RENDER-PARITY (release 2026.12.04; with final_assembly v1.30.0, blueprint_core
 #   v2.14). --item-texts adds, per question, 'body' (the structure-preserving reading of the block's own paragraphs, table
 #   cells excluded), 'rows' (every table row as [{'t': cell reading, 'pic': bool}]) and 'pictures' (inline pictures in
@@ -5121,6 +5126,7 @@ def _qq_entry(src):
 
 _QQ_V590_FIELDS = ('ask_format', 'difficulty_obs', 'option_identities', 'entities', 'shape', 'scheme_grammar', 'fingerprint', 'concept', 'pattern_key', 'distractor_mechanisms', 'distractor_pathways', 'mechanism_family', 'class_word', 'stated_formula', 'stated_dbe', 'stated_rings', 'stated_stereocentres', 'given_smiles', 'reagents', 'reagent_unit_formula', 'stem_agents', 'named_entities', 'scheme_annotations', 'condition_vocab', 'trailing_placeholders', 'asked_placeholders', 'multi_step_lettered_allowed', 'pyq_phrase_states_constitution', 'key_set_size', 'ladder', 'stem_leak', 'consist', 'stereo_decl', 'review', 'quality_status', 'judge_input_sha256',
                    'subtopic_id', 'difficulty', 'difficulty_check', 'ca_range', 'stimulus_group_id', 'correct_option', 'key', 'answer',
+                   'deciding_rule', 'open_findings', 'rekey_refresh',   # v2.49 (release 2026.12.08): final_assembly v1.31.0
                    'figural_ask_type', 'slot_chain',     # v2.39: a DISCLOSED item's chain (final_assembly v1.15)
                    # v2.40 (GAP-2026-11-10): final_assembly v1.16 QINDEX_OP_FIELDS — the registry-only final audit reads them
                    'organic', 'organic_reason', 'chain', 'decisions_author', 'decisions_grader', 'grades', 'key_votes',
@@ -5781,6 +5787,7 @@ def gate_distractor(blocks, src):
     cm = _qq_cm(src)
     opts_by_q = _qq_options_by_q(src)
     bad, checked, reviewer = [], 0, []
+    rekeyed = []                                        # v2.49 (release 2026.12.08, K1)
     for b in blocks:
         q = str(b.qnum)
         rec = cm.get(q) or {}
@@ -5789,7 +5796,12 @@ def gate_distractor(blocks, src):
         if n_opts == 0:
             continue
         mech = rec.get('distractor_mechanisms')
-        if mech is not None or _paper_is_qq(src):
+        # v2.49 (K1): a re-keyed question's mechanism record describes the AUTHOR's key (no truthful remap exists) —
+        # its key-relative checks (record count, c2, c) do not apply; (a), (b) and (f) still run on the delivered key
+        _rk = isinstance(rec.get('rekey_refresh'), dict)
+        if _rk:
+            rekeyed.append(f'Q{q}')
+        if (mech is not None or _paper_is_qq(src)) and not _rk:
             _ans = (src.get('answers') or {}).get(str(q))
             _kss = int(rec.get('key_set_size') or (len(_ans) if isinstance(_ans, (list, tuple)) else 1) or 1)
             rr = bc.distractor_record_check(mech or [], n_opts, _kss,
@@ -5813,16 +5825,17 @@ def gate_distractor(blocks, src):
             if key is not None and mech:
                 dmech = [m for i, m in enumerate(mech)] if len(mech) == len(smiles) - 1 else mech
                 dist = [s for i, s in enumerate(smiles) if i != kidx]
-                r = bc.mechanism_formula_check(dist, key, dmech, rec.get('reagent_unit_formula'))
-                if r['state'] == 'FAIL':
-                    bad.append(f"Q{q} (c2): {r['reason']}")
-                givens = rec.get('given_smiles') or []
-                r = bc.inventory_check(dist, givens, rec.get('reagents') or [], key_smiles=key, mechanisms=dmech,
-                                       stated_formula=rec.get('stated_formula'))
-                if r['state'] == 'FAIL':
-                    bad.append(f"Q{q} (c): {r['reason']}")
-                if r.get('reviewer'):
-                    reviewer.append(f'Q{q}')
+                if not _rk:
+                    r = bc.mechanism_formula_check(dist, key, dmech, rec.get('reagent_unit_formula'))
+                    if r['state'] == 'FAIL':
+                        bad.append(f"Q{q} (c2): {r['reason']}")
+                    givens = rec.get('given_smiles') or []
+                    r = bc.inventory_check(dist, givens, rec.get('reagents') or [], key_smiles=key, mechanisms=dmech,
+                                           stated_formula=rec.get('stated_formula'))
+                    if r['state'] == 'FAIL':
+                        bad.append(f"Q{q} (c): {r['reason']}")
+                    if r.get('reviewer'):
+                        reviewer.append(f'Q{q}')
                 qb = _qq_quality_for(src, q) or {}
                 share = qb.get('near_isomer_share')
                 r = bc.near_isomer_check(dist, key, share if isinstance(share, (int, float)) else 0.0,
@@ -5836,7 +5849,8 @@ def gate_distractor(blocks, src):
                                           + _flist(bad) + ' — ladder R2o.', src)
     elif checked or reviewer:
         _ok('A-DISTRACTOR', f'{checked} structure option set(s) pass class / data / inventory / mechanism checks'
-                            + (f'; reviewer: {_flist(reviewer)}' if reviewer else '') + '.')
+                            + (f'; reviewer: {_flist(reviewer)}' if reviewer else '')
+                            + (f'; {_flist(rekeyed)} re-keyed: mechanism checks not applicable' if rekeyed else '') + '.')
     else:
         _ok('A-DISTRACTOR', 'dormant — no structure option set with a recorded key (text options -> A-REVIEW).')
 
@@ -5952,6 +5966,42 @@ def gate_itemrule(blocks, src):
                           + (f' (suspended by PYQ measurement: {suspended})' if suspended else '') + '.')
     else:
         _ok('A-ITEMRULE', 'dormant — no keyed text-option item (picture options -> A-OPTDISTINCT / A-DISTRACTOR).')
+
+
+def _doc_all_texts(doc):
+    """Every paragraph text of the delivered docx, body tables included (in order). Never raises."""
+    out = []
+    try:
+        out += [p.text for p in doc.paragraphs]
+        for t in getattr(doc, 'tables', []) or []:
+            for row in t.rows:
+                for cell in row.cells:
+                    out += [p.text for p in cell.paragraphs]
+    except Exception:                                   # noqa: BLE001
+        pass
+    return out
+
+
+def gate_paper_clean(doc, src):
+    """A-PAPER-CLEAN (v2.49, release 2026.12.08, LAW-PRINT-2; WARN only — never FAIL, never an item finding, never
+    routed). The question paper carries only the questions: a paragraph holding one of this paper's delivery-footer
+    lines (registry chain_footer, amber or info, its 'Q<n>: ' prefix removed, >= 20 chars) or a framework-only marker
+    (bc.R1B_PAPER_MARKERS) is an engine defect, reported in the auditor output only."""
+    bc = _qq_bc()
+    if not hasattr(bc, 'paper_clean_findings'):
+        _ok('A-PAPER-CLEAN', 'dormant — engine without paper_clean_findings.')
+        return
+    ent = _qq_entry(src) or {}
+    cf = ((ent.get('difficulty_state') or {}).get('chain_footer') or {}) if isinstance(ent.get('difficulty_state'), dict) else {}
+    lines = [str(x) for k in ('amber', 'info') for x in (cf.get(k) or []) if isinstance(cf.get(k), list)]
+    hits = bc.paper_clean_findings(_doc_all_texts(doc), lines)
+    if hits:
+        qs = sorted({h['q'] for h in hits if h.get('q') is not None})
+        _warn('A-PAPER-CLEAN', 'framework text found in the paper ('
+              + (', '.join(f'Q{q}' for q in qs) if qs else f'{len(hits)} paragraph(s)')
+              + ') — engine defect: ' + '; '.join(h['what'] for h in hits[:5]))
+    else:
+        _ok('A-PAPER-CLEAN', 'the paper carries only the questions (no delivery line, no framework marker).')
 
 
 def gate_review(src, args=None):
@@ -7225,6 +7275,7 @@ def run_audit(args):
     _safe_gate('A-QUALITYSTATUS', gate_qualitystatus, src, args)  # OD-9 — NOT CERTIFIED list
     _safe_gate('A-PYQBENCH', gate_pyqbench, src)               # INFO — bench card
     _safe_gate('A-DIFFGATE', gate_diffgate, src)               # v2.38 WARN-only — paper vs target plan
+    _safe_gate('A-PAPER-CLEAN', gate_paper_clean, doc, src)    # v2.49 WARN-only — LAW-PRINT-2 (never an item finding)
     _qq_reconcile_unresolved(getattr(args, 'phase', 'final'))  # OD-9: UNRESOLVED-only FAILs -> WARN
     _lb_reconcile_disclosed(src)                               # v2.39: exhausted-chain items -> AMBER WARN
     _nf_reconcile_items(src)                                   # v2.45: disclosed composition gates' items accepted
@@ -7593,7 +7644,7 @@ def gate_cert(src, args):
 # cert_contract before writing). Readers: gate_cert / gate_cert_late (S13-4c). A new quality_status prefix MUST be
 # added to QUALITY_STATUS_PREFIXES and CERT_OUTCOME in the same release, with a writer->reader round-trip self-test
 # naming it (CI gate CERT-CONTRACT, mock_sync_audit MS-CERT).
-AUDITOR_ID = 'audit_canonical v2.48'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
+AUDITOR_ID = 'audit_canonical v2.49'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
 CERT_SCHEMAS = (2, 3)                              # 2: v2.35-v2.43 writers (still read); 3: v2.44+
 QUALITY_STATUS_PREFIXES = ('CERTIFIED', 'UNRESOLVED', 'DISCLOSED', 'ESCALATED')
 # The certificate outcome of each stamp prefix: 'none' (no accepted finding), 'uncertified' (uncertified_items ->
@@ -13943,6 +13994,40 @@ def self_test():
         check('A-DISTRACTOR-near-isomer-set-passes', _lv('A-DISTRACTOR') == ['OK'] and '1 structure option set' in _msg('A-DISTRACTOR'))
     _reset(); gate_distractor([_BI(1, [])], _src35(figural_semantic_objects={}, concept_map={}))
     check('A-DISTRACTOR-dormant', _lv('A-DISTRACTOR') == ['OK'] and 'dormant' in _msg('A-DISTRACTOR'))
+    # ---- v2.49 (release 2026.12.08, K1): a re-keyed question's author mechanism record is not checked against the
+    # delivered key; the same fixture WITHOUT rekey_refresh fails (c2) exactly as on 27e3eae (regression proof)
+    if _rdk35:
+        _sem_rk = {'1': _opt_objs(['CC(O)CCC', 'CCC(O)CC', 'CC(=O)CCC', 'CC(O)CC'])}
+        _cm_rk = {'1': {'correct_option': 3, 'distractor_mechanisms': ['regioisomer', 'over_reaction', 'under_reaction'],
+                        'class_word': 'alkene', 'subtopic_id': 'oc.x'},
+                  '2': {'correct_option': 1, 'distractor_mechanisms': ['sign_error', 'unit_error', 'rounding_error'],
+                        'mechanism_family': 'quantitative'}}
+        _reset(); gate_distractor(_bl35, _src35(figural_semantic_objects=_sem_rk, concept_map=_cm_rk))
+        _rk_old = (_lv('A-DISTRACTOR'), _msg('A-DISTRACTOR'))
+        check('rk_a_distractor_unrekeyed_fails_c2', _rk_old[0] == ['FAIL'] and '(c2)' in _rk_old[1])
+        _reset(); gate_distractor(_bl35, _src35(figural_semantic_objects=_sem_rk, concept_map=dict(_cm_rk, **{'1': dict(
+            _cm_rk['1'], rekey_refresh={'from': 1, 'to': 3, 'fields': ['correct_option']})})))
+        _rk_new = _msg('A-DISTRACTOR')
+        check('rk_a_distractor_clean', '(c2)' not in _rk_new and '(c)' not in _rk_new and 'record:' not in _rk_new
+              and '(a)' in _rk_new)                       # (a) class check still runs (no option is an 'alkene')
+        _reset(); gate_distractor(_bl35, _src35(figural_semantic_objects=_sem_rk, concept_map=dict(_cm_rk, **{'1': dict(
+            _cm_rk['1'], class_word=None, rekey_refresh={'from': 1, 'to': 3, 'fields': []})})))
+        check('rk_a_distractor_ok_names_rekeyed', _lv('A-DISTRACTOR') == ['OK']
+              and 'Q1 re-keyed: mechanism checks not applicable' in _msg('A-DISTRACTOR'))
+    # ---- v2.49 (K5): A-PAPER-CLEAN is WARN only and never an item finding ----
+    class _DocPC:
+        def __init__(self, texts):
+            self.paragraphs = [type('P', (), {'text': t})() for t in texts]
+            self.tables = []
+    _src_pc = _src35(registry={'question_index': [{'mock': 1, 'paper_id': 'MOCK:M01', 'difficulty_state': {
+        'chain_footer': {'amber': ['Q2: reviewer finding still open after rung 2 — question kept'], 'info': []}}}]})
+    _src_pc['_mockN'] = 1
+    _reset(); gate_paper_clean(_DocPC(['Q.1 Which product forms?', '1. alpha']), _src_pc)
+    check('pc_clean_paper_ok', _lv('A-PAPER-CLEAN') == ['OK'])
+    _reset(); gate_paper_clean(_DocPC(['Q.2 reviewer finding still open after rung 2 — question kept', '\u26a0\ufe0f note']), _src_pc)
+    check('pc_footer_text_hit', _lv('A-PAPER-CLEAN') == ['WARN'] and 'Q2' in _msg('A-PAPER-CLEAN')
+          and not _items('A-PAPER-CLEAN') and 'A-PAPER-CLEAN' not in ITEM_GATE_IDS
+          and not _msg('A-PAPER-CLEAN').startswith('AMBER'))
     # ---- A-CONSIST -----------------------------------------------------------------
     if _rdk35:
         _sem_c = {'1': [{'role': 'problem', 'kind': 'REACTION', 'name': 'r', 'canonical': 'c1ccccc1C1SCCCS1>CCCC[Li].CI.Cl[Hg]Cl.O>',

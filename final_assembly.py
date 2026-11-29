@@ -18,6 +18,12 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.31.0 — GAP-2026-11-28-RELEASE1-PART2 rev 2 (release 2026.12.08). QINDEX_OP_FIELDS carry deciding_rule,
+      open_findings and rekey_refresh (each only when present); commit_registry's session_log verdict is
+      bc.bc_delivery_verdict (SHIP-WITH-DISCLOSURES + disclosed_qs when an AMBER delivery line exists; a paper without
+      one writes the earlier entry byte for byte); bc_figure_with_layout proves a scheme figure's REACTION SMILES
+      molecule by molecule (before: parsed as one molecule, identity_ok / gates_ok always False). No new stop.
+
     v1.30.0 — GAP-2026-11-26-RENDER-PARITY (release 2026.12.04; owner rulings RP-A..RP-H, LAW-PRINT-1). The incident:
       Q22's three conditions were reviewed but never printed — certified, SHIP, auditor PASS. Now: STEP A2's
       bc_prereview_gaps reads STEP B's --item-texts and sends a G-RENDER-PARITY finding (bc.render_parity) back before
@@ -497,7 +503,10 @@ QINDEX_OP_FIELDS = ('organic', 'organic_reason', 'chain', 'decisions_author', 'd
                     # the C2 item fields (S0-OP-5 CANDIDATE RECORD) — the series registry is seeded from them
                     'key_smiles', 'starting_smiles', 'reagents', 'answer_kind', 'task_template',
                     # v1.22 (GAP-2026-11-14-BATCH-COMPLETE): the rung-3 fallback record (A-AXIS1 reads it)
-                    'bc_fallback')
+                    'bc_fallback',
+                    # v1.31.0 (release 2026.12.08, GAP-2026-11-28-RELEASE1-PART2): the deciding rule (K2), the open
+                    # reviewer findings with their codes (K3), the key refresh record (K1) — each only when present
+                    'deciding_rule', 'open_findings', 'rekey_refresh')
 # v1.17 (GAP-2026-11-11-NONORGANIC-MOCK-FIDELITY): the per-item non-organic fidelity records
 QINDEX_NF_FIELDS = ('subject', 'part', 'mip', 'given_in_stem', 'measured_axis2', 'text_fingerprint', 'stem_text',
                     'option_texts', 'manifest_hash')
@@ -922,13 +931,18 @@ def commit_registry(registry, pending, bp, N, *, paper_id, batches_completed,
     session_log = [e for e in reg.setdefault('session_log', [])
                    if not _stale_sibling(e)]
     _ts = timestamp if timestamp is not None else datetime.now(timezone.utc).isoformat()
+    # v1.31.0 (release 2026.12.08, K5): a paper with an AMBER delivery line is SHIP-WITH-DISCLOSURES and names the
+    # questions; a paper with none writes exactly the earlier entry
+    _dv = bc.bc_delivery_verdict(difficulty_state)
     _sl_entry = {
         "mock": N, "paper_id": paper_id, "batches": batches_completed,
         "q_range": [1, bp.get('total_questions')],
         "questions_added": bp.get('total_questions'),
-        "audit_result": "exit_0", "verdict": "SHIP",
+        "audit_result": "exit_0", "verdict": _dv['verdict'],
         "timestamp": _ts, "notes": "v2.0 session",
     }
+    if _dv['verdict'] == 'SHIP-WITH-DISCLOSURES':
+        _sl_entry["disclosed_qs"] = list(_dv['qs'])
     if framework_repo_commit is not None:
         _sl_entry["framework_repo_commit"] = framework_repo_commit
     if spec_source_report is not None:
@@ -2656,6 +2670,10 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                     break
     for _q in _bst['settled']:
         _foot[_q] = bc.bc_amber_lines(_q, _cm_bv[_q])
+        if _r3_bv:
+            # v1.31.0 (release 2026.12.08, K2): a selectivity question still without its deciding rule (or naming it in
+            # the text) after the pre-review tries was reviewed and delivered as it stands — one AMBER line
+            _foot[_q] = list(_foot[_q] or []) + bc.r1b_amber_lines(_q, _cm_bv[_q])
         if _r3_bv and isinstance(_bs_bv.get('math_typeset'), dict):
             # release 2026.11.27 (GAP-2026-11-21 C-S6 / C-S15): the delivered text still trips a soft Phase 1 gate after
             # the pre-review tries — delivered as it stands (figure kept), one AMBER line each
@@ -2919,7 +2937,16 @@ def bc_figure_with_layout(fd):
         import corpus_io as _ci
         if str(f.get('kind') or '') in getattr(_ci, 'ORG_PROJECTION_KINDS', ()):
             return f
-        if f.get('smiles'):
+        if f.get('smiles') and '>' in str(f.get('smiles')):
+            # v1.31.0 (release 2026.12.08, K4): a scheme figure's SMILES is a REACTION SMILES — proven molecule by
+            # molecule (every drawn reactant, structure agent and product), never parsed as one molecule
+            _mols = [c for side in str(f['smiles']).split('>') for c in side.split('.') if c.strip()]
+            _lays = [_ci.organic_structure_layout(c, f.get('stereo_mode') or 'abs') for c in _mols]
+            f['layout'] = {'identity_ok': bool(_lays) and all(bool(l.get('identity_ok')) for l in _lays),
+                           'gates_ok': bool(_lays) and all(bool(l.get('gates_ok')) for l in _lays),
+                           'findings': [x for l in _lays for x in (l.get('findings') or [])],
+                           'layout_attempt': 'reaction_molecules', 'smiles': f['smiles']}
+        elif f.get('smiles'):
             _lay = _ci.organic_structure_layout(f.get('smiles'), f.get('stereo_mode') or 'abs')
             f['layout'] = {k: _lay.get(k) for k in ('identity_ok', 'gates_ok', 'findings', 'layout_attempt', 'smiles')}
     except Exception:                                   # noqa: BLE001 — unproven, reported by the caller
@@ -4814,6 +4841,43 @@ def self_test():
     check('v114_difficulty_state_committed',
           _e12ds['registry']['question_index'][0].get('difficulty_state') == {'hard_missed': 2, 'judge_dormant_qs': [3]}
           and 'difficulty_state' not in _e12v)
+    # v1.31.0 (release 2026.12.08, K5): the session_log verdict follows the AMBER delivery lines
+    _sl0 = _e12ds['registry']['session_log'][-1]
+    check('dv_clean_ship_session_log', _sl0['verdict'] == 'SHIP' and 'disclosed_qs' not in _sl0
+          and set(_sl0) == {'mock', 'paper_id', 'batches', 'q_range', 'questions_added', 'audit_result', 'verdict',
+                            'timestamp', 'notes'})
+    _e12dv = commit_registry(mini_registry(), mini_pending(), bp1, 1, paper_id='MOCK:M01', batches_completed=1,
+                             axis2_window_counts={}, passage_present=False, di_present=False, figural_present=False,
+                             concept_map=mini_cm(), difficulty_state={'chain_footer': {
+                                 'amber': ['Q24: reviewer finding still open after rung 2 (D-LEAK)', 'Q22: x'],
+                                 'info': ['Q3: answer key corrected']}})
+    _sl1 = _e12dv['registry']['session_log'][-1]
+    check('dv_disclosed_session_log', _sl1['verdict'] == 'SHIP-WITH-DISCLOSURES' and _sl1['disclosed_qs'] == [22, 24])
+    _cm_r1b = mini_cm()
+    _cm_r1b['1'].update({'open_findings': [{'code': 'D-LEAK', 'text': 'D-LEAK: x'}],
+                         'rekey_refresh': {'from': 2, 'to': 3, 'fields': ['key_smiles']},
+                         'deciding_rule': {'rule': 'Markovnikov', 'why': 'w'}})
+    _q_r1b = commit_registry(mini_registry(), mini_pending(), bp1, 1, paper_id='MOCK:M01', batches_completed=1,
+                             axis2_window_counts={}, passage_present=False, di_present=False, figural_present=False,
+                             concept_map=_cm_r1b)['registry']['question_index'][0]['questions']
+    check('of_registry_carried', _q_r1b[0].get('open_findings') == [{'code': 'D-LEAK', 'text': 'D-LEAK: x'}]
+          and _q_r1b[0].get('rekey_refresh', {}).get('to') == 3 and _q_r1b[0].get('deciding_rule', {}).get('rule') == 'Markovnikov'
+          and not ({'open_findings', 'rekey_refresh', 'deciding_rule'} & set(_q_r1b[1])))
+    # v1.31.0 (K4): a scheme figure is proven molecule by molecule (identity / gates), a molecule figure as before
+    try:
+        import corpus_io as _ci_r1b
+        _rk = _ci_r1b.organic_structure_layout('CCO', 'abs').get('identity_ok') is True
+    except Exception:                                   # noqa: BLE001
+        _rk = False
+    _lay_rx = bc_figure_with_layout({'smiles': 'CC(C)(C)Cl.c1ccccc1>>CC(C)(C)c1ccccc1', 'stereo_mode': 'abs'})['layout']
+    _lay_bad = bc_figure_with_layout({'smiles': 'CC(C)(C)Cl>>XX(', 'stereo_mode': 'abs'})['layout']
+    _lay_mol = bc_figure_with_layout({'smiles': 'CCO', 'stereo_mode': 'abs'})['layout']
+    check('bv_scheme_layout_proven', (not _rk) or (_lay_rx['identity_ok'] is True and _lay_rx['gates_ok'] is True
+                                                   and _lay_rx['layout_attempt'] == 'reaction_molecules'
+                                                   and _lay_bad['identity_ok'] is False and _lay_mol['identity_ok'] is True
+                                                   and _lay_mol.get('layout_attempt') != 'reaction_molecules'))
+    check('bv_scheme_layout_author_kept', bc_figure_with_layout({'smiles': 'C>>CC', 'layout': {'identity_ok': True}})['layout']
+          == {'identity_ok': True})
     _e12s = commit_registry(mini_registry(), mini_pending(), bp1, 1, paper_id='MOCK:M01', batches_completed=1,
                             axis2_window_counts={}, passage_present=False, di_present=False, figural_present=False,
                             concept_map=mini_cm(), shape_infeasible=['two_part'])
@@ -5636,6 +5700,25 @@ def self_test():
                       and _p3['status'] == 'jobs_out' and all('/b1/r1/' in d for d in _p3['jobs'])
                       and {r['q'] for d in _p3['jobs'] for r in _bv_js.load(open(_bv_os.path.join(d, 'packet.json')))['items']}
                       == {'1', '2'})
+    # v1.31.0 (release 2026.12.08, K2 / T1): G-DECIDING-RULE is a pre-review send-back — a writer that ignores it is
+    # sent back BC_PREREVIEW_TRIES times, then the question is reviewed as it stands (never a loop, never a stop)
+    with _bv_tf.TemporaryDirectory() as _h:
+        _bv_js.dump({'concept_map': {'1': {'stem_text': 'Predict the major product of the addition shown here',
+                                           'option_texts': ['alpha', 'beta', 'gamma', 'delta'], 'subtopic_id': 'A.b',
+                                           'qtype': 'mcq', 'author_counts': _HARD, 'organic': True,
+                                           'decisions_author': ['regioselectivity']}},
+                     'answers': {'1': 1}}, open(_bv_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _bv_js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 1}], 'current_batch': 1,
+                     'difficulty_labels': L, 'difficulty_plan_target': {'1': 'Hard'}},
+                    open(_bv_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _d1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _d2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _d3 = bv_batch_step('EX', 1, home=_h, echo=False)
+        check('r1b_deciding_rule_two_tries_then_reviewed_never_a_loop',
+              _d1['status'] == 'rewrite' and any('PRE-REVIEW Q1 (try 1 of 2)' in x and 'G-DECIDING-RULE' in x
+                                                 for x in _d1['lines'])
+              and _d2['status'] == 'rewrite' and any('PRE-REVIEW Q1 (try 2 of 2)' in x for x in _d2['lines'])
+              and _d3['status'] == 'jobs_out' and _d3['jobs'])
     # v1.23 (C3): driven through job folders to rung 3 — the fallback REWRITE removes the slot's fig_manifest record
     with _bv_tf.TemporaryDirectory() as _h:
         _bv_js.dump({'concept_map': {'1': {'stem_text': 'Compute the yield of the reaction here',

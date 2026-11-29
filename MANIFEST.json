@@ -1,5 +1,5 @@
 {
-  "framework_version": "2026.12.07",
+  "framework_version": "2026.12.08",
   "generated_by": "gen_manifest.py",
   "routes": {
     "PYQPrepare": [
@@ -244,11 +244,11 @@
       "bytes": 452257
     },
     "Framework_DeliveryFooter.md": {
-      "sha256": "9dab814b05469ffc116f1afb701ede84b0e81dc6f32a03ee41c130abe483a962",
-      "version_header": "# Framework_DeliveryFooter v1.58.1 \u2014 Universal Delivery Footer (F1/F2) Contract",
+      "sha256": "d34e86eefe494d1562fffaca2467eeaaca6ad3ce20200c78b6319ef1215b7dce",
+      "version_header": "# Framework_DeliveryFooter v1.59.0 \u2014 Universal Delivery Footer (F1/F2) Contract",
       "end_sentinel": "```",
-      "lines": 1488,
-      "bytes": 95663
+      "lines": 1467,
+      "bytes": 93327
     },
     "Framework_MockDeliver.md": {
       "sha256": "83f45b966bc5f9e5d02ef00abf34e19a549f2e455b0a78c2c2ac69a4a4b5adf9",
@@ -272,11 +272,11 @@
       "bytes": 331633
     },
     "Framework_MockTestCreate.md": {
-      "sha256": "e9ccbfb3766ca831e59a302ce80f884499b453d62ca2edcd7a659bb33fe53f16",
-      "version_header": "# Framework_MockTestCreate v8.12",
+      "sha256": "c91bb8c1dee8fae22362ccd3fc242ddca64c40b3a4b5d4450d1390d0a04de2e9",
+      "version_header": "# Framework_MockTestCreate v8.13",
       "end_sentinel": "# \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550",
-      "lines": 15794,
-      "bytes": 1115513
+      "lines": 15800,
+      "bytes": 1116067
     },
     "Framework_MockTestExplain.md": {
       "sha256": "3097457b8eb117373f6a609b40d18d74f345fe91681875c0713fe73ae0f63376",
@@ -433,11 +433,11 @@
       "bytes": 69628
     },
     "blueprint_core.py": {
-      "sha256": "8975630bbf1a9d6e4fc608b95438d098fdeaa81c92808154e6c410e9c2c92939",
+      "sha256": "f2936d6a33c8889bbe5d3b7ca183894a3f969f97be8516bff777bb0ddf727ade",
       "version_header": "\"\"\"",
       "end_sentinel": "    print(\"blueprint_core.py \u2014 shared allocation core. Run with --self-test.\")",
-      "lines": 36798,
-      "bytes": 2253790
+      "lines": 37464,
+      "bytes": 2296724
     },
     "paper_pipeline.py": {
       "sha256": "3ce329b9bf1b8af8f851e2a621536b36c66fcfd1f94c237ccfa86bad80b1ae69",
@@ -447,11 +447,11 @@
       "bytes": 177915
     },
     "final_assembly.py": {
-      "sha256": "2a96a3ff0113554c14820dd294b80dc90063a3d346499eb09ef0b36751d09e5c",
+      "sha256": "dd1ee688cafe9545e2c02630161d958ec78610f46821ad0b5870b8a5616e9279",
       "version_header": "\"\"\"",
       "end_sentinel": "    print(\"final_assembly.py \u2014 Step 7 Final Assembly engine. Run with --self-test.\")",
-      "lines": 6108,
-      "bytes": 425780
+      "lines": 6191,
+      "bytes": 433142
     },
     "corpus_io.py": {
       "sha256": "32b302ff97a1d3e164ddd3ee84fe6a7ee2a2b5f69a7f70c8046061c0db6219c2",
@@ -489,18 +489,18 @@
       "bytes": 267517
     },
     "figural_vision.py": {
-      "sha256": "889cfdd537a316e3037357fd1a082b28dd716b9dcc3c9b9626e745ee60a0cf04",
+      "sha256": "b7b6334b18d63f9a3ff522bca5d16d86f7d207107883ebc4f1b9d62370df16cb",
       "version_header": "#!/usr/bin/env python3",
       "end_sentinel": "          \"Run with --self-test.\")",
-      "lines": 835,
-      "bytes": 41224
+      "lines": 922,
+      "bytes": 46916
     },
     "audit_canonical.py": {
-      "sha256": "ea0f2db48a55e8b5f592f129c44e4121decb18b4e76f389681bac690eb9f264a",
+      "sha256": "617d871a3000adbb2fa08415e2b6a935ac7e049c2d2cff21183a9b91180814cf",
       "version_header": "#!/usr/bin/env python3",
       "end_sentinel": "    main()",
-      "lines": 15230,
-      "bytes": 934491
+      "lines": 15315,
+      "bytes": 940638
     },
     "spec_source.py": {
       "sha256": "b33e1f70d0bc15befe5b04814edde9cae4fea681bcaaac30378f01f8c8e7efc2",
@@ -531,11 +531,11 @@
       "bytes": 35839
     },
     "analyse_engine.py": {
-      "sha256": "dc73cd283903dd8bd68f56bb8fe217baf3ae0fdb0ba67a32ec929058ec07efd3",
+      "sha256": "ae3988383917f6e0cca3fff044d3a6a28f55576a400b1488332cdec3d9f34835",
       "version_header": "#!/usr/bin/env python3",
       "end_sentinel": "    print(\"analyse_engine.py \u2014 Step 5 shared extraction engine. Run with --self-test.\")",
-      "lines": 11009,
-      "bytes": 647846
+      "lines": 11100,
+      "bytes": 653566
     },
     "transport_core.py": {
       "sha256": "5acc58b126ed9f9cf2c988ad4aea706ee228547f81c68dbe36b7e5668889d36e",
@@ -601,25 +601,25 @@
       "bytes": 92076
     },
     "handshake_audit.py": {
-      "sha256": "a7f2b32fb9120ec45bfc9346f19972583ac93966b8596642c5224db5b74fa6d6",
+      "sha256": "566d1b2f3b2929585702adb2398091a566711aeb4915d4626971aeea9e6f7ab7",
       "version_header": "#!/usr/bin/env python3",
       "end_sentinel": "    print(__doc__)",
-      "lines": 2335,
-      "bytes": 197652
+      "lines": 2341,
+      "bytes": 198518
     },
     "LAW_REGISTRY.json": {
-      "sha256": "1bb489525e76413f4f268615e7e85c8aa9eb2427fa5b70ac3d85885c6694d1ea",
+      "sha256": "929052703ecdaf60c36fbf6b95b060d497df7018744a92eb40f47a82295c3f92",
       "version_header": "{",
       "end_sentinel": "}",
-      "lines": 1495,
-      "bytes": 138376
+      "lines": 1514,
+      "bytes": 140225
     },
     "SPEC_SECTIONS.json": {
-      "sha256": "93c423ef0a80009a8f2d5824725c520b49571928f3468d2f5f641f2373a80ba3",
+      "sha256": "01662854d394b7159a1c098f205e8ff600b642655f1248b4c375bfed27cba41a",
       "version_header": "{",
       "end_sentinel": "}",
       "lines": 9468,
-      "bytes": 259859
+      "bytes": 259852
     },
     "MUTATION_BUDGETS.json": {
       "sha256": "1f233eb6c45e76639f543fc747392fe0b55d88fc0cc92bfc4d3cf50f4fa8dcab",
@@ -650,11 +650,11 @@
       "bytes": 5762
     },
     "SPEC_HISTORY.md": {
-      "sha256": "46eae8e7c41a8409cf44063c857f1da9f80e0f489e22ede451159e0b006142db",
+      "sha256": "ce2006a95931bafbb53940aabef1ab38b6b1ffcbfe21d4e89d00e55e4bfa0d08",
       "version_header": "# SPEC_HISTORY v1.0 \u2014 per-spec version history, moved off the execution path",
       "end_sentinel": "```",
-      "lines": 8417,
-      "bytes": 641272
+      "lines": 8460,
+      "bytes": 645089
     },
     "CHEMISTRY_EXPLAIN_LEARNINGS_v1.md": {
       "sha256": "49f54bb81e320e2ef216bc78f2e28accd7d48182144ab65b565f82bda6b845bf",

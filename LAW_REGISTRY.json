@@ -1292,6 +1292,25 @@
     "analyse_engine.py --self-test (rpar_stem_line_pos)"
    ]
   },
+  "LAW-PRINT-2 PAPER-CARRIES-ONLY-QUESTIONS": {
+   "gap": "GAP-2026-11-28-RELEASE1-PART2",
+   "stated_in": "Framework_MockTestCreate.md v8.13 S13-9; Framework_DeliveryFooter.md v1.59.0 §LADDER-BC; blueprint_core v2.15 Cluster R1B (bc_delivery_verdict, paper_clean_findings); final_assembly v1.31.0 commit_registry; audit_canonical v2.49 A-PAPER-CLEAN",
+   "detect": "batch_verification_rule",
+   "detect_note": "A spec PERFORMS this operation when its live text calls final_assembly.bv_batch_step (fa. prefix) — the I/O shell over blueprint_core.bc_apply — or a Cluster BV / BC entry point.",
+   "governs": [
+    "Framework_MockTestCreate.md"
+   ],
+   "preconditions": [
+    "OWNER RULING O-2 (2026-11-28): nothing but the questions is ever printed in the question paper — no warning, note, footer or quality page. Warnings live only in the chat delivery message and the registry. O-4: never a new hard stop."
+   ],
+   "requires": "The question paper (Create.docx) carries only the questions. Every disclosure (AMBER / INFORMATIONAL delivery line, open finding, verdict) lives in the chat delivery message and the registry (difficulty_state.chain_footer, question_index, session_log) — never in the paper. A paper with any AMBER delivery line is reported SHIP-WITH-DISCLOSURES with the questions to check (session_log verdict + disclosed_qs; the S13-9 handoff's first line). The auditor's A-PAPER-CLEAN warns (WARN only, never FAIL, never an item finding, never routed) when a delivery line or a framework-only marker is found in the paper.",
+   "verified_by": [
+    "blueprint_core.py --self-test (dv_*, pc_*)",
+    "final_assembly.py --self-test (dv_clean_ship_session_log, dv_disclosed_session_log)",
+    "audit_canonical.py --self-test (pc_clean_paper_ok, pc_footer_text_hit)",
+    "handshake_audit.py --self-test (H-PCLEAN)"
+   ]
+  },
   "LAW-CERT-1 ONE-CERTIFICATE-CONTRACT": {
    "gap": "GAP-2026-11-17-CERT-DISCLOSED-CONTRACT",
    "stated_in": "Framework_MockTestCreate.md v8.2 S13-CERT / S13-2F / S13-4c; audit_canonical v2.44 cert_contract",
