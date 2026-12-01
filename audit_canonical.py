@@ -15,6 +15,9 @@
 # section_rules.md / subtopic_manifest.json / registry.json. The SAME script
 # audits any exam with valid Step 0/1/2 outputs.
 #
+# v2.50 — 2026-12-01 — GAP-2026-11-30-R0-BASELINE rev 3.1 (release 2026.12.09 R0.5a; with blueprint_core v2.16):
+#   A-FIGPROFILE prints a WARN naming each thin figure profile (fewer analysed images than a dominant type needs)
+#   that blueprint_core now SKIPs instead of failing; a real FAIL is unchanged.
 # v2.49 — 2026-12-08 — GAP-2026-11-28-RELEASE1-PART2 rev 2 (release 2026.12.08; with blueprint_core v2.15,
 #   final_assembly v1.31.0): A-DISTRACTOR skips its key-relative checks (record count, c2, c) for a question whose
 #   record carries rekey_refresh (the mechanism record describes the author's key; (a), (b), (f) still run) and names
@@ -3246,7 +3249,7 @@ def gate_images(blocks, src, media_map):
                 if _ri_skipped:
                     print('[A-FIGPROFILE] annotated question(s) excluded from the profile check '
                           '(disclosed in §FOOTER-FT): ' + _flist(_ri_skipped))
-                _fig_bad, _fig_ok, _fig_skip = [], 0, 0
+                _fig_bad, _fig_ok, _fig_skip, _fig_thin = [], 0, 0, []
                 # v2.33 (E3) — a Step-6 text_disclosed fallback subtopic renders TEXT and
                 # therefore has no figure record; say so, with the reason, so its absence
                 # from _by_sub is a PRINTED skip and never a silent one.
@@ -3271,6 +3274,8 @@ def gate_images(blocks, src, media_map):
                         _fig_ok += 1
                     else:
                         _fig_skip += 1
+                        if str(_detail).startswith('thin profile'):
+                            _fig_thin.append(f'{_sid}: {_detail}')       # R0.5a T4 — disclosed, not binding
             except Exception as _e:
                 _warn('A-FIGPROFILE',
                       'blueprint_core raised during conformance evaluation — '
@@ -3298,6 +3303,9 @@ def gate_images(blocks, src, media_map):
                     _ok('A-FIGPROFILE',
                         f'{_fig_ok} subtopic(s) conform to the measured figure profile; '
                         f'{_fig_skip} skipped (no usable profile — EC-V18).')
+                if _fig_thin and not _fig_bad:
+                    _warn('A-FIGPROFILE', 'thin figure profile(s) not binding (fewer past figures than a dominant '
+                                          'type needs) — ' + _flist(_fig_thin, sep=' | '))
     # ── A-FIGTYPE-KIND (v2.32, GAP-2026-11-01 LAW F2.1) ──────────────────────
     # A figure record must agree with ITSELF: the object_type label, the problem
     # semantic object's kind and the FigureSpec class name one registry row. The
@@ -7644,7 +7652,7 @@ def gate_cert(src, args):
 # cert_contract before writing). Readers: gate_cert / gate_cert_late (S13-4c). A new quality_status prefix MUST be
 # added to QUALITY_STATUS_PREFIXES and CERT_OUTCOME in the same release, with a writer->reader round-trip self-test
 # naming it (CI gate CERT-CONTRACT, mock_sync_audit MS-CERT).
-AUDITOR_ID = 'audit_canonical v2.49'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
+AUDITOR_ID = 'audit_canonical v2.50'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
 CERT_SCHEMAS = (2, 3)                              # 2: v2.35-v2.43 writers (still read); 3: v2.44+
 QUALITY_STATUS_PREFIXES = ('CERTIFIED', 'UNRESOLVED', 'DISCLOSED', 'ESCALATED')
 # The certificate outcome of each stamp prefix: 'none' (no accepted finding), 'uncertified' (uncertified_items ->
@@ -11159,6 +11167,28 @@ def self_test():
     check('FIGPROFILE-stale-engine-warns',
           any(c == 'A-FIGPROFILE' and l == 'WARN' and 'stale engine' in m for l, c, m in r)
           and not any(c == 'A-GATEERROR' for _, c, _ in r))
+
+    # v2.50 (release 2026.12.09 R0.5a T4): a THIN observed profile is SKIPped by the engine — the gate names it in
+    #     one WARN and never FAILs on it; a real FAIL elsewhere still FAILs (and the thin WARN is then not printed)
+    class _ThinBC(_StubBC):
+        @staticmethod
+        def parse_image_analysis_blocks(t): return {'s.a': {'id': 'a'}, 's.b': {'id': 'b'}}
+        @staticmethod
+        def figural_generation_profile(p): return dict(p or {})
+        @staticmethod
+        def check_figural_conformance(g, p):
+            return (('SKIP', 'thin profile: 1 image(s) analysed') if p.get('id') == 'a' else
+                    ('FAIL', 'type mismatch') if p.get('id') == 'b' and g == ['bad'] else ('PASS', ''))
+    _with_bc(_ThinBC)
+    r = _run_figprofile(_figsrc(_OT, {'1': 's.a', '2': 's.b'}))
+    check('FIGPROFILE-thin-profile-warns-never-fails',
+          any(c == 'A-FIGPROFILE' and l == 'WARN' and 'thin figure profile' in m and 's.a' in m for l, c, m in r)
+          and any(c == 'A-FIGPROFILE' and l == 'OK' for l, c, _ in r)
+          and not any(c == 'A-FIGPROFILE' and l == 'FAIL' for l, c, _ in r))
+    r = _run_figprofile(_figsrc({'1': 'cycle_diagram', '2': 'bad'}, {'1': 's.a', '2': 's.b'}))
+    check('FIGPROFILE-thin-profile-real-fail-still-fails',
+          any(c == 'A-FIGPROFILE' and l == 'FAIL' and 's.b' in m for l, c, m in r)
+          and not any(c == 'A-FIGPROFILE' and 'thin figure profile' in m for l, c, m in r))
 
     # 47. ENGINE RAISES AT THE CALL SITE — L3 must convert it to a logged skip.
     class _BoomBC(_StubBC):

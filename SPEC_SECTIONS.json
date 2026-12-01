@@ -3032,86 +3032,86 @@
       ]
     },
     "Framework_MockTestCreate.md": {
-      "sha256": "c91bb8c1dee8fae22362ccd3fc242ddca64c40b3a4b5d4450d1390d0a04de2e9",
-      "lines": 15801,
-      "bytes": 1116067,
-      "est_tokens": 485247,
+      "sha256": "cc88eb5f814fa523b8d207a7ee6c462d9e212581497d46ad4c98c1bce32a9b92",
+      "lines": 15806,
+      "bytes": 1116663,
+      "est_tokens": 485506,
       "view_calls": 70,
       "bash_calls": 40,
       "has_read_set": true,
       "preamble_lines": 155,
-      "preamble_bytes": 10948,
-      "reduced_bytes": 607415,
-      "reduced_est_tokens": 264094,
+      "preamble_bytes": 10931,
+      "reduced_bytes": 608011,
+      "reduced_est_tokens": 264353,
       "reduced_bash_calls": 22,
       "final_only_ranges": [
         [
-          12237,
-          12293
+          12242,
+          12298
         ],
         [
-          12325,
-          12326
+          12330,
+          12331
         ],
         [
-          12327,
-          12748
+          12332,
+          12753
         ],
         [
-          12749,
-          13250
+          12754,
+          13255
         ],
         [
-          13982,
-          13983
+          13987,
+          13988
         ],
         [
-          13984,
-          14185
+          13989,
+          14190
         ],
         [
-          14186,
-          14257
+          14191,
+          14262
         ],
         [
-          14258,
-          14313
+          14263,
+          14318
         ],
         [
-          14314,
-          14375
+          14319,
+          14380
         ],
         [
-          14403,
-          14660
+          14408,
+          14665
         ],
         [
-          14661,
-          14662
+          14666,
+          14667
         ],
         [
-          14663,
-          14779
+          14668,
+          14784
         ],
         [
-          14780,
-          14882
+          14785,
+          14887
         ],
         [
-          14883,
-          14937
+          14888,
+          14942
         ],
         [
-          14938,
-          14989
+          14943,
+          14994
         ],
         [
-          15078,
-          15197
+          15083,
+          15202
         ],
         [
-          15198,
-          15199
+          15203,
+          15204
         ]
       ],
       "final_only_titles": [
@@ -3135,351 +3135,351 @@
       ],
       "engine_ranges": [
         [
-          1483,
-          1745
+          1487,
+          1749
         ],
         [
-          1757,
-          2231
+          1761,
+          2235
         ],
         [
-          2237,
-          2325
+          2241,
+          2329
         ],
         [
-          2329,
-          2351
+          2333,
+          2355
         ],
         [
-          2355,
-          2373
+          2359,
+          2377
         ],
         [
-          2377,
-          2584
+          2381,
+          2588
         ],
         [
-          2591,
-          2624
+          2595,
+          2628
         ],
         [
-          2635,
-          2707
+          2639,
+          2711
         ],
         [
-          2746,
-          2809
+          2750,
+          2813
         ],
         [
-          2843,
-          2903
+          2847,
+          2907
         ],
         [
-          2910,
-          2938
+          2914,
+          2942
         ],
         [
-          2959,
-          2994
+          2963,
+          2998
         ],
         [
-          3004,
-          3009
+          3008,
+          3013
         ],
         [
-          3016,
-          3029
+          3020,
+          3033
         ],
         [
-          3041,
-          3096
+          3045,
+          3100
         ],
         [
-          3124,
-          3198
+          3128,
+          3202
         ],
         [
-          3205,
-          3212
+          3209,
+          3216
         ],
         [
-          3219,
-          3232
+          3223,
+          3236
         ],
         [
-          3278,
-          3614
+          3282,
+          3618
         ],
         [
-          3654,
-          3718
+          3658,
+          3722
         ],
         [
-          3742,
-          3859
+          3746,
+          3863
         ],
         [
-          3876,
-          4026
+          3880,
+          4030
         ],
         [
-          4033,
-          4075
+          4037,
+          4079
         ],
         [
-          4100,
-          4146
+          4104,
+          4150
         ],
         [
-          4153,
-          4291
+          4157,
+          4295
         ],
         [
-          4304,
-          4365
+          4308,
+          4369
         ],
         [
-          4423,
-          4459
+          4427,
+          4463
         ],
         [
-          4480,
-          4538
+          4484,
+          4542
         ],
         [
-          6410,
-          6491
+          6415,
+          6496
         ],
         [
-          6497,
-          6601
+          6502,
+          6606
         ],
         [
-          7035,
-          7076
+          7040,
+          7081
         ],
         [
-          7154,
-          7162
+          7159,
+          7167
         ],
         [
-          7857,
-          7934
+          7862,
+          7939
         ],
         [
-          7992,
-          8021
+          7997,
+          8026
         ],
         [
-          8029,
-          8192
+          8034,
+          8197
         ],
         [
-          8616,
-          8657
+          8621,
+          8662
         ],
         [
-          8781,
-          8859
+          8786,
+          8864
         ],
         [
-          8879,
-          8942
+          8884,
+          8947
         ],
         [
-          9186,
-          9195
+          9191,
+          9200
         ],
         [
-          9252,
-          9278
+          9257,
+          9283
         ],
         [
-          9311,
-          9316
+          9316,
+          9321
         ],
         [
-          9394,
-          9628
+          9399,
+          9633
         ],
         [
-          9673,
-          9800
+          9678,
+          9805
         ],
         [
-          9986,
-          10039
+          9991,
+          10044
         ],
         [
-          10146,
-          10178
+          10151,
+          10183
         ],
         [
-          11064,
-          11251
+          11069,
+          11256
         ],
         [
-          11278,
-          11440
+          11283,
+          11445
         ],
         [
-          11478,
-          11502
+          11483,
+          11507
         ]
       ],
       "engine_bytes": 267622,
       "run_block_ranges": [
         [
-          1346,
-          1417
+          1350,
+          1421
         ],
         [
-          4951,
-          4993
+          4955,
+          4997
         ],
         [
-          5428,
-          5432
+          5433,
+          5437
         ],
         [
-          5466,
-          5469
+          5471,
+          5474
         ],
         [
-          5528,
-          5538
+          5533,
+          5543
         ],
         [
-          5554,
-          5558
+          5559,
+          5563
         ],
         [
-          5961,
-          5978
+          5966,
+          5983
         ],
         [
-          5990,
-          6026
+          5995,
+          6031
         ],
         [
-          6076,
-          6088
+          6081,
+          6093
         ],
         [
-          9235,
-          9242
+          9240,
+          9247
         ],
         [
-          9641,
-          9668
+          9646,
+          9673
         ],
         [
-          9865,
-          9958
+          9870,
+          9963
         ],
         [
-          10892,
-          10956
+          10897,
+          10961
         ],
         [
-          11511,
-          11532
+          11516,
+          11537
         ],
         [
-          11632,
-          11647
+          11637,
+          11652
         ],
         [
-          11663,
-          11673
+          11668,
+          11678
         ],
         [
-          11685,
-          11691
+          11690,
+          11696
         ],
         [
-          12104,
-          12153
+          12109,
+          12158
         ],
         [
-          12256,
-          12278
+          12261,
+          12283
         ],
         [
-          12283,
-          12291
+          12288,
+          12296
         ],
         [
-          12318,
-          12322
+          12323,
+          12327
         ],
         [
-          12406,
-          12746
+          12411,
+          12751
         ],
         [
-          12811,
-          12899
+          12816,
+          12904
         ],
         [
-          12970,
-          13232
+          12975,
+          13237
         ],
         [
-          13260,
-          13291
+          13265,
+          13296
         ],
         [
-          13300,
-          13325
+          13305,
+          13330
         ],
         [
-          13339,
-          13439
+          13344,
+          13444
         ],
         [
-          13492,
-          13877
+          13497,
+          13882
         ],
         [
-          13931,
-          13977
+          13936,
+          13982
         ],
         [
-          13999,
-          14183
+          14004,
+          14188
         ],
         [
-          14204,
-          14255
+          14209,
+          14260
         ],
         [
-          14289,
-          14310
+          14294,
+          14315
         ],
         [
-          14335,
-          14367
+          14340,
+          14372
         ],
         [
-          14442,
-          14646
+          14447,
+          14651
         ],
         [
-          14690,
-          14759
+          14695,
+          14764
         ],
         [
-          14792,
-          14875
+          14797,
+          14880
         ],
         [
-          14901,
-          14929
+          14906,
+          14934
         ],
         [
-          14947,
-          14954
+          14952,
+          14959
         ]
       ],
       "run_block_bytes": 183562,
@@ -3488,12 +3488,12 @@
           "id": "LEGACY:S13-1B",
           "ranges": [
             [
-              12303,
-              12314
+              12308,
+              12319
             ],
             [
-              12324,
-              12324
+              12329,
+              12329
             ]
           ]
         },
@@ -3501,16 +3501,16 @@
           "id": "LEGACY:S13-2G",
           "ranges": [
             [
-              12758,
-              12807
+              12763,
+              12812
             ],
             [
-              12901,
-              12965
+              12906,
+              12970
             ],
             [
-              13234,
-              13250
+              13239,
+              13255
             ]
           ]
         },
@@ -3518,12 +3518,12 @@
           "id": "LEGACY:S13-2L",
           "ranges": [
             [
-              13446,
-              13487
+              13451,
+              13492
             ],
             [
-              13879,
-              13879
+              13884,
+              13884
             ]
           ]
         },
@@ -3531,12 +3531,12 @@
           "id": "LEGACY:S13-2R",
           "ranges": [
             [
-              13887,
-              13927
+              13892,
+              13932
             ],
             [
-              13979,
-              13981
+              13984,
+              13986
             ]
           ]
         }
@@ -3546,13 +3546,13 @@
       "feature_ranges": {
         "figures": [
           [
-            10116,
-            10958
+            10121,
+            10963
           ]
         ]
       },
       "role_ranges": {},
-      "final_read_bytes": 644523,
+      "final_read_bytes": 645119,
       "sections": [
         {
           "title": "## S0-OP — ORGANIC PARITY + DIFFICULTY INTEGRITY (v6.0 — GAP-2026-11-10-ORGANIC-QUESTION-PARITY + GAP-2026-11-10-DIFFICULTY-INTEGRITY; binding on EVERY paper of EVERY exam)",
@@ -3620,1057 +3620,1057 @@
         {
           "title": "### S0-OP-8 — ORGANIC FIGURES: GEOMETRY, IDENTITY, VISION (G-11, G-12, LAW-ORG-8)",
           "start": 344,
-          "end": 370,
-          "lines": 27,
-          "bytes": 2700
+          "end": 371,
+          "lines": 28,
+          "bytes": 2848
         },
         {
           "title": "### S0-OP-9 — PARITY AT ASSEMBLY (LAW-ORG-11; runs as S13-2P before S13-2L)",
-          "start": 371,
-          "end": 386,
+          "start": 372,
+          "end": 387,
           "lines": 16,
           "bytes": 1522
         },
         {
           "title": "### S0-OP-10 — THE ONLY STOPS (G-14, LAW-ORG-12)",
-          "start": 387,
-          "end": 394,
+          "start": 388,
+          "end": 395,
           "lines": 8,
           "bytes": 590
         },
         {
           "title": "### S0-OP-11 — WHAT THIS SECTION SUPERSEDES (for every paper produced by this release)",
-          "start": 395,
-          "end": 408,
+          "start": 396,
+          "end": 409,
           "lines": 14,
           "bytes": 1265
         },
         {
           "title": "## S0-NF — NON-ORGANIC FIDELITY (v6.1 — GAP-2026-11-11-NONORGANIC-MOCK-FIDELITY; binding on EVERY paper of EVERY exam, every subject)",
-          "start": 409,
-          "end": 422,
+          "start": 410,
+          "end": 423,
           "lines": 14,
           "bytes": 1264
         },
         {
           "title": "### S0-NF-0 — TAXONOMY BINDING AT START (F-08)",
-          "start": 423,
-          "end": 435,
+          "start": 424,
+          "end": 436,
           "lines": 13,
           "bytes": 1092
         },
         {
           "title": "### S0-NF-1 — COMPOSITION: SUBJECT AND TOPIC PER SLOT (F-01)",
-          "start": 436,
-          "end": 444,
+          "start": 437,
+          "end": 445,
           "lines": 9,
           "bytes": 720
         },
         {
           "title": "### S0-NF-2 — FORMAT PLAN FOR EVERY SUBJECT (F-03; generalises S3-12d / S0-OP-9 for every subject)",
-          "start": 445,
-          "end": 470,
+          "start": 446,
+          "end": 471,
           "lines": 26,
           "bytes": 2461
         },
         {
           "title": "### S0-NF-3 — DIFFICULTY FOR EVERY ITEM: VOCABULARY, RECIPE, OPERATORS (F-04)",
-          "start": 471,
-          "end": 490,
+          "start": 472,
+          "end": 491,
           "lines": 20,
           "bytes": 1828
         },
         {
           "title": "### S0-NF-4 — C9 MINIMAL IDENTIFYING PARTS (F-05)",
-          "start": 491,
-          "end": 502,
+          "start": 492,
+          "end": 503,
           "lines": 12,
           "bytes": 984
         },
         {
           "title": "### S0-NF-5 — ORIGINALITY FOR EVERY ITEM (F-06; extends C2 and S0-OP-7)",
-          "start": 503,
-          "end": 517,
+          "start": 504,
+          "end": 518,
           "lines": 15,
           "bytes": 1230
         },
         {
           "title": "### S0-NF-6 — WITHIN-PAPER UNIQUENESS AND KEY LEAK (F-07)",
-          "start": 518,
-          "end": 531,
+          "start": 519,
+          "end": 532,
           "lines": 14,
           "bytes": 1272
         },
         {
           "title": "### S0-NF-7 — FIGURES FOR EVERY SUBJECT (F-09; widens S0-OP-8)",
-          "start": 532,
-          "end": 551,
+          "start": 533,
+          "end": 552,
           "lines": 20,
           "bytes": 1929
         },
         {
           "title": "### S0-NF-8 — QUESTION CLASS AND BAND PER SUBJECT (F-10, F-11)",
-          "start": 552,
-          "end": 569,
+          "start": 553,
+          "end": 570,
           "lines": 18,
           "bytes": 1631
         },
         {
           "title": "### S0-NF-9 — DISCLOSURE, RECORDS, MIGRATION (D-03, D-06; EC-37)",
-          "start": 570,
-          "end": 580,
+          "start": 571,
+          "end": 581,
           "lines": 11,
           "bytes": 889
         },
         {
           "title": "## S0-BV — BATCH VERIFICATION (v6.1 — GAP-2026-11-11-BATCH-VERIFICATION; owner 2026-11-11; binding on EVERY batch of EVERY exam)",
-          "start": 581,
-          "end": 663,
-          "lines": 83,
-          "bytes": 8573
+          "start": 582,
+          "end": 667,
+          "lines": 86,
+          "bytes": 8887
         },
         {
           "title": "## S0-BC — BATCH-COMPLETE (v7.0 — GAP-2026-11-14-BATCH-COMPLETE; owner rulings OD-2026-11-14 R1–R13; binding on EVERY batch of EVERY exam, TestCreate and MockCreate)",
-          "start": 664,
-          "end": 776,
+          "start": 668,
+          "end": 780,
           "lines": 113,
           "bytes": 12410
         },
         {
           "title": "## S1-0 — SESSION CLASS AND READ SET (v5.63 — decide at STEP 0, before any spec read)",
-          "start": 777,
-          "end": 824,
+          "start": 781,
+          "end": 828,
           "lines": 48,
           "bytes": 2978
         },
         {
           "title": "## S1-0R — READ METHOD, READ-RETENTION AND RUN MODE (v5.93 — binding)",
-          "start": 825,
-          "end": 893,
+          "start": 829,
+          "end": 897,
           "lines": 69,
           "bytes": 6072
         },
         {
           "title": "## S1-1 — Pipeline position",
-          "start": 894,
-          "end": 924,
+          "start": 898,
+          "end": 928,
           "lines": 31,
           "bytes": 2139
         },
         {
           "title": "## S1-2 — Sources of truth (strict priority order)",
-          "start": 925,
-          "end": 935,
+          "start": 929,
+          "end": 939,
           "lines": 11,
           "bytes": 585
         },
         {
           "title": "## S1-3 — Exam-agnostic guarantee",
-          "start": 936,
-          "end": 941,
+          "start": 940,
+          "end": 945,
           "lines": 6,
           "bytes": 198
         },
         {
           "title": "## S1-4 — Memory prohibition",
-          "start": 942,
-          "end": 952,
+          "start": 946,
+          "end": 956,
           "lines": 11,
           "bytes": 798
         },
         {
           "title": "## S2-1 — Trigger formats",
-          "start": 953,
-          "end": 991,
+          "start": 957,
+          "end": 995,
           "lines": 39,
           "bytes": 2601
         },
         {
           "title": "## S2-2 — Universal Absolute Rules table",
-          "start": 992,
-          "end": 1317,
+          "start": 996,
+          "end": 1321,
           "lines": 326,
           "bytes": 26299
         },
         {
           "title": "## S7-NEW-C — NAT portal grading value derivation (v5.25, locked DJ rules)",
-          "start": 1318,
-          "end": 1472,
+          "start": 1322,
+          "end": 1476,
           "lines": 155,
           "bytes": 10366
         },
         {
           "title": "## S3-1 — File path management and copy protocol",
-          "start": 1473,
-          "end": 1747,
+          "start": 1477,
+          "end": 1751,
           "lines": 275,
           "bytes": 17848
         },
         {
           "title": "## S3-2 — Select and load the blueprint — read ALL fields (v2.0 GAP-02 fix; v5.28 pp.pick_blueprint)",
-          "start": 1748,
-          "end": 2626,
+          "start": 1752,
+          "end": 2630,
           "lines": 879,
           "bytes": 61218
         },
         {
           "title": "## S3-2b — Load the style profile and PYQ index (v5.82 — GAP-2026-08-29-STYLE-FIDELITY §6.5.1)",
-          "start": 2627,
-          "end": 2730,
+          "start": 2631,
+          "end": 2734,
           "lines": 104,
           "bytes": 5716
         },
         {
           "title": "## S3-2e — QUALITY READINESS (v5.90 — GAP-2026-11-03 G10; owner decision OD-1: PURE STATUS QUO + LOUDER PRINT)",
-          "start": 2731,
-          "end": 2824,
+          "start": 2735,
+          "end": 2828,
           "lines": 94,
           "bytes": 7121
         },
         {
           "title": "## S3-3 — Load section_rules.md — read ALL fields",
-          "start": 2825,
-          "end": 2838,
+          "start": 2829,
+          "end": 2842,
           "lines": 14,
           "bytes": 695
         },
         {
           "title": "## S3-4 — Load registry.json — integrity check (non-blocking)",
-          "start": 2839,
-          "end": 2905,
+          "start": 2843,
+          "end": 2909,
           "lines": 67,
           "bytes": 3325
         },
         {
           "title": "## S3-5 — Registry snapshot",
-          "start": 2906,
-          "end": 2999,
+          "start": 2910,
+          "end": 3003,
           "lines": 94,
           "bytes": 5110
         },
         {
           "title": "## S3-6 — ExamCode cross-verification",
-          "start": 3000,
-          "end": 3011,
+          "start": 3004,
+          "end": 3015,
           "lines": 12,
           "bytes": 473
         },
         {
           "title": "## S3-7 — Blueprint version compatibility check",
-          "start": 3012,
-          "end": 3031,
+          "start": 3016,
+          "end": 3035,
           "lines": 20,
           "bytes": 965
         },
         {
           "title": "## S3-8 — Subtopic join via subtopic_id (v3.4 — CONTRACT GATE, replaces string-match)",
-          "start": 3032,
-          "end": 3107,
+          "start": 3036,
+          "end": 3111,
           "lines": 76,
           "bytes": 4055
         },
         {
           "title": "## S3-8L — ORGANIC DECISION-LOAD RULER (v5.94 — GAP-2026-11-07; owner D1 (b), D2, D3, D4, D5, D6, Q1 (c), Q4)",
-          "start": 3108,
-          "end": 3200,
+          "start": 3112,
+          "end": 3204,
           "lines": 93,
           "bytes": 6532
         },
         {
           "title": "## S3-9 — Section allocation sum verification",
-          "start": 3201,
-          "end": 3214,
+          "start": 3205,
+          "end": 3218,
           "lines": 14,
           "bytes": 560
         },
         {
           "title": "## S3-10 — Audit script self-test (Layer 2 — when audit.py exists)",
-          "start": 3215,
-          "end": 3234,
+          "start": 3219,
+          "end": 3238,
           "lines": 20,
           "bytes": 994
         },
         {
           "title": "## S3-11 — Read structural changes and deprecated formats",
-          "start": 3235,
-          "end": 3252,
+          "start": 3239,
+          "end": 3256,
           "lines": 18,
           "bytes": 998
         },
         {
           "title": "## S3-12 — Read none_of_above_permitted per section",
-          "start": 3253,
-          "end": 3262,
+          "start": 3257,
+          "end": 3266,
           "lines": 10,
           "bytes": 596
         },
         {
           "title": "## S3-12b — Build the placement plan (subtopic → question number) — v5.77, MANDATORY",
-          "start": 3263,
-          "end": 3633,
+          "start": 3267,
+          "end": 3637,
           "lines": 371,
           "bytes": 22546
         },
         {
           "title": "## S3-12c — Draw the authoring brief per slot (v5.82 — GAP-2026-08-29-STYLE-FIDELITY §6.5.1)",
-          "start": 3634,
-          "end": 3729,
+          "start": 3638,
+          "end": 3733,
           "lines": 96,
           "bytes": 5144
         },
         {
           "title": "## S3-12d — SHAPE PLAN per paper (v5.90 — GAP-2026-11-03 G05; owner decision OD-6 (c): FLOORS AND CAPS)",
-          "start": 3730,
-          "end": 3868,
+          "start": 3734,
+          "end": 3872,
           "lines": 139,
           "bytes": 11215
         },
         {
           "title": "## S3-13 — Build answer position budget (PRE-Q1 — v2.0 GAP-08 fix)",
-          "start": 3869,
-          "end": 4028,
+          "start": 3873,
+          "end": 4032,
           "lines": 160,
           "bytes": 9609
         },
         {
           "title": "## S3-14 — Initialise answer key sidecar (v2.0 GAP-18 fix)",
-          "start": 4029,
-          "end": 4077,
+          "start": 4033,
+          "end": 4081,
           "lines": 49,
           "bytes": 3253
         },
         {
           "title": "## S3-15 — Build SC manifest",
-          "start": 4078,
-          "end": 4081,
+          "start": 4082,
+          "end": 4085,
           "lines": 4,
           "bytes": 111
         },
         {
           "title": "## S3-15L — THE TARGET PLAN + THE PATTERN SOURCE OF EVERY ORGANIC SLOT (v5.94 — GAP-2026-11-07; owner D1 (b), D6)",
-          "start": 4082,
-          "end": 4148,
+          "start": 4086,
+          "end": 4152,
           "lines": 67,
           "bytes": 4783
         },
         {
           "title": "## S3-16 — Build batch plan → write batch_state.json",
-          "start": 4149,
-          "end": 4293,
+          "start": 4153,
+          "end": 4297,
           "lines": 145,
           "bytes": 10296
         },
         {
           "title": "## S3-17 — Mandatory subtopic + alternation pre-check (v3.4 — manifest-driven)",
-          "start": 4294,
-          "end": 4373,
+          "start": 4298,
+          "end": 4377,
           "lines": 80,
           "bytes": 4212
         },
         {
           "title": "## S3-17b — Axis-1/Axis-3 pre-flight feasibility (advisory, v5.50/v5.51 — GAP-2026-08-12-AXIS-PREFLIGHT / GAP-2026-08-12-AXIS3-PREFLIGHT)",
-          "start": 4374,
-          "end": 4470,
+          "start": 4378,
+          "end": 4474,
           "lines": 97,
           "bytes": 6533
         },
         {
           "title": "## S3-17c — FIGURE-TYPE SESSION PRE-FLIGHT (v5.88 — LAW F1.4/F1.5; HS-17; runs BEFORE the S3-18 summary)",
-          "start": 4471,
-          "end": 4547,
+          "start": 4475,
+          "end": 4551,
           "lines": 77,
           "bytes": 5381
         },
         {
           "title": "## S3-18 — Display session start summary + batch plan",
-          "start": 4548,
-          "end": 4634,
+          "start": 4552,
+          "end": 4638,
           "lines": 87,
           "bytes": 5818
         },
         {
           "title": "## S3-19 — HARD STOP [HS:INPUT] / [HS:INFRA] conditions (each line carries its own class)",
-          "start": 4635,
-          "end": 4714,
+          "start": 4639,
+          "end": 4718,
           "lines": 80,
           "bytes": 5840
         },
         {
           "title": "## S4-1 — What a batch is (precise definition)",
-          "start": 4715,
-          "end": 4729,
+          "start": 4719,
+          "end": 4733,
           "lines": 15,
           "bytes": 663
         },
         {
           "title": "## S4-2 — Batch plan computation (the ONLY source of batch boundaries)",
-          "start": 4730,
-          "end": 4753,
+          "start": 4734,
+          "end": 4757,
           "lines": 24,
           "bytes": 995
         },
         {
           "title": "## S4-3 — batch_state.json schema (the batch processing brain)",
-          "start": 4754,
-          "end": 4804,
+          "start": 4758,
+          "end": 4808,
           "lines": 51,
           "bytes": 2349
         },
         {
           "title": "## S4-4 — The Batch Stop Law (B-1 through B-8 — ARCHITECTURAL, NON-NEGOTIABLE)",
-          "start": 4805,
-          "end": 4852,
+          "start": 4809,
+          "end": 4856,
           "lines": 48,
           "bytes": 2758
         },
         {
           "title": "## S4-5 — Pre-batch self-check (MANDATORY before generating any batch)",
-          "start": 4853,
-          "end": 4882,
+          "start": 4857,
+          "end": 4886,
           "lines": 30,
           "bytes": 1863
         },
         {
           "title": "## S4-6 — The continue contract (exact behaviour)",
-          "start": 4883,
-          "end": 4912,
+          "start": 4887,
+          "end": 4916,
           "lines": 30,
           "bytes": 1536
         },
         {
           "title": "## S4-7 — Per-batch delivery protocol (the 6 steps — execute in order)",
-          "start": 4913,
-          "end": 5521,
-          "lines": 609,
-          "bytes": 52440
+          "start": 4917,
+          "end": 5526,
+          "lines": 610,
+          "bytes": 52591
         },
         {
           "title": "## S4-8 — Cross-batch persistence",
-          "start": 5522,
-          "end": 5561,
+          "start": 5527,
+          "end": 5566,
           "lines": 40,
           "bytes": 2566
         },
         {
           "title": "## S4-9 — Final batch → Final Assembly (the ONE auto-advance that IS allowed)",
-          "start": 5562,
-          "end": 5576,
+          "start": 5567,
+          "end": 5581,
           "lines": 15,
           "bytes": 708
         },
         {
           "title": "## S4-10 — File naming convention",
-          "start": 5577,
-          "end": 5595,
+          "start": 5582,
+          "end": 5600,
           "lines": 19,
           "bytes": 1134
         },
         {
           "title": "## S4-11 — Gate Checklist (Layer 1 — MANDATORY every batch)",
-          "start": 5596,
-          "end": 5880,
+          "start": 5601,
+          "end": 5885,
           "lines": 285,
           "bytes": 22579
         },
         {
           "title": "## S4-12 — Session recovery / resume (v3.0)",
-          "start": 5881,
-          "end": 6095,
+          "start": 5886,
+          "end": 6100,
           "lines": 215,
           "bytes": 16824
         },
         {
           "title": "## S4-13 — Batch processing failure modes and their fixes (reference table)",
-          "start": 6096,
-          "end": 6115,
+          "start": 6101,
+          "end": 6120,
           "lines": 20,
           "bytes": 1585
         },
         {
           "title": "## S5-1 — Pre-allocation (built at S3-13, before Q1)",
-          "start": 6116,
-          "end": 6121,
+          "start": 6121,
+          "end": 6126,
           "lines": 6,
           "bytes": 272
         },
         {
           "title": "## S5-2 — K-BAL targets",
-          "start": 6122,
-          "end": 6127,
+          "start": 6127,
+          "end": 6132,
           "lines": 6,
           "bytes": 182
         },
         {
           "title": "## S5-3 — Fixed-set exclusion",
-          "start": 6128,
-          "end": 6132,
+          "start": 6133,
+          "end": 6137,
           "lines": 5,
           "bytes": 188
         },
         {
           "title": "## S5-4 — Difficulty interleaving",
-          "start": 6133,
-          "end": 6136,
+          "start": 6138,
+          "end": 6141,
           "lines": 4,
           "bytes": 114
         },
         {
           "title": "## S5-5 — Running monitor",
-          "start": 6137,
-          "end": 6141,
+          "start": 6142,
+          "end": 6146,
           "lines": 5,
           "bytes": 157
         },
         {
           "title": "## S5-6 — K-BAL fix protocol (v2.0 — only for fixable WARN)",
-          "start": 6142,
-          "end": 6152,
+          "start": 6147,
+          "end": 6157,
           "lines": 11,
           "bytes": 733
         },
         {
           "title": "## S6-0 — dedup_partition priority rule",
-          "start": 6153,
-          "end": 6157,
+          "start": 6158,
+          "end": 6162,
           "lines": 5,
           "bytes": 177
         },
         {
           "title": "## S6-1 through S6-12 — (identical to v1.0 — see full v1.0 text)",
-          "start": 6158,
-          "end": 6181,
+          "start": 6163,
+          "end": 6186,
           "lines": 24,
           "bytes": 1629
         },
         {
           "title": "## S6-3b — ALLOCATION COUNT + INTRA-MOCK SCENARIO UNIQUENESS (DOUBT-3, v3.3)",
-          "start": 6182,
-          "end": 7112,
+          "start": 6187,
+          "end": 7117,
           "lines": 931,
           "bytes": 67145
         },
         {
           "title": "## S6-9 — Cross-mock variant rotation (v4.4 — exam-agnostic; config-driven)",
-          "start": 7113,
-          "end": 7175,
+          "start": 7118,
+          "end": 7180,
           "lines": 63,
           "bytes": 3734
         },
         {
           "title": "## S7-0 — section_rules.md parsing protocol (v1.0 — unchanged)",
-          "start": 7176,
-          "end": 7180,
+          "start": 7181,
+          "end": 7185,
           "lines": 5,
           "bytes": 162
         },
         {
           "title": "## S7-1 through S7-31 — (see full v1.0 for all rules)",
-          "start": 7181,
-          "end": 7184,
+          "start": 7186,
+          "end": 7189,
           "lines": 4,
           "bytes": 90
         },
         {
           "title": "## S7-CONCEPT — Per-subtopic generation with scenario + presentation uniqueness (DOUBT-3 v3.3 / DOUBT-4 v3.8)",
-          "start": 7185,
-          "end": 7670,
+          "start": 7190,
+          "end": 7675,
           "lines": 486,
           "bytes": 32600
         },
         {
           "title": "## S7-AXIS — Option-3 joint (difficulty × Axis-2) solve orchestration (v5.14)",
-          "start": 7671,
-          "end": 7830,
+          "start": 7676,
+          "end": 7835,
           "lines": 160,
           "bytes": 10821
         },
         {
           "title": "## S7-STYLE — Author to the brief, measure what was written (v5.82 — GAP-2026-08-29-STYLE-FIDELITY §6.5.1/§6.5.3)",
-          "start": 7831,
-          "end": 7954,
+          "start": 7836,
+          "end": 7959,
           "lines": 124,
           "bytes": 6546
         },
         {
           "title": "## S7-STIMGROUP — One stimulus per question set (v5.85 — GAP-2026-09-21-LINKED-PLACEMENT)",
-          "start": 7955,
-          "end": 8023,
+          "start": 7960,
+          "end": 8028,
           "lines": 69,
           "bytes": 4294
         },
         {
           "title": "## S7-NEW-A — Per-question answer key sidecar write (v2.0 GAP-18 fix; v3.3 concept map; v5.52 mandatory concept_map)",
-          "start": 8024,
-          "end": 8202,
+          "start": 8029,
+          "end": 8207,
           "lines": 179,
           "bytes": 12644
         },
         {
           "title": "## S7-NEW-B — Figural generation mandate (v2.0 GAP-12 fix; v5.37 budget-gated)",
-          "start": 8203,
-          "end": 8399,
+          "start": 8208,
+          "end": 8404,
           "lines": 197,
           "bytes": 13085
         },
         {
           "title": "## S7-QUALITY — THE QUALITY RECORD every item carries (v5.90 — GAP-2026-11-03; every exam)",
-          "start": 8400,
-          "end": 8533,
+          "start": 8405,
+          "end": 8538,
           "lines": 134,
           "bytes": 11570
         },
         {
           "title": "## S7-NEW-B2 — SEMANTIC-OBJECT REGISTRATION (v5.59 — every generated figure; HARD)",
-          "start": 8534,
-          "end": 8678,
+          "start": 8539,
+          "end": 8683,
           "lines": 145,
           "bytes": 10920
         },
         {
           "title": "## S7-24 — QA mandatory-topic tracking (v4.9 — exam-agnostic; names removed)",
-          "start": 8679,
-          "end": 8712,
+          "start": 8684,
+          "end": 8717,
           "lines": 34,
           "bytes": 2110
         },
         {
           "title": "## S7-31 — GIR mandatory-subtopic tracking (v4.9 — exam-agnostic; names removed)",
-          "start": 8713,
-          "end": 8740,
+          "start": 8718,
+          "end": 8745,
           "lines": 28,
           "bytes": 1896
         },
         {
           "title": "## S8-1 — TEXT question generator (unchanged from v1.0)",
-          "start": 8741,
-          "end": 8742,
+          "start": 8746,
+          "end": 8747,
           "lines": 2,
           "bytes": 59
         },
         {
           "title": "## S8-2 — PASSAGE (RC) generator (unchanged from v1.0)",
-          "start": 8743,
-          "end": 8745,
+          "start": 8748,
+          "end": 8750,
           "lines": 3,
           "bytes": 117
         },
         {
           "title": "## S8-3 — PASSAGE (Cloze) generator (unchanged from v1.0)",
-          "start": 8746,
-          "end": 8748,
+          "start": 8751,
+          "end": 8753,
           "lines": 3,
           "bytes": 123
         },
         {
           "title": "## S8-4 — DI table question generator (v2.0 GAP-06 fix)",
-          "start": 8749,
-          "end": 8868,
+          "start": 8754,
+          "end": 8873,
           "lines": 120,
           "bytes": 6104
         },
         {
           "title": "## S8-5 — DI chart generator (v5.33 — was an EMPTY TITLE from v1.0 to v5.32)",
-          "start": 8869,
-          "end": 8944,
+          "start": 8874,
+          "end": 8949,
           "lines": 76,
           "bytes": 3822
         },
         {
           "title": "## S8-6 — FIGURAL generator (v4.0 — decomposed; see S7-NEW-B + §10-S10-7/S10-8)",
-          "start": 8945,
-          "end": 8990,
+          "start": 8950,
+          "end": 8995,
           "lines": 46,
           "bytes": 3357
         },
         {
           "title": "## S8-7 through S8-9 — (unchanged from v1.0)",
-          "start": 8991,
-          "end": 9005,
+          "start": 8996,
+          "end": 9010,
           "lines": 15,
           "bytes": 1185
         },
         {
           "title": "## SC-1 — The self-containment invariant (applies to ALL questions)",
-          "start": 9006,
-          "end": 9013,
+          "start": 9011,
+          "end": 9018,
           "lines": 8,
           "bytes": 460
         },
         {
           "title": "## SC-2 — What counts as a \"shared stimulus\" (CLASS 4 detection → §6)",
-          "start": 9014,
-          "end": 9026,
+          "start": 9019,
+          "end": 9031,
           "lines": 13,
           "bytes": 804
         },
         {
           "title": "## SC-3 — DELIVERY CONTRACT: Model A (DEFAULT) — stimulus duplicated per member",
-          "start": 9027,
-          "end": 9076,
+          "start": 9032,
+          "end": 9081,
           "lines": 50,
           "bytes": 3168
         },
         {
           "title": "## SC-4 — DELIVERY CONTRACT: Model B (CONDITIONAL) — engine-native passage group",
-          "start": 9077,
-          "end": 9095,
+          "start": 9082,
+          "end": 9100,
           "lines": 19,
           "bytes": 1241
         },
         {
           "title": "## SC-5 — Cloze-specific self-containment",
-          "start": 9096,
-          "end": 9104,
+          "start": 9101,
+          "end": 9109,
           "lines": 9,
           "bytes": 500
         },
         {
           "title": "## SC-6 — Image / table reuse exemption WITHIN a linked group",
-          "start": 9105,
-          "end": 9114,
+          "start": 9110,
+          "end": 9119,
           "lines": 10,
           "bytes": 643
         },
         {
           "title": "## SC-7 — Self-containment self-check (run during S4-7 STEP A, per batch)",
-          "start": 9115,
-          "end": 9138,
+          "start": 9120,
+          "end": 9143,
           "lines": 24,
           "bytes": 1686
         },
         {
           "title": "## S10-0 — MANDATORY: per-question concept_map capture (v5.52, GAP-2026-08-12-S10-CONCEPTMAP-MANDATE)",
-          "start": 9139,
-          "end": 9171,
+          "start": 9144,
+          "end": 9176,
           "lines": 33,
           "bytes": 2069
         },
         {
           "title": "## S10-1 — Question format rules (v2.0 GAP-14 + GAP-15 fixes)",
-          "start": 9172,
-          "end": 9210,
+          "start": 9177,
+          "end": 9215,
           "lines": 39,
           "bytes": 1961
         },
         {
           "title": "## S10-2 — UNDERLINE-SPAN CONTRACT (v4.1 — executable; replaces the v1.0 stub)",
-          "start": 9211,
-          "end": 9318,
+          "start": 9216,
+          "end": 9323,
           "lines": 108,
           "bytes": 6091
         },
         {
           "title": "## S10-2b — MULTI-PART STEM LAYOUT CONTRACT (v5.79 — estate-wide, exam-agnostic)",
-          "start": 9319,
-          "end": 9389,
+          "start": 9324,
+          "end": 9394,
           "lines": 71,
           "bytes": 4758
         },
         {
           "title": "## S10-3 — Python helpers (v2.0 — Calibri enforced)",
-          "start": 9390,
-          "end": 9630,
+          "start": 9395,
+          "end": 9635,
           "lines": 241,
           "bytes": 13686
         },
         {
           "title": "## S10-4 — OMML library (complete — see v1.0 for full implementation)",
-          "start": 9631,
-          "end": 9975,
+          "start": 9636,
+          "end": 9980,
           "lines": 345,
           "bytes": 22815
         },
         {
           "title": "## S10-LINKED — linked-member emission (v3.7 — Q.N-FIRST ordered block)",
-          "start": 9976,
-          "end": 10061,
+          "start": 9981,
+          "end": 10066,
           "lines": 86,
           "bytes": 4415
         },
         {
           "title": "## S10-5, S10-6, S10-9, S10-10 — (unchanged from v1.0 — see v1.0 for full spec)",
-          "start": 10062,
-          "end": 10063,
+          "start": 10067,
+          "end": 10068,
           "lines": 2,
           "bytes": 85
         },
         {
           "title": "## S10-6A — FIGURE CLASS TAXONOMY (v5.33 — new, GAP-2026-07-29-FIG-R2 §7.1)",
-          "start": 10064,
-          "end": 10115,
+          "start": 10069,
+          "end": 10120,
           "lines": 52,
           "bytes": 3668
         },
         {
           "title": "## S10-7 — FIGURAL IMAGE-QUALITY CONTRACT (v5.33 — colour, labels, scale)",
-          "start": 10116,
-          "end": 10958,
+          "start": 10121,
+          "end": 10963,
           "lines": 843,
           "bytes": 60629
         },
         {
           "title": "## S10-7C — DOMAIN DRAWING CONTRACT (v5.55 — new)",
-          "start": 10959,
-          "end": 11053,
+          "start": 10964,
+          "end": 11058,
           "lines": 95,
           "bytes": 6557
         },
         {
           "title": "## S10-8 — FIGURAL PLACEMENT (v4.0 — single-column, label-bound; was a v1.0 stub)",
-          "start": 11054,
-          "end": 11269,
+          "start": 11059,
+          "end": 11274,
           "lines": 216,
           "bytes": 12145
         },
         {
           "title": "## S10-8A — FIGURAL STEM placement helper (v5.13 — stem_only variant)",
-          "start": 11270,
-          "end": 11453,
+          "start": 11275,
+          "end": 11458,
           "lines": 184,
           "bytes": 11662
         },
         {
           "title": "## S11-1 — Format",
-          "start": 11454,
-          "end": 11460,
+          "start": 11459,
+          "end": 11465,
           "lines": 7,
           "bytes": 144
         },
         {
           "title": "## S11-2 — Incremental build (v2.0 GAP-18 fix — one write per question)",
-          "start": 11461,
-          "end": 11466,
+          "start": 11466,
+          "end": 11471,
           "lines": 6,
           "bytes": 244
         },
         {
           "title": "## S11-3 — Source logging for ALL GA facts (not just CA)",
-          "start": 11467,
-          "end": 11472,
+          "start": 11472,
+          "end": 11477,
           "lines": 6,
           "bytes": 260
         },
         {
           "title": "## S11-4 — Answer key NEVER in docx (v2.0 GAP-17 — detection added)",
-          "start": 11473,
-          "end": 11505,
+          "start": 11478,
+          "end": 11510,
           "lines": 33,
           "bytes": 1737
         },
         {
           "title": "## S11-5 — K-INT verification (v5.4 — MSQ/NAT-aware)",
-          "start": 11506,
-          "end": 11534,
+          "start": 11511,
+          "end": 11539,
           "lines": 29,
           "bytes": 1527
         },
         {
           "title": "## S11-6 — Answer key correspondence gate",
-          "start": 11535,
-          "end": 11543,
+          "start": 11540,
+          "end": 11548,
           "lines": 9,
           "bytes": 693
         },
         {
           "title": "## S12-0 — Zero-Warning Policy (unchanged)",
-          "start": 11544,
-          "end": 11547,
+          "start": 11549,
+          "end": 11552,
           "lines": 4,
           "bytes": 94
         },
         {
           "title": "## GATE ADDITIONS / CHANGES (v2.0):",
-          "start": 11548,
-          "end": 12236,
+          "start": 11553,
+          "end": 12241,
           "lines": 689,
           "bytes": 46505
         },
         {
           "title": "## S13-1 — Final Assembly trigger + ASSEMBLE (v7.0 — S0-BC LAW-BC-8; GAP-2026-11-14-BATCH-COMPLETE E-03)",
-          "start": 12237,
-          "end": 12293,
+          "start": 12242,
+          "end": 12298,
           "lines": 57,
           "bytes": 4321
         },
         {
           "title": "## S13-1B — FINAL COUNTING ROUND (v6.4 — S0-BV BV-14; v6.5 a CHECK; before S13-2, every Final Assembly) — LEGACY (migration only, v7.0)",
-          "start": 12294,
-          "end": 12324,
+          "start": 12299,
+          "end": 12329,
           "lines": 31,
           "bytes": 2789
         },
         {
           "title": "## S13-2 — Complete gate sweep (all 81 gates)",
-          "start": 12325,
-          "end": 12326,
+          "start": 12330,
+          "end": 12331,
           "lines": 2,
           "bytes": 49
         },
         {
           "title": "## S13-2F — PRE-COMMIT ITEM SWEEP + CERTIFICATE (v5.89 — GAP-2026-11-02 G1)",
-          "start": 12327,
-          "end": 12748,
+          "start": 12332,
+          "end": 12753,
           "lines": 422,
           "bytes": 33537
         },
         {
           "title": "## S13-2G — INDEPENDENT REVIEW, IN-SESSION (v5.91 — GAP-2026-11-04 A1-A7; owner decisions OD-5 restated (D0), D1, D2, D4) — LEGACY (migration only, v7.0)",
-          "start": 12749,
-          "end": 13250,
+          "start": 12754,
+          "end": 13255,
           "lines": 502,
           "bytes": 39176
         },
         {
           "title": "## S13-2P — ORGANIC PARITY + FIGURE PROOFS AT ASSEMBLY (v6.0 — §S0-OP-9; LAW-ORG-11, LAW-ORG-8)",
-          "start": 13251,
-          "end": 13327,
+          "start": 13256,
+          "end": 13332,
           "lines": 77,
           "bytes": 5862
         },
         {
           "title": "## S13-2L — PAPER DIFFICULTY GATE + SLOT CHAINS (v6.0 — GAP-2026-11-10 G-10; LAW-ORG-3/4/5/7; owner 2026-11-10, every exam)",
-          "start": 13328,
-          "end": 13879,
+          "start": 13333,
+          "end": 13884,
           "lines": 552,
           "bytes": 43227
         },
         {
           "title": "## S13-2R — SLOT CHAIN RUNNER (v6.0 — the actions S13-2L schedules; GAP-2026-11-10 G-10) — LEGACY (migration only, v7.0)",
-          "start": 13880,
-          "end": 13981,
+          "start": 13885,
+          "end": 13986,
           "lines": 102,
           "bytes": 8279
         },
         {
           "title": "## S13-3 — Post-mock concept audit (unchanged)",
-          "start": 13982,
-          "end": 13983,
+          "start": 13987,
+          "end": 13988,
           "lines": 2,
           "bytes": 50
         },
         {
           "title": "## S13-4 — Registry update protocol (v2.0 GAP-03 + GAP-04 fix; v5.53 — extracted to final_assembly.py)",
-          "start": 13984,
-          "end": 14185,
+          "start": 13989,
+          "end": 14190,
           "lines": 202,
           "bytes": 14633
         },
         {
           "title": "## S13-REGCHECK — Registry schema-completeness gate (v3.5 — runs after S13-4 commit; v5.53 — extracted)",
-          "start": 14186,
-          "end": 14257,
+          "start": 14191,
+          "end": 14262,
           "lines": 72,
           "bytes": 4246
         },
         {
           "title": "## S13-QINDEX — Question-index gate execution (v5.2 — G-QINDEX; runs after S13-REGCHECK; v5.53 — extracted)",
-          "start": 14258,
-          "end": 14313,
+          "start": 14263,
+          "end": 14318,
           "lines": 56,
           "bytes": 3927
         },
         {
           "title": "## S13-4b — TIER-A AUDIT DOSSIER (v5.35; consumer restated v5.36) — DELIVERED AS RECORD",
-          "start": 14314,
-          "end": 14375,
+          "start": 14319,
+          "end": 14380,
           "lines": 62,
           "bytes": 3913
         },
         {
           "title": "## S13-CERT — The S13-2F certificate: one contract (v8.2 — LAW-CERT-1 ONE-CERTIFICATE-CONTRACT)",
-          "start": 14376,
-          "end": 14402,
+          "start": 14381,
+          "end": 14407,
           "lines": 27,
           "bytes": 2566
         },
         {
           "title": "## S13-4c — DOSSIER-FED RE-SWEEP (v5.40 — the wiring, restored)",
-          "start": 14403,
-          "end": 14660,
+          "start": 14408,
+          "end": 14665,
           "lines": 258,
           "bytes": 19822
         },
         {
           "title": "## S13-5 — Registry integrity check (unchanged)",
-          "start": 14661,
-          "end": 14662,
+          "start": 14666,
+          "end": 14667,
           "lines": 2,
           "bytes": 51
         },
         {
           "title": "## S13-6 — THE DELIVERABLE SET IS CLOSED (v3.5 — read before delivering)",
-          "start": 14663,
-          "end": 14779,
+          "start": 14668,
+          "end": 14784,
           "lines": 117,
           "bytes": 8305
         },
         {
           "title": "## S13-7 — Pre-delivery checklist (v3.5 — MANDATORY before present_files; v5.53 — extracted)",
-          "start": 14780,
-          "end": 14882,
+          "start": 14785,
+          "end": 14887,
           "lines": 103,
           "bytes": 7636
         },
         {
           "title": "## S13-8 — Deliver (v3.5 — the SINGLE present_files call)",
-          "start": 14883,
-          "end": 14937,
+          "start": 14888,
+          "end": 14942,
           "lines": 55,
           "bytes": 3452
         },
         {
           "title": "## S13-9 — Handoff message (v3.5 — print after present_files, then END)",
-          "start": 14938,
-          "end": 14989,
+          "start": 14943,
+          "end": 14994,
           "lines": 52,
           "bytes": 2973
         },
         {
           "title": "## S13-9A — Post-delivery footer (MANDATORY after every present_files call)",
-          "start": 14990,
-          "end": 15011,
+          "start": 14995,
+          "end": 15016,
           "lines": 22,
           "bytes": 1375
         },
         {
           "title": "## S14-1 — Universal fields (v2.0 GAP-04 fix — added fields)",
-          "start": 15012,
-          "end": 15063,
+          "start": 15017,
+          "end": 15068,
           "lines": 52,
           "bytes": 3028
         },
         {
           "title": "## S14-2 through S14-5 — (unchanged from v1.0 — see v1.0 for full spec)",
-          "start": 15064,
-          "end": 15077,
+          "start": 15069,
+          "end": 15082,
           "lines": 14,
           "bytes": 1553
         },
         {
           "title": "## S17-1 — Complete DoD checklist (v2.0 additions marked *; v3.0 marked **)",
-          "start": 15078,
-          "end": 15197,
+          "start": 15083,
+          "end": 15202,
           "lines": 120,
           "bytes": 8424
         },
         {
           "title": "## S17-2 — Downstream handoff (v5.36: to Step 9; mechanism unchanged from v1.0)",
-          "start": 15198,
-          "end": 15682,
+          "start": 15203,
+          "end": 15687,
           "lines": 485,
           "bytes": 36964
         },
         {
           "title": "## CREATE-SYL — NEW-CONTENT GENERATION (v5.83 — GAP-2026-09-01 §5.5—§5.8;",
-          "start": 15683,
-          "end": 15683,
+          "start": 15688,
+          "end": 15688,
           "lines": 1,
           "bytes": 82
         },
         {
           "title": "## ACTIVE mode only; inactive exams byte-identical to v5.82)",
-          "start": 15684,
-          "end": 15801,
+          "start": 15689,
+          "end": 15806,
           "lines": 118,
           "bytes": 8088
         }
@@ -5499,17 +5499,17 @@
       ]
     },
     "Framework_MockTestOrchestrate.md": {
-      "sha256": "c1efcfb3753a42d09899007db6411bd8f6958ff3727ebc9257ba6b1e35fa66d9",
-      "lines": 646,
-      "bytes": 56269,
-      "est_tokens": 24465,
+      "sha256": "cb917d9bb80d3ba765198fa243f6fb4ac74a973288d680782bf7e5d2010a5bb9",
+      "lines": 655,
+      "bytes": 57330,
+      "est_tokens": 24927,
       "view_calls": 4,
       "bash_calls": 3,
       "has_read_set": false,
-      "preamble_lines": 9,
-      "preamble_bytes": 908,
-      "reduced_bytes": 56269,
-      "reduced_est_tokens": 24465,
+      "preamble_lines": 13,
+      "preamble_bytes": 1338,
+      "reduced_bytes": 57330,
+      "reduced_est_tokens": 24927,
       "reduced_bash_calls": 3,
       "final_only_ranges": [],
       "final_only_titles": [],
@@ -5524,205 +5524,205 @@
       "role_ranges": {
         "session": [
           [
-            36,
-            347
+            40,
+            355
           ]
         ],
         "standby": [
           [
-            36,
-            347
+            40,
+            355
           ]
         ]
       },
-      "final_read_bytes": 56269,
+      "final_read_bytes": 57330,
       "sections": [
         {
           "title": "## O0-1 — Why this spec exists",
-          "start": 10,
-          "end": 23,
+          "start": 14,
+          "end": 27,
           "lines": 14,
           "bytes": 1182
         },
         {
           "title": "## O0-2 — Scope, precedence and names",
-          "start": 24,
-          "end": 35,
+          "start": 28,
+          "end": 39,
           "lines": 12,
           "bytes": 912
         },
         {
           "title": "## O1-1 — Which mode this chat is in (decided once per run)",
-          "start": 36,
-          "end": 50,
+          "start": 40,
+          "end": 54,
           "lines": 15,
           "bytes": 1146
         },
         {
           "title": "## O2-1 — PART A: ORCHESTRATOR LAW — what the orchestrator reads and does",
-          "start": 51,
-          "end": 77,
+          "start": 55,
+          "end": 81,
           "lines": 27,
           "bytes": 2347
         },
         {
           "title": "## O2-2 — Starting a worker",
-          "start": 78,
-          "end": 105,
+          "start": 82,
+          "end": 109,
           "lines": 28,
           "bytes": 2260
         },
         {
           "title": "## O2-3 — Acting on a worker report",
-          "start": 106,
-          "end": 213,
-          "lines": 108,
-          "bytes": 10897
+          "start": 110,
+          "end": 220,
+          "lines": 111,
+          "bytes": 11293
         },
         {
           "title": "## O2-4 — Delivery failure",
-          "start": 214,
-          "end": 221,
+          "start": 221,
+          "end": 228,
           "lines": 8,
           "bytes": 519
         },
         {
           "title": "## O2-5 — Reusing a worker or starting a fresh one (decided by numbers)",
-          "start": 222,
-          "end": 240,
+          "start": 229,
+          "end": 247,
           "lines": 19,
           "bytes": 1613
         },
         {
           "title": "## O2-6 — The user's messages",
-          "start": 241,
-          "end": 261,
+          "start": 248,
+          "end": 268,
           "lines": 21,
           "bytes": 1502
         },
         {
           "title": "## O2-7 — Working files removed by the platform",
-          "start": 262,
-          "end": 275,
+          "start": 269,
+          "end": 282,
           "lines": 14,
           "bytes": 1139
         },
         {
           "title": "## O2-8 — A run parked at a HARD STOP; a newer framework release (v1.1.0, OD-2026-11-09)",
-          "start": 276,
-          "end": 290,
+          "start": 283,
+          "end": 297,
           "lines": 15,
           "bytes": 1134
         },
         {
           "title": "## O2-9 — No framework question to the user during a run (v1.4.0)",
-          "start": 291,
-          "end": 298,
+          "start": 298,
+          "end": 305,
           "lines": 8,
           "bytes": 610
         },
         {
           "title": "## O2-10 — WARM STANDBY (v1.7.0 — GAP-2026-11-13-STEP7-SPEED)",
-          "start": 299,
-          "end": 326,
+          "start": 306,
+          "end": 333,
           "lines": 28,
           "bytes": 2647
         },
         {
           "title": "## O2-11 — Timing (v1.7.0 — GAP-2026-11-13-STEP7-SPEED G-14)",
-          "start": 327,
-          "end": 347,
-          "lines": 21,
-          "bytes": 1995
+          "start": 334,
+          "end": 355,
+          "lines": 22,
+          "bytes": 2122
         },
         {
           "title": "## O3-1 — PART B: WORKER LAW — ground rules",
-          "start": 348,
-          "end": 363,
+          "start": 356,
+          "end": 371,
           "lines": 16,
           "bytes": 1276
         },
         {
           "title": "## O3-2 — Reading the route",
-          "start": 364,
-          "end": 370,
+          "start": 372,
+          "end": 378,
           "lines": 7,
           "bytes": 412
         },
         {
           "title": "## O3-3 — READ-RETENTION (binding in both modes)",
-          "start": 371,
-          "end": 412,
+          "start": 379,
+          "end": 420,
           "lines": 42,
           "bytes": 3588
         },
         {
           "title": "## O3-4 — DELIVERY PROXY (WORKER MODE)",
-          "start": 413,
-          "end": 456,
+          "start": 421,
+          "end": 464,
           "lines": 44,
           "bytes": 3360
         },
         {
           "title": "## O3-5 — One MTC response per turn; Final Assembly",
-          "start": 457,
-          "end": 479,
+          "start": 465,
+          "end": 487,
           "lines": 23,
           "bytes": 1972
         },
         {
           "title": "## O3-6 — Independent review hand-over (MTC S13-2G phase 2, WORKER MODE) — LEGACY (v1.8.0: migration only)",
-          "start": 480,
-          "end": 504,
+          "start": 488,
+          "end": 512,
           "lines": 25,
           "bytes": 2146
         },
         {
           "title": "## O3-9 — In-batch grading hand-over (MTC S4-7 STEP A2, WORKER MODE; v1.3.0, v1.4.0; v1.8.0 BATCH-COMPLETE)",
-          "start": 505,
-          "end": 533,
-          "lines": 29,
-          "bytes": 2892
+          "start": 513,
+          "end": 542,
+          "lines": 30,
+          "bytes": 3000
         },
         {
           "title": "## O3-7 — A worker that starts from disk (`--continue`)",
-          "start": 534,
-          "end": 548,
+          "start": 543,
+          "end": 557,
           "lines": 15,
           "bytes": 1294
         },
         {
           "title": "## O3-8 — HARD STOP inside a worker; MANDATE 0 [HS:PROSE]",
-          "start": 549,
-          "end": 568,
+          "start": 558,
+          "end": 577,
           "lines": 20,
           "bytes": 1850
         },
         {
           "title": "## O4-1 — Budgets (SESSION_BUDGET.json; never copy a value into a run)",
-          "start": 569,
-          "end": 593,
+          "start": 578,
+          "end": 602,
           "lines": 25,
           "bytes": 2044
         },
         {
           "title": "## O5-1 — DIRECT MODE",
-          "start": 594,
-          "end": 604,
+          "start": 603,
+          "end": 613,
           "lines": 11,
           "bytes": 858
         },
         {
           "title": "## O6-1 — PART F (v1.2.0): FRESH-CONTEXT WORKERS (GAP-2026-11-10; Create S0-OP-5 / S0-OP-8 / S13-2R)",
-          "start": 605,
-          "end": 636,
+          "start": 614,
+          "end": 645,
           "lines": 32,
           "bytes": 3119
         },
         {
           "title": "## O6-2 — Faults that outlive their self-heals (v1.2.0, G-14 row 7)",
-          "start": 637,
-          "end": 646,
+          "start": 646,
+          "end": 655,
           "lines": 10,
           "bytes": 648
         }

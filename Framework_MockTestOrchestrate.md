@@ -1,4 +1,8 @@
-# Framework_MockTestOrchestrate v1.16.1
+# Framework_MockTestOrchestrate v1.16.2
+# v1.16.2 — 2026-12-01 — release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1): `_switch` only for a re-ask whose previous ask
+#   returned no usable record (reason no_result; ASK_REASON.txt in every job folder); worker totals logged on every
+#   jobs_start / jobs_return / delivered / worker_start; --run-report adds the R0.5a measurement lines. Telemetry and
+#   naming only; no rotation, job or model rule changed.
 # v1.16.1 — 2026-11-27 — release 2026.12.05 (GAP-2026-11-27-ATTACHMENT-INPUT-LANE): O3-1 wording — worker inputs are read from /tmp/fw_inputs. Wording only.
 # v1.16.0 — 2026-11-23 — GAP-2026-11-23-TOKEN-TELEMETRY, Phase 1C (release 2026.12.03) — LEAN SAFETY FALLBACK (O2-3):
 #   a job started as a lean type that ends without its result line for a reason that is not a usage / quota / rate
@@ -167,11 +171,14 @@ is an earlier turn's and is handled as a turn that ended without that line (belo
   call per job, every call in the same message) so they run at the same time, and wait for all; only when the tool
   cannot run them together, one after another. Run `python3 bootstrap.py --timing-log jobs_start` before the first
   wave and `--timing-log jobs_return` after the last (v1.14.0: `jobs_start` with `--agent-tokens "worker=<W>"`, W as
-  in O2-5; `jobs_return` with `--agent-tokens` listing, for every job of this request that returned, `reviewer=<n>`,
+  in O2-5; R0.5a: `worker=<W>` is ALSO added to `jobs_return`, `delivered` and `worker_start` (the W of the worker
+  being replaced) whenever the tool reported a total for it — measurement only; `jobs_return` with `--agent-tokens` listing, for every job of this request that returned, `reviewer=<n>`,
   `adjudicator=<n>` (an `_adj` folder) or `switch=<n>` (a `_switch` folder) — n = the total tokens the sub-agent tool
   reported for that job; a job with no reported total is left out, never estimated). Model as in O2-2
   (v1.13.0: from `worker_models` only — with one entry, the same model as the worker, in a FRESH context); a folder
-  whose name ends in `_switch` (v1.7.0: a job that asks again a reviewer that returned nothing) gets the next model of
+  whose name ends in `_switch` (v1.7.0; R0.5a: a job in which some question's role is asked again because its previous
+  ask returned no usable record — reason `no_result`; `ASK_REASON.txt` in each job folder names every row's reason:
+  first, new_role, new_content, remeasure, reread, no_result, other) gets the next model of
   `worker_models` after the one its first try used — v1.10.0: after the LAST entry it wraps around to the first entry
   that is not the model whose try returned nothing (with two models: always the other one; v1.13.0: with one model,
   that model again in a fresh context). Each returns one line; an
@@ -342,7 +349,8 @@ adjudicator, switch; n = the total tokens the sub-agent tool reported, never an 
 `jobs_start` and `jobs_return` calls it already makes (O2-3). A tool that reports no totals: log the events without
 `--agent-tokens`. `--timing-show` adds the USAGE lines after the TIMING lines; `--run-report --exam <E> --paper <N>`
 prints the paper's quality counts (states, key certification, ladder rung, AMBER, band on plan) with the USAGE lines
-and writes `<E>_M<N>_run_report.json` — printed at PAPER_DELIVERED (O2-3). Measurement only: never a stop, never a
+(R0.5a: also pre-review first tries and gates, figure reads, asks by reason, labels across a band cut, worker totals
+by event) and writes `<E>_M<N>_run_report.json` — printed at PAPER_DELIVERED (O2-3). Measurement only: never a stop, never a
 question to the user, never question content.
 
 ## O3-1 — PART B: WORKER LAW — ground rules
@@ -521,8 +529,9 @@ GRADE_REQUEST with `--review-parts` = those folders (bootstrap prints them as GR
 worker (the same one, or a fresh `--continue` worker after S4-12's BATCH IN VERIFICATION branch) appends the lines to
 returned.txt and runs STEP A2 again: each `REVIEW DONE` result is split per question, each `ADJUDICATE DONE` result is
 read, and blueprint_core.bc_apply decides every question: settled (unanimous / adjudicated / re-keyed), or one rung up
-the ladder (FIX -> REPLACE -> FALLBACK), or R5b / the terminal (MTC LAW-BC-2). A job that asks a role again after it
-returned nothing has a folder name ending in `_switch` (O2-3: another model); a role is asked at most
+the ladder (FIX -> REPLACE -> FALLBACK), or R5b / the terminal (MTC LAW-BC-2). A job that asks a role again because its
+previous ask returned no usable record has a folder name ending in `_switch` (O2-3: another model; R0.5a: any other
+re-ask keeps the plain name — the round folder keeps it unique); a role is asked at most
 blueprint_core.BC_ROLE_ASKS (3) times per text. A question that still lacks the minimum results is NOT carried: STEP
 A2 prints `NO-MODEL [HS:ENV]`, saves state and the worker reports its turn (MTC LAW-BC-9); the next message runs STEP
 A2 again, which asks again. Only when STEP A2 prints DONE and STEP A3 prints BOUND does the worker report
@@ -642,4 +651,4 @@ defect: the paper continues on the PREVIOUS verified production release (Step 0 
 framework incident naming the stop site is recorded in difficulty_state['incidents']. A worker report that is
 missing, stale or for the wrong part is answered with a fresh worker that resumes the saved state.
 
-# END OF Framework_MockTestOrchestrate v1.16.1
+# END OF Framework_MockTestOrchestrate v1.16.2

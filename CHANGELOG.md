@@ -1,5 +1,49 @@
 # Changelog
 
+## 2026.12.09 — GAP-2026-11-30-R0-BASELINE rev 3.1 (R0.5a): figures proven, no figure-less reviews, honest difficulty labels, thin profiles not binding — every exam
+
+(over release 2026.12.08. Owner decisions 2026-12-01: OD-R0-9 R0.5 split, this is R0.5a; OD-R0-10 the label rule below;
+OD-R0-11 no re-depiction step in R0.5a — the inconclusive count is measured first. Standing: OD-R0-6 the Blueprint
+figure plan is the one authority for "this question must have a figure"; OD-R0-7 generic for every exam; OD-R0-8.
+Built and tested first as a scratch prototype; 12 corrections to rev 3 came out of it (rev 3.1 §10, C-1..C-12).
+Nothing here can replace a question, change its text, options or key, or add a hard stop, a review round or a climb
+trigger. No change to writer, reviewer or adjudicator briefs, LEAN_AGENT_DEFS (no plugin rebuild), BV_REVIEWERS, the
+2/3 win rule, anchors, slot plans, the ladder or R3_HARD_GATES.)
+
+**Root causes (R0 baseline, CSIR NET Chemical Sciences, Organic Chemistry 01).** (T1) a stem figure of ONE molecule
+read back as a scheme or as several structures was "unparseable" — 7 of 32 correct stem reads accepted; 15 questions
+reached assembly as figproof incidents. A single disagreeing read was final. (T2) a granted figure slot whose figure
+was recorded only in figure_dicts passed G-FIG-MISSING, and its review packets went out with no image (rounds 1–2 of
+batch 1: 0 images). (T3) a re-ask after a re-measure was named `_switch` as if the reviewer had failed. (T4) an
+"observed" figure profile measured on 1–4 past images failed the paper (A-FIGPROFILE; 44 of 52 CSIR profiles are this
+thin). (T7a) a question that missed its slot band was labelled by the raw midpoint of its neighbouring anchors even when
+they lay in different bands — Q1/Q3/Q4/Q10 labelled Easy that every reviewer called Medium. Void placements fed
+difficulty_check.p_new (OD-R0-8).
+
+**Fix.** figural_vision v5 (T1-MATCH): one intended molecule read back as a scheme takes the K4 inclusion verdict;
+found among several read-back structures it matches; otherwise the v3 path (never a new False). blueprint_core v2.16:
+T1-REREAD — a figure with proven geometry whose read does not prove it gets ONE more fresh read (BC_FIG_REREADS = 1);
+a disagreement left -> the existing bounded ladder (a redraw first); an inconclusive read keeps the drawing, disclosed
+by the AMBER line figure_readback_inconclusive; versions keep and R5b restores the reads; no re-read once the round
+budget is spent, and a re-read that can no longer be asked gives its earlier read back (never NO-MODEL). T2 — G-FIG-MISSING tests figure_files and
+has its own count, BC_FIG_MISSING_TRIES = 3. T4 — a thin observed profile with stray types is SKIP, not FAIL. T7a —
+ld_band_call, ld_label_point: inside one band the label point is the anchors' midpoint; across a cut it is the
+reviewer's own blind band call, kept inside the bracket; median over valid rankings (p_label). Label only — no climb,
+swap or footer reads it. difficulty_check.p_new excludes void placements. final_assembly v1.32.0: T1-HEAL —
+paper_figure_proof_gate re-proves stored reads with the fixed matcher (upgrade only) and returns an inconclusive,
+geometry-proven figure as "disclosed"; T2 — a figure file recorded relative to home is found there, else the packet goes out as before,
+named and recorded (bv.packet_missing); "try k of 3" pre-review line; T3 — every ask has a reason (ASK_REASON.txt),
+`_switch` only after no result; T5 — prereview_log, timing per rung, asks by reason, each finished round's jobs and
+bv_history kept (measurement only; nothing decides on them). bootstrap: --run-report prints the T5 lines (pre-review
+first tries and gates, figure reads, re-reads, packet files missing, asks by reason, labels across a band cut, worker
+totals by event); a worker_start's worker=<W> is credited to the worker being replaced (it was credited to the new
+one). audit_canonical v2.50: a WARN names each thin profile. Every R0.5a case is an engine self-test (CI-guarded). Framework_MockTestCreate v8.14 (S0-OP-8, STEP A2, BV-7a; v8.13 entry to SPEC_HISTORY);
+Framework_MockTestOrchestrate v1.16.2 (O2-3 `_switch`, worker=<W> on more log lines, run-report lines).
+
+**R0 replay.** Stem reads accepted 7 -> 32 of 32; option reads 84 of 84 unchanged; paper_figure_proof_gate FAIL (15) ->
+PASS. Hard-slot rung-0 labels: Q1/Q3/Q4/Q10 Easy -> Medium, Q5 Medium -> Easy, Q7/Q9 Easy. Q18 A-FIGPROFILE FAIL ->
+SKIP + WARN.
+
 ## 2026.12.08 — GAP-2026-11-28-RELEASE1-PART2 rev 2: answer-key integrity, debatable keys, auditable findings, scheme read-back, clean paper — every exam
 
 (over release 2026.12.07. Owner rulings O-1..O-5 (2026-11-26 / 2026-11-28): the paper carries only the questions (O-2);

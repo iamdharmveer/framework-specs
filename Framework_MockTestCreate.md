@@ -1,6 +1,6 @@
-# Framework_MockTestCreate v8.13
-# v8.13 — 2026-11-28 — release 2026.12.08 (GAP-2026-11-28-RELEASE1-PART2 rev 2): deciding_rule (S0-OP-6, candidate
-#   record), S13-9 delivery verdict. Engines own K1-K6. Entry v8.12 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.14
+# v8.14 — 2026-12-01 — release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1): figure re-read (S0-OP-8), G-FIG-MISSING
+#   (STEP A2), BV-7a label. Entry v8.13 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -352,8 +352,9 @@
   renderers — figure_types renderer 'corpus_io.render_projection', identity kind STRUCTURE_CONFORMER). After
   rendering, a FRESH vision pass that never saw the SMILES transcribes every rendered structure;
   figural_vision.readback_compare(intended, read_back, stereo_mode) must match — 2 independent reads when the
-  answer depends on stereo, else 1; a read that disagrees with a geometrically correct drawing triggers a
-  second read, then a re-depiction, never an accept on one read. corpus_io.organic_figure_proof records
+  answer depends on stereo, else 1; a read that does not prove a correct drawing gets ONE more fresh read
+  (bc.BC_FIG_REREADS); a disagreement left climbs the ladder (a redraw first), an unreadable one keeps the drawing, disclosed.
+  A scheme is read whole: each dict's molecule must be among the molecules read back. corpus_io.organic_figure_proof records
   identity_ok / vision_ok / gates_ok from ONE figure dict built exactly so: {'kind': <the convention tag, e.g.
   'skeletal' or 'chair_conformation'>, 'smiles', 'stereo_mode', 'role': 'stem'|'option', 'width_in',
   'answer_depends_on_stereo', 'vision_reads': [{'smiles', 'match': figural_vision.readback_compare(...)['match']}],
@@ -615,6 +616,9 @@
          yet the ruler uses the bands PYQExplain measured — the same scale the blueprint's difficulty schedule was
          built from — and the paper discloses it (AMBER "Difficulty anchors: ..."); blind grades replace it as soon
          as they exist. A reviewer job is never written with an empty anchor set while the exam has past records.
+    BV-7a A question that misses its slot band is labelled where its ranking places it: inside one band, the
+         midpoint of its neighbouring anchors; across a cut, the reviewer's blind band call within those bounds
+         (bc.ld_label_point); median over valid rankings. No climb, swap or footer reads it.
     BV-8 (v6.2) A planned handover (GRADE_REQUEST, ROTATE) refreshes the CHECKPOINT first
          (`bootstrap.py --checkpoint make`, Framework_MockTestOrchestrate O3-3): the worker that continues keeps
          every written question and grade. Only a worker that FAILED retention has its work since the last make
@@ -5387,7 +5391,8 @@ action: the same paper, the same two files, the same "continue".
                           before any reviewer is paid: an organic structure figure whose proof fails identity / gates
                           (the engine computes the layout proof from the recorded SMILES — the S13-2P rule), a packet
                           the reviewers could not solve (the stem names List-I / List-II but list_columns is not
-                          recorded; the stem says "shown" but no figure_files), or a per-batch auditor item finding /
+                          recorded; the stem says "shown" but no figure_files; a granted figure slot with no figure_files is
+                          G-FIG-MISSING, sent back up to bc.BC_FIG_MISSING_TRIES times on its own count), or a per-batch auditor item finding /
                           figure-label or stereo-ambiguous-option AMBER for that question (STEP B's
                           [ExamCode]_M[N]_batch_findings.json); v8.11: G-RENDER-PARITY (print differs from the
                           record: fix the record, reprint with render_from_record). Fix exactly what the line names (re-render at the
@@ -15717,7 +15722,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.13
+# END OF Framework_MockTestCreate v8.14
 # Version: 5.8 | Date: 2026-07-04
 # (Full per-version rationale was RELOCATED 2026-07-31 to CHANGELOG.md, section
 #  'ARCHIVE — Framework_MockTestCreate' — that archive is authoritative for history.

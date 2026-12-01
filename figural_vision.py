@@ -551,9 +551,21 @@ def readback_compare(intended_smiles, readback_smiles, stereo_mode='abs'):
     the molecules read back (the read-back pooled over '>' and '.'); an extra molecule read back (an intermediate the
     canonical omits, another row of a panel, a text reagent written as a structure) is ignored. Missing molecule ->
     False, unless the read-back has no '>' (read as one structure: inconclusive) or holds an unparseable component
-    -> None. A non-reaction intended SMILES takes the v3 path unchanged."""
+    -> None. A non-reaction intended SMILES takes the v3 path unchanged.
+    v5 (release 2026.12.09 R0.5a, GAP-2026-11-30-R0-BASELINE rev 3.1 T1-MATCH): ONE intended molecule read back as a
+    scheme ('>') takes the v4 inclusion verdict; read back as several structures ('.') it is a match when found among
+    them, otherwise the v3 path decides (never a new False)."""
     if '>' in str(intended_smiles or ''):
         return _readback_compare_reaction(intended_smiles, readback_smiles, stereo_mode)
+    _i, _r = str(intended_smiles or '').strip(), str(readback_smiles or '')
+    if _i and '.' not in _i:
+        if '>' in _r:
+            # R0.5a T1-MATCH: ONE intended molecule read back as a scheme -> the K4 inclusion verdict
+            return _readback_compare_reaction(_i + '>>', _r, stereo_mode)
+        if '.' in _r:
+            _x = _readback_compare_reaction(_i + '>>', _r, stereo_mode)
+            if _x.get('match') is True:
+                return {'match': True, 'why': 'ok (found in a multi-structure read)'}
     import importlib as _il
     try:
         Chem = _il.import_module('rdkit.Chem')
@@ -905,8 +917,18 @@ def self_test():
         ck('fv_rxn_unparseable_none', readback_compare(_fc, 'CC(C)(C)Cl.c1ccccc1>>XX(')['match'] is None)
         ck('fv_rxn_bad_intended_none', readback_compare('XX(>>CC', 'CC>>CC')['match'] is None
            and readback_compare('>>', 'CC>>CC')['match'] is None)
-        ck('fv_mol_path_unchanged', readback_compare('CCO', 'CCO>>CC=O')['match'] is None
+        ck('fv_mol_in_scheme_found', readback_compare('CCO', 'CCO>>CC=O')['match'] is True
            and readback_compare('C[C@H](O)CC', 'CC[C@H](C)O')['match'] is True)
+        # R0.5a T1-MATCH: one intended molecule read inside a scheme / a multi-structure read (GAP rev 3 §5.1 table)
+        _t1 = [('CCO', 'CCO>>', 'abs', True), ('CCO', 'CCO>>CC=O', 'abs', True), ('CCO', 'CCC>>', 'abs', False),
+               ('C[C@H](O)CC', 'C[C@@H](O)CC>>', 'abs', False), ('C[C@H](O)CC', 'C[C@@H](O)CC>>', 'rac', True),
+               ('CCO', 'CCO.CC(=O)O', 'abs', True), ('CCO', 'CCC.CC(=O)O', 'abs', False), ('CCO', 'XX(>>', 'abs', None),
+               ('CCO', None, 'abs', None), ('CCO', 'CCO', 'abs', True), ('CCO', 'CCC', 'abs', False),
+               ('[Na+].[Cl-]', '[Na+].[Cl-]', 'abs', True), ('CCO>>', 'CCO', 'abs', True), ('CCO', 'CCO>>XX(', 'abs', True),
+               ('', 'CCO>>', 'abs', None), ('CCO', '>>', 'abs', None),
+               ('C[C@H]1CC[C@@H](C)CC1', 'C[C@@H]1CC[C@H](C)CC1>>', 'rel', True)]
+        for _n, (_a, _b, _m, _w) in enumerate(_t1, 1):
+            ck(f'fv_t1_match_{_n}', readback_compare(_a, _b, _m)['match'] is _w)
     ck('fv_rxn_never_raises', isinstance(readback_compare(None, None), dict) and isinstance(readback_compare('C>>', None), dict))
 
     for m in msgs:

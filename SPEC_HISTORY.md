@@ -2272,6 +2272,13 @@ Entry v2.60.0 moved at framework release 2026.11.08 (GAP-2026-11-07-ORGANIC-DIFF
 
 ## Framework_MockTestCreate.md
 
+Entry v8.13 moved at framework release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1; v8.14 supersedes).
+
+```
+# v8.13 — 2026-11-28 — release 2026.12.08 (GAP-2026-11-28-RELEASE1-PART2 rev 2): deciding_rule (S0-OP-6, candidate
+#   record), S13-9 delivery verdict. Engines own K1-K6. Entry v8.12 moved to SPEC_HISTORY.md.
+```
+
 Entry v8.12 moved at framework release 2026.12.08 (GAP-2026-11-28-RELEASE1-PART2; v8.13 supersedes).
 
 ```

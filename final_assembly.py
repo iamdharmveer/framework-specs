@@ -18,6 +18,15 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.32.0 — GAP-2026-11-30-R0-BASELINE rev 3.1 (release 2026.12.09 R0.5a). T1-HEAL: NEW bc_reprove_stored_figures
+      (upgrade only, on a copy, never raises) runs first in paper_figure_proof_gate; an inconclusive figure with its
+      drawing proven is returned under "disclosed" (only when non-empty), not as missing. T2: _copy_into finds a moved
+      figure file recorded relative to home, else prints and records bv.packet_missing (the packet goes out as before);
+      G-FIG-MISSING has its own pre-review count ("try k of 3"), prereview_log kept. T3: each ask carries a reason
+      (remeasure / reread / first / new_role / new_content / no_result / other; ASK_REASON.txt, job "reasons"); a
+      _switch folder only for no_result. T5 (measurement only, never read by a decision): bv.timing[q][rung] (seen /
+      reviewed), bv.ask_reasons, bv.jobs_log (each finished round's jobs), and bv_history keeps the old batch's records
+      before a batch reset. _r05a_fa_self_test: every R0.5a case.
     v1.31.0 — GAP-2026-11-28-RELEASE1-PART2 rev 2 (release 2026.12.08). QINDEX_OP_FIELDS carry deciding_rule,
       open_findings and rekey_refresh (each only when present); commit_registry's session_log verdict is
       bc.bc_delivery_verdict (SHIP-WITH-DISCLOSURES + disclosed_qs when an AMBER delivery line exists; a paper without
@@ -1463,6 +1472,66 @@ def paper_parity_gate(concept_map, format_floors=None, convention_floors=None, c
             'chain_share': round(share, 4), 'short': short}
 
 
+def bc_reprove_stored_figures(concept_map, vision_compare=None):
+    """R0.5a T1-HEAL — a copy of concept_map in which every organic figure record whose ONLY open proof is vision_ok
+    (identity_ok and gates_ok True) is re-proven from the STORED fresh reads (bv.vision + bv.vision_history, in round
+    order) with the current read-back rule (figural_vision.readback_compare). Upgrade only: vision_ok becomes True
+    (vision_reproved True) or stays as stored; identity / gates are never touched; nothing becomes False. A paper
+    settled by an earlier release is judged by today's rule. Never raises; returns the input unchanged when rdkit /
+    figural_vision is unavailable. Pure apart from that lazy import."""
+    import copy as _cp
+    if not isinstance(concept_map, dict):
+        return concept_map
+    vc = vision_compare
+    if not callable(vc):
+        try:
+            import figural_vision as _fvh
+            vc = _fvh.readback_compare
+        except Exception:                                   # noqa: BLE001
+            return concept_map
+    try:
+        import corpus_io as _cih
+        _proof = _cih.organic_figure_proof
+    except Exception:                                       # noqa: BLE001
+        return concept_map
+    out = _cp.deepcopy(concept_map)
+    for q, v in out.items():
+        try:
+            if not isinstance(v, dict) or v.get('organic') is not True:
+                continue
+            figs = v.get('figures') if isinstance(v.get('figures'), list) else []
+            fds = [f for f in (v.get('figure_dicts') or []) if isinstance(f, dict) and f.get('file')]
+            bvs = v.get('bv') if isinstance(v.get('bv'), dict) else {}
+            vis = bvs.get('vision') if isinstance(bvs.get('vision'), dict) else {}
+            vh = bvs.get('vision_history') if isinstance(bvs.get('vision_history'), dict) else {}
+            for i, fd in enumerate(fds, 1):
+                if i > len(figs) or not isinstance(figs[i - 1], dict):
+                    break
+                f = figs[i - 1]
+                if f.get('vision_ok') is True or f.get('identity_ok') is not True or f.get('gates_ok') is not True:
+                    continue
+                rl = [f'vision_{i}_{k}' for k in range(1, (2 if fd.get('answer_depends_on_stereo') else 1) + 1)]
+                nr = max([len(vh.get(r) or []) for r in rl] + [0])
+                raw = [(vh.get(r) or [])[j] for j in range(nr) for r in rl if j < len(vh.get(r) or [])] + [vis.get(r) for r in rl]
+                if any(not isinstance(x, dict) or not x.get('smiles') for x in raw):
+                    continue
+                reads = []
+                for x in raw:
+                    try:
+                        m = (vc(fd.get('smiles'), x.get('smiles'), fd.get('stereo_mode') or 'abs') or {}).get('match')
+                    except Exception:                       # noqa: BLE001
+                        m = None
+                    reads.append({'smiles': x.get('smiles'), 'match': m})
+                pr = _proof({'kind': fd.get('kind'), 'answer_depends_on_stereo': fd.get('answer_depends_on_stereo'),
+                             'vision_reads': reads, 'layout': {'identity_ok': True, 'gates_ok': True}})
+                if pr.get('vision_ok') is True:
+                    figs[i - 1] = dict(f, vision_ok=True, vision_reproved=True,
+                                       missing=[x for x in (f.get('missing') or []) if x != 'vision_ok'])
+        except Exception:                                   # noqa: BLE001 — never raises; that record stays as stored
+            continue
+    return out
+
+
 def paper_figure_proof_gate(concept_map, fig_manifest=None):
     """v1.16 — LAW-ORG-8 at assembly: {'status', 'missing': {q: [proof names]}} — every figure record of every
     ORGANIC item carries identity_ok, vision_ok and gates_ok True (the certificate requires all three).
@@ -1470,7 +1539,8 @@ def paper_figure_proof_gate(concept_map, fig_manifest=None):
     (questions[q].image_hashes non-empty) with FEWER figures[] records than distinct pictures is missing
     'figure_proof_record' —
     a picture is never certified by the absence of its proof."""
-    miss = {}
+    miss, disc = {}, {}
+    concept_map = bc_reprove_stored_figures(concept_map)        # R0.5a T1-HEAL (upgrade only)
     fq = (fig_manifest or {}).get('questions') if isinstance(fig_manifest, dict) else None
     fq = fq if isinstance(fq, dict) else {}
     for q, v in (concept_map or {}).items():
@@ -1489,9 +1559,17 @@ def paper_figure_proof_gate(concept_map, fig_manifest=None):
             if not isinstance(f, dict):
                 continue
             m = [k for k in ('identity_ok', 'vision_ok', 'gates_ok') if f.get(k) is not True]
+            if m == ['vision_ok'] and f.get('vision_inconclusive') is True and v.get('bv_state') == 'disclosed' \
+                    and 'figure_readback_inconclusive' in ((v.get('bv') or {}).get('amber') or []):
+                # R0.5a T1-REREAD: read-back inconclusive, drawing proven, disclosed in its batch — not an incident
+                disc.setdefault(str(q), ['vision_inconclusive'])
+                continue
             if m:
                 miss.setdefault(str(q), sorted(set(miss.get(str(q), []) + m)))
-    return {'status': 'FAIL' if miss else 'PASS', 'missing': miss}
+    out = {'status': 'FAIL' if miss else 'PASS', 'missing': miss}
+    if disc:
+        out['disclosed'] = disc
+    return out
 
 
 def predelivery_checklist(outputs_dir, *, docx_name, reg_name, dossier_name=None,
@@ -2252,6 +2330,14 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
     if _st_bv.get('batch') != _bp_bv['batch_id']:
         _keep_items = dict(_st_bv.get('items') or {})          # every earlier batch's record
         _keep_reopen = dict(_st_bv.get('reopen') or {})
+        if _st_bv.get('batch') is not None:
+            try:                                        # R0.5a T5: the old batch's records are kept (measurement only)
+                _bs_bv.setdefault('bv_history', {})[str(_st_bv.get('batch'))] = json.loads(json.dumps(
+                    {k: _st_bv.get(k) for k in ('prereview', 'prereview_fig', 'prereview_log', 'selfcount', 'asked',
+                                                'ask_sha', 'packet_missing', 'jobs', 'jobs_log', 'ask_reasons', 'timing',
+                                                'round') if k in _st_bv}, default=str))
+            except Exception as _tle:                   # noqa: BLE001
+                _say(f"TELEMETRY: bv_history not recorded ({type(_tle).__name__})")
         _st_bv.clear()
         _st_bv.update({'batch': _bp_bv['batch_id'], 'round': 0, 'jobs': [], 'status': 'open', 'items': _keep_items,
                        'rule': bc.BC_RULE, 'reopen': _keep_reopen})
@@ -2365,6 +2451,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
     _jr_bv = int(_st_bv.get('round', 0))               # job rounds issued so far for this batch
     _left = max(0, int(bc.BV_MAX_ROUNDS) - _jr_bv)
     _asked_all = _st_bv.setdefault('asked', {})
+    _reset_bv = {}                                      # R0.5a T3: roles re-measured this round (B4), by question
     # LAW-BC-9 RESUME: the step after a NO-MODEL re-asks the missing results even when the quality round budget is spent
     # (an infrastructure round is not a quality round — it never starts a rung: bc_apply still sees rounds_left); without
     # this a NO-MODEL at the cap could never be resumed (found by the 600-paper property fuzz, invariant I8)
@@ -2425,6 +2512,15 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
             _e.pop('bv_state', None)
         _e = _bc_render_shas(_e)
         _e = bc_stimulus_fill(_e, _q, _bs_bv)           # v1.24: a set member's reviewers read the set's stimulus
+        try:                                            # R0.5a T5: when each rung's text was first seen / last reviewed
+            _tmr = _st_bv.setdefault('timing', {}).setdefault(_q, {}).setdefault(
+                str(((_e.get('bv') or {}).get('rung')) or 0), {})
+            _tnow = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+            _tmr.setdefault('seen', _tnow)
+            if _res_bv.get(_q):
+                _tmr['reviewed'] = _tnow
+        except Exception as _tle:                       # noqa: BLE001
+            _say(f"TELEMETRY: timing not recorded ({type(_tle).__name__})")
         _r = _decide(_q, _e, bc.BC_ROLE_ASKS)
         if _r['action'] == 'grade' and _left < 1 and not _resume_infra:
             # R11 at the round cap: decide with the results that exist (minimum results / R5b / terminal / NO-MODEL)
@@ -2461,9 +2557,25 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                     bv_r3_gaps(_r['entry'], _ans_bv.get(_q), bool(_labs_bv) and _tgt_bv.get(_q) == _labs_bv[-1],
                                _lad_bv, _mode_bv, context=_gctx(_q, _r['entry'])) if _r3_bv else [])
                 _pgs = _st_bv.setdefault('prereview', {}).setdefault(_q, {})
+                _fgm = any(str(x).startswith('G-FIG-MISSING') for x in (_pg or []))
+                _pgf = _st_bv.setdefault('prereview_fig', {}).setdefault(_q, {}) if _fgm else {}
                 if _pg and int(_pgs.get(_rk) or 0) < int(bc.BC_PREREVIEW_TRIES):
                     _pgs[_rk] = int(_pgs.get(_rk) or 0) + 1
-                    _pre_back[_q] = {'gaps': _pg, 'try_no': _pgs[_rk]}
+                    if _fgm:
+                        _pgf[_rk] = int(_pgf.get(_rk) or 0) + 1
+                    _pre_back[_q] = ({'gaps': _pg, 'try_no': _pgf[_rk], 'of': bc.BC_FIG_MISSING_TRIES} if _fgm
+                                     else {'gaps': _pg, 'try_no': _pgs[_rk]})
+                elif _fgm and int(_pgf.get(_rk) or 0) < int(bc.BC_FIG_MISSING_TRIES):
+                    # R0.5a T2: a granted figure slot with no figure_files has its own count — never reviewed figure-less
+                    # while it lasts; then reviewed as it stands (FG-3 discloses a slot that settles without a figure)
+                    _pgf[_rk] = int(_pgf.get(_rk) or 0) + 1
+                    _pre_back[_q] = {'gaps': _pg, 'try_no': _pgf[_rk], 'of': bc.BC_FIG_MISSING_TRIES}
+                if _q in _pre_back:
+                    try:                                    # R0.5a T5: every pre-review gap text is kept (measurement only)
+                        _st_bv.setdefault('prereview_log', {}).setdefault(_q, {}).setdefault(_rk, []).append(
+                            {'try': _pre_back[_q]['try_no'], 'gaps': [str(x)[:600] for x in _pg]})
+                    except Exception as _tle:              # noqa: BLE001
+                        _say(f"TELEMETRY: prereview_log not recorded ({type(_tle).__name__})")
         _cm_bv[_q] = _r['entry']
         _st_bv.setdefault('items', {})[_q] = _r['entry'].get('bv')
         _acts_bv.setdefault(_r['action'], []).append(_q)
@@ -2488,6 +2600,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 _say(f"STEP A2: Q{_q} — the text fallback kept its figure (F9, disclosed): its figure record was put "
                      f"back (fig_manifest).")
         if _r.get('reset_asks'):
+            _reset_bv.setdefault(_q, set()).update(_r['reset_asks'])     # R0.5a T3: reason 'remeasure'
             _ak0 = _asked_all.setdefault(_q, {})
             for _rl in _r['reset_asks']:
                 _ak0.pop(_rl, None)
@@ -2543,11 +2656,50 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
     _rlabel = (f"r{_jr_bv}i{int(_st_bv.get('infra_rounds') or 0) + 1}" if (_left < 1 and _resume_infra)
                else f"r{_jr_bv + 1}")
     # 3. WRITE the fresh jobs: reviewer jobs (k = 1..3, split per review_qs_per_job) and one adjudicator per question
-    def _copy_into(_d, _f):
-        if _f and os.path.exists(str(_f)):
-            _dst = os.path.join(_d, os.path.basename(str(_f)))
-            shutil.copy(str(_f), _dst)
+    def _ask_reason(_qr, _role):
+        # R0.5a T3 — why this (question, role) is asked now (naming and telemetry only; no decision reads it)
+        _bq = _st_bv.get('items', {}).get(_qr) if isinstance(_st_bv.get('items'), dict) else None
+        _bq = _bq if isinstance(_bq, dict) else {}
+        if _role in _reset_bv.get(_qr, ()):
+            return 'remeasure'
+        _vis = _bq.get('vision') if isinstance(_bq.get('vision'), dict) else {}
+        if str(_role).startswith('vision_') and _role in (_bq.get('vision_history') or {}) and _role not in _vis:
+            return 'reread'
+        _n = int((_asked_all.get(_qr) or {}).get(_role) or 0)
+        _recs = {**(_bq.get('grades') if isinstance(_bq.get('grades'), dict) else {}),
+                 **(_bq.get('solvers') if isinstance(_bq.get('solvers'), dict) else {}), **_vis}
+        if _bq.get('adj'):
+            _recs['adjudicator'] = _bq['adj']
+        if _n == 0:
+            return 'new_role' if _recs else 'first'
+        _was = ((_st_bv.get('ask_sha') or {}).get(_qr) or {}).get(_role)
+        if _was and _was != _bq.get('content_sha'):
+            return 'new_content'
+        if _role not in _recs and not (_role.startswith('reviewer_') and any(k.endswith('_' + _role.rsplit('_', 1)[-1]) for k in _recs)):
+            return 'no_result'
+        return 'other'
+
+    def _note_ask(_qr, _role):
+        try:                                                # R0.5a T3 / T5: the text an ask was bound to
+            _st_bv.setdefault('ask_sha', {}).setdefault(_qr, {})[_role] = ((_st_bv.get('items') or {}).get(_qr) or {}).get('content_sha')
+        except Exception as _tle:                           # noqa: BLE001
+            _say(f"TELEMETRY: ask_sha not recorded ({type(_tle).__name__})")
+
+    def _copy_into(_d, _f, _qq=None):
+        _src = str(_f) if _f else ''
+        if _src and not os.path.isabs(_src) and not os.path.exists(_src) \
+                and os.path.exists(os.path.join(home, _src)):
+            _src = os.path.join(home, _src)             # R0.5a T2: a path recorded relative to home (never a guess by name)
+        if _src and os.path.exists(_src):
+            _dst = os.path.join(_d, os.path.basename(_src))
+            shutil.copy(_src, _dst)
             return _dst
+        if _f:
+            # R0.5a T2: never silent — the packet goes out without this file (today's behaviour), named and recorded
+            _say(f"STEP A2: Q{_qq if _qq is not None else '?'} packet sent without figure file "
+                 f"{os.path.basename(str(_f))} — not on disk")
+            _st_bv.setdefault('packet_missing', []).append({'q': _qq, 'file': os.path.basename(str(_f)),
+                                                            'round': _st_bv.get('round')})
         return None
     if _needs_bv:
         _bg_bv = bc.bv_band_guide(_ru_bv, _labs_bv) if not _r3_bv else {}
@@ -2590,20 +2742,33 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 _jb['brief'] = (bc.BV_BRIEF_REVIEWER_R3_FIG if bc.bv_brief_needs_fig(
                     {str(_q5): _cm_bv.get(_q5) for _q5 in _jb['qs']}, {str(_q5): _fig_specs_of(_q5) for _q5 in _jb['qs']},
                     _bs_bv.get('math_typeset'), _man_bv) else bc.BV_BRIEF_REVIEWER_R3)
-            _reask = any(int((_asked_all.get(_q3) or {}).get(_rl) or 0) >= 1
-                         for _q3 in _jb['qs'] for _rl in (_needs_bv.get(_q3) or []) if _rl.endswith('_' + _kk0))
+            _why = {_q3: {_rl: _ask_reason(_q3, _rl) for _rl in (_needs_bv.get(_q3) or []) if _rl.endswith('_' + _kk0)}
+                    for _q3 in _jb['qs']}
+            _reask = any(_w == 'no_result' for _wq in _why.values() for _w in _wq.values())   # R0.5a T3
+            try:                                            # R0.5a T5: asks by reason, the whole batch (report only)
+                _arc = _st_bv.setdefault('ask_reasons', {})
+                for _wq in _why.values():
+                    for _w in _wq.values():
+                        _arc[_w] = int(_arc.get(_w) or 0) + 1
+            except Exception as _tle:                       # noqa: BLE001
+                _say(f"TELEMETRY: ask_reasons not recorded ({type(_tle).__name__})")
             _d = os.path.join(_root_bv, f"b{_bp_bv['batch_id']}", _rlabel,
                               _jb.get('name') or _jb['role']) + ('_switch' if _reask else '')
             os.makedirs(_d, exist_ok=True)
             _pk = json.loads(json.dumps(_jb['packet'], default=str))
             for _row in _pk['items']:
                 if isinstance(_row.get('item'), dict) and _row['item'].get('figure_files'):
-                    _row['item']['figure_files'] = [x for x in (_copy_into(_d, f) for f in _row['item']['figure_files']) if x]
-                _row['figures_to_read'] = [x for x in (_copy_into(_d, f) for f in (_row.get('figures_to_read') or [])) if x]
+                    _row['item']['figure_files'] = [x for x in (_copy_into(_d, f, _row.get('q')) for f in _row['item']['figure_files']) if x]
+                _row['figures_to_read'] = [x for x in (_copy_into(_d, f, _row.get('q')) for f in (_row.get('figures_to_read') or [])) if x]
             _sha = hashlib.sha256(json.dumps(_pk, sort_keys=True, default=str, ensure_ascii=False).encode('utf-8')).hexdigest()
             json.dump(_pk, open(os.path.join(_d, 'packet.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
             open(os.path.join(_d, 'JOB_BRIEF.txt'), 'w', encoding='utf-8').write(_jb['brief'].replace('<JOB_DIR>', _d))
-            _new_jobs.append(dict({'role': _jb['role'], 'qs': _jb['qs'], 'dir': _d, 'sha256': _sha},
+            try:
+                open(os.path.join(_d, 'ASK_REASON.txt'), 'w', encoding='utf-8').write(
+                    ''.join(f"Q{_q3} {_rl} {_w}\n" for _q3, _wq in _why.items() for _rl, _w in sorted(_wq.items())))
+            except OSError as _tle:
+                _say(f"TELEMETRY: ASK_REASON.txt not written ({_tle})")
+            _new_jobs.append(dict({'role': _jb['role'], 'qs': _jb['qs'], 'dir': _d, 'sha256': _sha, 'reasons': _why},
                                   **({'r3': True, 'tasks': {q: {k: _tk_k[q].get(k) for k in ('map', 'meta', 'band', 'probe', 'cuts')}
                                                             for q in _jb['qs'] if q in _tk_k}}
                                      if _r3_bv else {})))
@@ -2612,25 +2777,44 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                     if _rl.endswith('_' + _kk0):
                         _ak = _asked_all.setdefault(_q3, {})
                         _ak[_rl] = int(_ak.get(_rl) or 0) + 1
+                        _note_ask(_q3, _rl)
     for _q in _adj_q:
         _bvq = _st_bv['items'].get(_q) or {}
         _sv = [(_bvq.get('solvers') or {}).get(r) for r in bc.BV_ROLES_SOLVE if isinstance((_bvq.get('solvers') or {}).get(r), dict)]
         _aj = bc.bc_adjudicator_job(_q, _cm_bv[_q], _ans_bv.get(_q), _sv, _labs_bv,
                                     claims=_bvq.get('claims_pending'))   # release 2026.11.24 (C1)
-        _reask = int((_asked_all.get(_q) or {}).get('adjudicator') or 0) >= 1
+        _wa = _ask_reason(_q, 'adjudicator')                 # R0.5a T3
+        _reask = _wa == 'no_result'
+        try:                                                # R0.5a T5
+            _arc = _st_bv.setdefault('ask_reasons', {})
+            _arc[_wa] = int(_arc.get(_wa) or 0) + 1
+        except Exception as _tle:                           # noqa: BLE001
+            _say(f"TELEMETRY: ask_reasons not recorded ({type(_tle).__name__})")
         _d = os.path.join(_root_bv, f"b{_bp_bv['batch_id']}", _rlabel, f'q{_q}_adj') + ('_switch' if _reask else '')
         os.makedirs(_d, exist_ok=True)
         _pk = json.loads(json.dumps(_aj['packet'], default=str))
         if _pk.get('item', {}).get('figure_files'):
-            _pk['item']['figure_files'] = [x for x in (_copy_into(_d, f) for f in _pk['item']['figure_files']) if x]
+            _pk['item']['figure_files'] = [x for x in (_copy_into(_d, f, _q) for f in _pk['item']['figure_files']) if x]
         _sha = hashlib.sha256(json.dumps(_pk, sort_keys=True, default=str, ensure_ascii=False).encode('utf-8')).hexdigest()
         json.dump(_pk, open(os.path.join(_d, 'packet.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         open(os.path.join(_d, 'JOB_BRIEF.txt'), 'w', encoding='utf-8').write(_aj['brief'].replace('<JOB_DIR>', _d))
-        _new_jobs.append({'role': 'adjudicator', 'q': _q, 'qs': [_q], 'dir': _d, 'sha256': _sha})
+        try:
+            open(os.path.join(_d, 'ASK_REASON.txt'), 'w', encoding='utf-8').write(f"Q{_q} adjudicator {_wa}\n")
+        except OSError as _tle:
+            _say(f"TELEMETRY: ASK_REASON.txt not written ({_tle})")
+        _new_jobs.append({'role': 'adjudicator', 'q': _q, 'qs': [_q], 'dir': _d, 'sha256': _sha, 'reasons': {_q: {'adjudicator': _wa}}})
         _ak = _asked_all.setdefault(_q, {})
         _ak['adjudicator'] = int(_ak.get('adjudicator') or 0) + 1
+        _note_ask(_q, 'adjudicator')
     for _j in _st_bv.get('jobs') or []:
         _j['done'] = True
+    try:                                                # R0.5a T5: the replaced round's jobs are kept (report only)
+        _jl = _st_bv.setdefault('jobs_log', [])
+        _jl_dirs = {str(_x.get('dir')) for _x in _jl if isinstance(_x, dict)}
+        _jl.extend(json.loads(json.dumps(_j, default=str)) for _j in (_st_bv.get('jobs') or [])
+                   if isinstance(_j, dict) and str(_j.get('dir')) not in _jl_dirs)
+    except Exception as _tle:                           # noqa: BLE001
+        _say(f"TELEMETRY: jobs_log not recorded ({type(_tle).__name__})")
     _st_bv['jobs'] = _new_jobs
     _infra_round = bool(_new_jobs) and _left < 1 and _resume_infra
     if _new_jobs and not _infra_round:
@@ -2752,7 +2936,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
         _say("STEP A2: JOBS OUT " + ','.join(j['dir'] for j in _new_jobs))
     elif _status == 'rewrite':
         for _q, _pb in sorted(_pre_back.items(), key=lambda x: int(x[0])):
-            _say(f"STEP A2: PRE-REVIEW Q{_q} (try {_pb['try_no']} of {bc.BC_PREREVIEW_TRIES}) — "
+            _say(f"STEP A2: PRE-REVIEW Q{_q} (try {_pb['try_no']} of {_pb.get('of', bc.BC_PREREVIEW_TRIES)}) — "
                  + '; '.join(_pb['gaps'])[:900] + " — fix it (re-render / record / correct), then STEP B for it "
                  "(it rewrites the findings file), then this block again (no reviewer was started)")
         for _q, _sc in sorted(_sc_back.items(), key=lambda x: int(x[0])):
@@ -3791,6 +3975,238 @@ def _rpar_fa_self_test(check):
         check('rpar_a3_compare_fail_closed', a3_compare({'paras': ['q.1 x']}, {'stem_text': 'x'})[0] is False)
     finally:
         globals()['a3_expected'] = _orig
+
+
+def _r05a_fa_self_test(check):
+    """Release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1) — T1-HEAL (paper_figure_proof_gate), T2 (granted
+    figure slot without figure_files; packet files), T3 (ask reasons, `_switch` only for no_result), T5 (pre-review log,
+    timing, asks by reason, finished-round jobs, the old batch's records). Cases of the R0.5a reference harness."""
+    import builtins
+    import copy as _cp
+    import json as _js
+    import os as _os
+    import tempfile as _tf
+    L = ['Easy', 'Medium', 'Hard']
+
+    # ── T1-HEAL — stored reads re-proved with the fixed matcher (upgrade only) ──
+    _mol = 'CC(C)[C@@H]1CC[C@@H](C)C[C@@H]1O'
+    _b = {'organic': True, 'bv_state': 'settled',
+          'figure_dicts': [{'file': '/h/q1_problem.png', 'smiles': _mol, 'stereo_mode': 'abs', 'role': 'stem'}],
+          'figures': [{'identity_ok': True, 'vision_ok': False, 'gates_ok': True, 'missing': ['vision_ok']}],
+          'bv': {'vision': {'vision_1_1': {'smiles': _mol + '>>'}}, 'amber': []}}
+    try:
+        import figural_vision as _fv_t
+        _rd = _fv_t.readback_compare(_mol, _mol + '>>', 'abs').get('match') is True
+    except Exception:                                   # noqa: BLE001 — rdkit absent: the heal stays dormant
+        _rd = False
+    _g = paper_figure_proof_gate({'1': _cp.deepcopy(_b)})
+    check('r05a_t1_heal_r0_q1_passes', _g['status'] == ('PASS' if _rd else 'FAIL'))
+    _x = _cp.deepcopy(_b)
+    _x['bv']['vision']['vision_1_1']['smiles'] = 'CCC>>'
+    check('r05a_t1_heal_wrong_read_stays_missing', paper_figure_proof_gate({'1': _x})['missing'] == {'1': ['vision_ok']})
+    _x = _cp.deepcopy(_b)
+    _x['figures'][0]['identity_ok'] = False
+    check('r05a_t1_heal_identity_false_stays_missing',
+          set(paper_figure_proof_gate({'1': _x})['missing']['1']) == {'identity_ok', 'vision_ok'})
+    _x = _cp.deepcopy(_b)
+    _x['bv']['vision'] = {}
+    check('r05a_t1_heal_no_read_unchanged', paper_figure_proof_gate({'1': _x})['missing'] == {'1': ['vision_ok']})
+    _x = _cp.deepcopy(_b)
+    _x['figure_dicts'] = [{'smiles': 'CCO'}]
+    check('r05a_t1_heal_dict_without_file_unchanged', paper_figure_proof_gate({'1': _x})['missing'] == {'1': ['vision_ok']})
+    _x = _cp.deepcopy(_b)
+    _x['figures'][0].update(vision_ok=True, missing=[])
+    _x['bv']['vision']['vision_1_1']['smiles'] = 'CCC'
+    check('r05a_t1_heal_never_downgrades', paper_figure_proof_gate({'1': _x})['status'] == 'PASS')
+    _x = _cp.deepcopy(_b)
+    _x['bv']['vision']['vision_1_1']['smiles'] = 'XX('
+    _x['figures'][0]['vision_inconclusive'] = True
+    _x['bv_state'], _x['bv']['amber'] = 'disclosed', ['figure_readback_inconclusive']
+    _g = paper_figure_proof_gate({'1': _x})
+    check('r05a_t1_heal_disclosed_inconclusive_passes', _g['status'] == 'PASS'
+          and _g.get('disclosed') == {'1': ['vision_inconclusive']})
+    _x['bv_state'] = 'settled'
+    check('r05a_t1_heal_undisclosed_inconclusive_missing',
+          paper_figure_proof_gate({'1': _x})['missing'] == {'1': ['vision_ok']})
+    _g = paper_figure_proof_gate({'1': 'junk', '2': None, '3': {'organic': True, 'figures': 'x', 'bv': 'y'}})
+    check('r05a_t1_heal_malformed_never_raises', _g['status'] in ('PASS', 'FAIL'))
+    _st = {'1': _cp.deepcopy(_b)}
+    paper_figure_proof_gate(_st)
+    check('r05a_t1_heal_input_not_mutated', _st['1']['figures'][0]['vision_ok'] is False)
+    _x = _cp.deepcopy(_b)
+    _x['figure_dicts'][0]['answer_depends_on_stereo'] = True
+    check('r05a_t1_heal_stereo_one_read_unchanged', paper_figure_proof_gate({'1': _x})['missing'] == {'1': ['vision_ok']})
+    _x['bv']['vision']['vision_1_2'] = {'smiles': _mol + '>>CC=O'}
+    check('r05a_t1_heal_stereo_two_reads', paper_figure_proof_gate({'1': _x})['status'] == ('PASS' if _rd else 'FAIL'))
+    _imp = builtins.__import__
+    _blocked = 'figural_vision'                         # (a variable, not "'name':" — audit_seam reads that as a write)
+
+    def _no(name, *a, **k):
+        if name == _blocked:
+            raise ImportError('x')
+        return _imp(name, *a, **k)
+    builtins.__import__ = _no
+    try:
+        _g = paper_figure_proof_gate({'1': _cp.deepcopy(_b)})
+    finally:
+        builtins.__import__ = _imp
+    check('r05a_t1_heal_engine_missing_unchanged', _g['missing'] == {'1': ['vision_ok']})
+
+    # ── T2 — a granted figure slot without figure_files; packet files ──
+    def _setup2(h, q1extra=None):
+        cm = {'1': dict({'stem_text': 'The phase diagram of the binary system shows the eutectic point clearly',
+                         'option_texts': ['A only', 'B only', 'both', 'neither'], 'subtopic_id': 'pc.ph', 'qtype': 'mcq',
+                         'concept_note': 'eutectic'}, **(q1extra or {})),
+              '2': {'stem_text': 'Which statement about the lever rule for the same binary system holds',
+                    'option_texts': ['w', 'x', 'y', 'z'], 'subtopic_id': 'pc.ph', 'qtype': 'mcq'}}
+        _js.dump({'concept_map': cm, 'answers': {'1': 1, '2': 2}}, open(_os.path.join(h, 'EX_M1_answer_key.json'), 'w'))
+        _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 2}], 'current_batch': 1, 'difficulty_labels': L,
+                  'difficulty_plan_target': {'1': 'Medium', '2': 'Medium'}, 'subtopic_by_qnum': {'1': 'pc.ph', '2': 'pc.ph'}},
+                 open(_os.path.join(h, 'EX_M1_batch_state.json'), 'w'))
+        _js.dump({'total_mocks': 2, 'mocks': [{'mock': 1, 'sections': [{'section_name': 'PC', 'q_range': [1, 2],
+                  'subtopic_allocations': [{'subtopic_id': 'pc.ph', 'q_count': 2, 'format': 'FIGURAL'}]}]}],
+                  'axis_schedule': {'PC': {'status': 'ok', 'axis1_target_per_mock': {'TEXT': 1, 'FIGURAL': 1},
+                                           'axis1_target_series': [1, 1], 'axis1_observed_figural': []}}},
+                 open(_os.path.join(h, 'EX_blueprint.json'), 'w'))
+
+    def _rows(st, q):
+        return [r for d in st.get('jobs') or [] for r in _js.load(open(_os.path.join(d, 'packet.json')))['items']
+                if r['q'] == q]
+    with _tf.TemporaryDirectory() as _h:
+        _setup2(_h)
+        _seq = [bv_batch_step('EX', 1, home=_h, echo=False) for _ in range(4)]
+        _tries = [next((x for x in s_['lines'] if 'PRE-REVIEW Q1' in x), '') for s_ in _seq]
+        _bs = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))
+        check('r05a_t2_three_sendbacks_then_reviewed', [s_['status'] for s_ in _seq] == ['rewrite', 'rewrite', 'rewrite', 'jobs_out']
+              and all('G-FIG-MISSING' in _tries[i] and f'(try {i + 1} of 3)' in _tries[i] for i in range(3))
+              and bool(_rows(_seq[3], '1')))
+        check('r05a_t2_own_count_and_log', _bs['bv']['prereview']['1'] == {'0': 2}
+              and _bs['bv']['prereview_fig']['1'] == {'0': 3} and len(_bs['bv']['prereview_log']['1']['0']) == 3)
+        check('r05a_t5_timing_seen_per_rung', bool(((_bs['bv'].get('timing') or {}).get('1') or {}).get('0', {}).get('seen')))
+    with _tf.TemporaryDirectory() as _h:
+        _setup2(_h, {'figure_dicts': [{'file': _os.path.join(_h, 'q1_problem.png')}]})
+        _s = bv_batch_step('EX', 1, home=_h, echo=False)
+        check('r05a_t2_dicts_only_is_missing', _s['status'] == 'rewrite' and any('G-FIG-MISSING' in x for x in _s['lines']))
+    with _tf.TemporaryDirectory() as _h:
+        open(_os.path.join(_h, 'q1_problem.png'), 'wb').write(b'\x89PNG')
+        _setup2(_h, {'figure_files': [_os.path.join(_h, 'q1_problem.png')]})
+        _s = bv_batch_step('EX', 1, home=_h, echo=False)
+        _rw = _rows(_s, '1')
+        check('r05a_t2_figure_present_reviewed_with_it', _s['status'] == 'jobs_out' and bool(_rw)
+              and all(r['item']['figure_files'] for r in _rw))
+    with _tf.TemporaryDirectory() as _h:
+        open(_os.path.join(_h, 'q1_problem.png'), 'wb').write(b'\x89PNG')
+        _setup2(_h, {'figure_files': ['q1_problem.png']})
+        _cwd = _os.getcwd()
+        _os.chdir(_tf.gettempdir())
+        try:
+            _s = bv_batch_step('EX', 1, home=_h, echo=False)
+        finally:
+            _os.chdir(_cwd)
+        _rw = _rows(_s, '1')
+        check('r05a_t2_relative_file_found_in_home', bool(_rw) and all(r['item']['figure_files'] for r in _rw))
+    with _tf.TemporaryDirectory() as _h:
+        _setup2(_h, {'figure_files': [_os.path.join(_h, 'gone.png'), _os.path.join(_tf.gettempdir(), 'r05a_moved', 'q1_problem.png')]})
+        open(_os.path.join(_h, 'q1_problem.png'), 'wb').write(b'\x89PNG')   # same NAME, another file: never substituted
+        _s = bv_batch_step('EX', 1, home=_h, echo=False)
+        _bs = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))
+        check('r05a_t2_missing_file_named_recorded', _s['status'] == 'jobs_out'
+              and any('without figure file gone.png' in x for x in _s['lines'])
+              and any(x.get('file') == 'gone.png' for x in _bs['bv'].get('packet_missing', []))
+              and any(x.get('file') == 'q1_problem.png' for x in _bs['bv'].get('packet_missing', []))
+              and not any(r['item']['figure_files'] for r in _rows(_s, '1')))
+
+    # ── T3 / T5 — why each ask is made; `_switch` only for no_result; the measurement records ──
+    def _setup3(h, batches=1):
+        cm = {str(q): {'stem_text': f'Compute quantity number {q} of the sample system here',
+                       'option_texts': ['1', '2', '3', '4'], 'subtopic_id': 'A.b', 'qtype': 'mcq'} for q in (1, 2)}
+        _js.dump({'concept_map': cm, 'answers': {'1': 1, '2': 1}}, open(_os.path.join(h, 'EX_M1_answer_key.json'), 'w'))
+        _plan = ([{'batch_id': 1, 'q_start': 1, 'q_end': 2}] if batches == 1
+                 else [{'batch_id': 1, 'q_start': 1, 'q_end': 1}, {'batch_id': 2, 'q_start': 2, 'q_end': 2}])
+        _js.dump({'batch_plan': _plan, 'current_batch': 1, 'difficulty_labels': L,
+                  'difficulty_plan_target': {'1': 'Medium', '2': 'Medium'}},
+                 open(_os.path.join(h, 'EX_M1_batch_state.json'), 'w'))
+
+    def _reasons(st):
+        out = {}
+        for d in st.get('jobs') or []:
+            for ln in open(_os.path.join(d, 'ASK_REASON.txt')).read().split('\n'):
+                if ln.strip():
+                    out.setdefault(_os.path.basename(d), set()).add(ln.split()[2])
+        return out
+
+    def _fail_all(h, jobs):
+        open(_os.path.join(h, 'EX_M1_bv', 'returned.txt'), 'w').write('\n'.join(d + ' REVIEW FAILED quota' for d in jobs) + '\n')
+    with _tf.TemporaryDirectory() as _h:
+        _setup3(_h)
+        _s1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _fail_all(_h, _s1['jobs'])
+        _s2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _bs = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))
+        check('r05a_t3_first_round_plain_names', all(v == {'first'} for v in _reasons(_s1).values())
+              and not any(d.endswith('_switch') for d in _s1['jobs']))
+        check('r05a_t3_nothing_returned_is_switch', bool(_s2['jobs']) and all(d.endswith('_switch') for d in _s2['jobs'])
+              and all(v == {'no_result'} for v in _reasons(_s2).values()))
+        _n1 = sum(1 for d in _s1['jobs'] for ln in open(_os.path.join(d, 'ASK_REASON.txt')) if ln.strip())
+        _n2 = sum(1 for d in _s2['jobs'] for ln in open(_os.path.join(d, 'ASK_REASON.txt')) if ln.strip())
+        check('r05a_t5_asks_by_reason_and_finished_jobs', _bs['bv'].get('ask_reasons') == {'first': _n1, 'no_result': _n2}
+              and {j['dir'] for j in _bs['bv'].get('jobs_log', [])} == set(_s1['jobs']))
+    with _tf.TemporaryDirectory() as _h:
+        _setup3(_h)
+        _s1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _k = _js.load(open(_os.path.join(_h, 'EX_M1_answer_key.json')))
+        for _q in ('1', '2'):
+            _k['concept_map'][_q]['option_texts'] = ['1', '2', '3', '5']
+        _js.dump(_k, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _fail_all(_h, _s1['jobs'])
+        _s2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _bs = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))
+        check('r05a_t3_new_content_plain_names', bool(_s2.get('jobs')) and not any(d.endswith('_switch') for d in _s2['jobs'])
+              and all(v == {'new_content'} for v in _reasons(_s2).values())
+              and all(_bs['bv']['ask_sha'].get(q) for q in ('1', '2')))
+    # T5: reviewed time per rung, through a climb (one question, Hard slot: Easy -> rewrite -> Hard -> done)
+    with _tf.TemporaryDirectory() as _h:
+        _js.dump({'concept_map': {'1': {'stem_text': 'Find the dipole moment of molecule one', 'option_texts': ['1', '2', '3', '4'],
+                                        'subtopic_id': 'A.b', 'qtype': 'mcq'}}, 'answers': {'1': 2}},
+                 open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 1}], 'current_batch': 1, 'difficulty_labels': L,
+                  'difficulty_plan_target': {'1': 'Hard'}}, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+
+        def _answer_all(_jobs, _band):
+            _ret = []
+            for _d in _jobs:
+                _pk = _js.load(open(_os.path.join(_d, 'packet.json')))
+                _js.dump({'items': {r['q']: {'band': _band, 'decisions': 1, 'rationale': 'r', 'answer': 2,
+                                             'confidence': 'high', 'assumptions': []} for r in _pk['items']}},
+                         open(_os.path.join(_d, 'result.json'), 'w'))
+                _ret.append(_d + ' REVIEW DONE')
+            open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'w').write('\n'.join(_ret) + '\n')
+        _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _answer_all(_r1['jobs'], 'Easy')
+        _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _k = _js.load(open(_os.path.join(_h, 'EX_M1_answer_key.json')))
+        _k['concept_map']['1']['stem_text'] = 'Find the dipole moment of molecule one after a ring flip and a reduction'
+        _js.dump(_k, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _r3 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _answer_all(_r3['jobs'], 'Hard')
+        _r4 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _tm = (_js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv'].get('timing') or {}).get('1') or {}
+        check('r05a_t5_timing_reviewed_per_rung', _r2['status'] == 'rewrite' and _r4['status'] == 'done'
+              and all(_tm.get(r, {}).get('seen') and _tm.get(r, {}).get('reviewed') for r in ('0', '1'))
+              and _tm['0']['seen'] <= _tm['0']['reviewed'] <= _tm['1']['seen'] <= _tm['1']['reviewed'])
+    # T5: the old batch's records are kept when the next batch starts (append-only; nothing reads them)
+    with _tf.TemporaryDirectory() as _h:
+        _setup3(_h, batches=2)
+        _s1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _bs = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))
+        _bs['current_batch'] = 2
+        _js.dump(_bs, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _s2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _bs = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))
+        _h1 = (_bs.get('bv_history') or {}).get('1') or {}
+        check('r05a_t5_old_batch_records_kept', _s1['status'] == 'jobs_out' and _h1.get('ask_reasons', {}).get('first', 0) >= 1
+              and {j['dir'] for j in _h1.get('jobs') or []} == set(_s1['jobs']) and bool(_h1.get('timing', {}).get('1'))
+              and _s2['status'] == 'jobs_out' and _bs['bv'].get('batch') == 2)
 
 
 def self_test():
@@ -6131,6 +6547,7 @@ def self_test():
               and not any('replaced by a text question' in t for c, t in bc.bc_amber_lines('2', _c9['2'])))
     _r29_t3_self_test(check)         # release 2026.11.29 — lenient compile / G-MATH-COMPILE / G2 (needs the compiler)
     _rpar_fa_self_test(check)                # release 2026.12.04 — GAP-2026-11-26-RENDER-PARITY (STEP A2 / A3)
+    _r05a_fa_self_test(check)                # release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))

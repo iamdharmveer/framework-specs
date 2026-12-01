@@ -1531,6 +1531,7 @@ def usage_summary(events):
     counts = {e: 0 for e in USAGE_EVENTS[2:]}
     for e in events or []:
         ev = str(e.get("event") or "")
+        prev = cur                                      # R0.5a T5: worker=<W> on worker_start is the replaced worker's
         if ev == "worker_start":
             if str(e.get("agent") or "worker") == "standby":
                 stand_started += 1
@@ -1551,8 +1552,9 @@ def usage_summary(events):
                 lean_why = str(e.get("reason") or "")
         for k, n in e.get("agents") or []:
             if k in ("worker", "standby"):
-                if cur is not None:
-                    cur["peak"] = max(cur["peak"] or 0, int(n))
+                _tw = prev if ev == "worker_start" else cur
+                if _tw is not None:
+                    _tw["peak"] = max(_tw["peak"] or 0, int(n))
             elif k in jobs:
                 jobs[k].append(int(n))
     out = []
@@ -1626,6 +1628,121 @@ def run_report_data(bs, kd):
     return d
 
 
+def worker_totals_by_event(events):
+    """R0.5a T5 — [line]: the worker / standby totals the platform reported, by the event they were logged on (count
+    and largest). Pure; [] when none was logged."""
+    by = {}
+    for e in events or []:
+        try:                                            # a malformed log line is skipped — a report, never a stop
+            ev = str(e.get("event") or "?")
+            for k, n in e.get("agents") or []:
+                if k in ("worker", "standby"):
+                    v = int(n)
+                    b = by.setdefault(ev, [0, 0])
+                    b[0] += 1
+                    b[1] = max(b[1], v)
+        except (AttributeError, TypeError, ValueError):
+            continue
+    if not by:
+        return []
+    return ["USAGE worker totals by event: " + ", ".join(f"{k} {c} (largest {m:,})" for k, (c, m) in sorted(by.items()))]
+
+
+RR_T5_KEYS = ("timing", "ask_reasons", "jobs_log", "prereview_log")
+
+
+def run_report_t5(bs, kd):
+    """R0.5a T5 — the measurement numbers of one paper (GAP-2026-11-30-R0-BASELINE §5.5): first-try pre-review pass,
+    send-backs by gate code, figure read-back outcomes, re-reads, packet files missing, asks by reason, labels whose
+    ranking crossed a band cut. From batch_state bv (this batch) and bv_history (earlier batches) and the answer key.
+    Counts only; pure; never raises — a state written before release 2026.12.09 gives {'recorded': False}."""
+    try:
+        bs = bs if isinstance(bs, dict) else {}
+        bv = bs.get("bv") if isinstance(bs.get("bv"), dict) else {}
+        hist = bs.get("bv_history") if isinstance(bs.get("bv_history"), dict) else {}
+        snaps = [v for _, v in sorted(hist.items(), key=lambda kv: str(kv[0])) if isinstance(v, dict)] + [bv]
+        if not any(isinstance(sn.get(k), (dict, list)) for sn in snaps for k in RR_T5_KEYS):
+            return {"recorded": False}
+        cm = (kd or {}).get("concept_map") if isinstance((kd or {}).get("concept_map"), dict) else {}
+        qs = sorted((str(x) for x in cm if str(x).isdigit()), key=int)
+        items = bv.get("items") if isinstance(bv.get("items"), dict) else {}
+        d = {"recorded": True, "questions": len(qs), "first_try_back": 0, "gates": {}, "reasons": {},
+             "packet_missing": 0, "fig": {"first": 0, "reread": 0, "inconclusive": 0, "not_proven": 0},
+             "rereads": 0, "label_cross": 0, "label_call": 0, "label_cross_qs": 0}
+        back0 = set()
+        for sn in snaps:
+            pl = sn.get("prereview_log") if isinstance(sn.get("prereview_log"), dict) else {}
+            for q, by_r in pl.items():
+                by_r = by_r if isinstance(by_r, dict) else {}
+                if by_r.get("0"):
+                    back0.add(str(q))
+                for tries in by_r.values():
+                    for t in tries if isinstance(tries, list) else []:
+                        for g in (t.get("gaps") if isinstance(t, dict) else None) or []:
+                            c = (str(g).split(":", 1)[0].split() or ["?"])[0][:40]
+                            d["gates"][c] = d["gates"].get(c, 0) + 1
+            for k, v in (sn.get("ask_reasons") if isinstance(sn.get("ask_reasons"), dict) else {}).items():
+                try:
+                    d["reasons"][str(k)] = d["reasons"].get(str(k), 0) + int(v)
+                except (TypeError, ValueError):
+                    pass
+            pm = sn.get("packet_missing")
+            d["packet_missing"] += len(pm) if isinstance(pm, list) else 0
+        d["first_try_back"] = len(back0 & set(qs))
+        for q in qs:
+            it = items.get(q) if isinstance(items.get(q), dict) else {}
+            frr = it.get("fig_reread") if isinstance(it.get("fig_reread"), dict) else {}
+            for v in frr.values():
+                try:
+                    d["rereads"] += int(v)
+                except (TypeError, ValueError):
+                    pass
+            e = cm.get(q) if isinstance(cm.get(q), dict) else {}
+            if it.get("vision") or it.get("vision_history"):
+                for i, pr in enumerate(e.get("figures") or [], 1):
+                    if not isinstance(pr, dict):
+                        continue
+                    if pr.get("vision_ok"):
+                        d["fig"]["reread" if str(i) in frr else "first"] += 1
+                    elif pr.get("vision_inconclusive"):
+                        d["fig"]["inconclusive"] += 1
+                    else:
+                        d["fig"]["not_proven"] += 1
+            po = it.get("pooled") if isinstance(it.get("pooled"), dict) else {}
+            try:
+                lc, ll = int(po.get("label_cross") or 0), int(po.get("label_call") or 0)
+            except (TypeError, ValueError):
+                lc, ll = 0, 0
+            d["label_cross"] += lc
+            d["label_call"] += ll
+            d["label_cross_qs"] += 1 if lc else 0
+        return d
+    except Exception as ex:                             # noqa: BLE001 — a report, never a stop
+        return {"recorded": False, "error": type(ex).__name__}
+
+
+def run_report_t5_lines(t):
+    """[line] for run_report_t5(...). Pure."""
+    t = t if isinstance(t, dict) else {}
+    if not t.get("recorded"):
+        return ["RUN REPORT measurement: not recorded (paper state written before release 2026.12.09"
+                + (f"; {t['error']}" if t.get("error") else "") + ")."]
+    n = t.get("questions") or 0
+    ok = n - (t.get("first_try_back") or 0)
+    out = [f"RUN REPORT pre-review: first try passed {ok}/{n}" + (f" ({100.0 * ok / n:.0f}%)" if n else "")
+           + "; sent back by gate: " + (", ".join(f"{k} {v}" for k, v in sorted(t["gates"].items(), key=lambda kv: (-kv[1], kv[0])))
+                                        or "none")]
+    f = t["fig"]
+    out.append(f"RUN REPORT figures: proven on the first read {f['first']}, after a re-read {f['reread']}, "
+               f"inconclusive (kept, disclosed) {f['inconclusive']}, not proven {f['not_proven']}; re-reads asked "
+               f"{t['rereads']}; packet files missing {t['packet_missing']}")
+    out.append("RUN REPORT asks by reason: " + (", ".join(f"{k} {v}" for k, v in sorted(t["reasons"].items(), key=lambda kv: (-kv[1], kv[0])))
+                                                or "none recorded"))
+    out.append(f"RUN REPORT labels: {t['label_cross']} placement(s) in {t['label_cross_qs']} question(s) crossed a band "
+               f"cut; {t['label_call']} labelled by the reviewer's own band call")
+    return out
+
+
 def run_report_lines(d):
     """[line] for run_report_data(...). Pure."""
     n = d.get("questions") or 0
@@ -1660,23 +1777,26 @@ def run_report(exam, paper, home=None, out=print):
     bs = _rr_load(os.path.join(home, f"{exam}_M{n}_batch_state.json"))
     kd = _rr_load(os.path.join(home, f"{exam}_M{n}_answer_key.json"))
     lines = []
+    t5 = None
     if bs is None or kd is None:
         lines.append(f"RUN REPORT: the paper state of {exam} M{n} is not on disk — quality numbers not available.")
         d = None
     else:
         d = run_report_data(bs, kd)
         lines.extend(run_report_lines(d))
+        t5 = run_report_t5(bs, kd)                      # R0.5a T5 (measurement only)
+        lines.extend(run_report_t5_lines(t5))
     log = _load_json(_timing_path()) or {"events": []}
     evs = list(log.get("events") or [])
     last = max([i for i, e in enumerate(evs) if e.get("event") == "run_start"], default=0)
     u = usage_summary(evs[last:])
     lines.extend(u or ["USAGE: nothing logged for this run."])
-    lines.append("RUN REPORT not recorded here: first-try gate pass rate, figure read-back match rate.")
+    lines.extend(worker_totals_by_event(evs[last:]))
     for x in lines:
         out(x)
     try:
         with open(os.path.join(home, RUN_REPORT_FILE.format(exam=exam, n=n)), "w", encoding="utf-8") as fh:
-            json.dump({"exam": exam, "paper": n, "quality": d, "lines": lines,
+            json.dump({"exam": exam, "paper": n, "quality": d, "measurement": t5, "lines": lines,
                        "t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, fh, indent=1)
     except OSError:
         pass
@@ -3462,6 +3582,48 @@ def self_test():
     check("run report: written beside the paper, missing state is a line not a stop",
           rc_rr == 0 and rc_rr2 == 0 and os.path.exists(os.path.join(_rh, "EX_M1_run_report.json"))
           and any(x.startswith("RUN REPORT: the paper state of EX M7 is not on disk") for x in _rro))
+
+    # R0.5a T5 (GAP-2026-11-30-R0-BASELINE rev 3.1 §5.5): worker totals by event; a worker_start's worker=<W> belongs to
+    # the worker being replaced; the measurement lines of a paper; an old state is a line, never a stop
+    _us5 = usage_summary([{"event": "run_start"},
+                          {"event": "worker_start", "agent": "worker", "reason": "first"},
+                          {"event": "jobs_start", "agents": [["worker", 400000]]},
+                          {"event": "worker_start", "agent": "worker", "reason": "rotate", "agents": [["worker", 610000]]},
+                          {"event": "jobs_start", "agents": [["worker", 300000]]}])
+    _wt5 = worker_totals_by_event([{"event": "jobs_start", "agents": [["worker", 400000]]},
+                                   {"event": "worker_start", "agents": [["worker", 610000]]},
+                                   {"event": "jobs_start", "agents": [["worker", 300000], ["reviewer", 9]]},
+                                   {"event": "delivered"}])
+    check("usage (R0.5a T5): worker_start total credited to the replaced worker; totals by event",
+          _us5[0].endswith("peak reported tokens 610,000, 300,000")
+          and _wt5 == ["USAGE worker totals by event: jobs_start 2 (largest 400,000), worker_start 1 (largest 610,000)"]
+          and worker_totals_by_event([{"event": "x"}]) == []
+          and worker_totals_by_event(["junk", {"event": "d", "agents": [["worker", "x"]]}, {"agents": 5}]) == [])
+    _bs5 = {"bv_history": {"1": {"prereview_log": {"1": {"0": [{"try": 1, "gaps": ["G-FIG-MISSING: q1", "G-X y"]}]}},
+                                 "ask_reasons": {"first": 6, "no_result": 1}, "packet_missing": [{"q": "1"}]}},
+            "bv": {"timing": {"2": {"0": {"seen": "t"}}}, "ask_reasons": {"first": 3, "reread": 1},
+                   "prereview_log": {"2": {"1": [{"try": 1, "gaps": ["G-FIG-MISSING: q2"]}]}},
+                   "items": {"1": {"vision": {"vision_1_1": {}}, "fig_reread": {"1": 1},
+                                   "pooled": {"label_cross": 2, "label_call": 1}},
+                             "2": {"vision": {"vision_1_1": {}}}, "3": {}}}}
+    _kd5 = {"concept_map": {"1": {"figures": [{"vision_ok": True}, {"vision_inconclusive": True}]},
+                            "2": {"figures": [{"vision_ok": True}, {"vision_ok": False}]}, "3": {}}}
+    _t5 = run_report_t5(_bs5, _kd5)
+    _l5 = run_report_t5_lines(_t5)
+    check("run report (R0.5a T5): pre-review, gates, figures, re-reads, missing files, reasons, crossed labels",
+          _t5["recorded"] and _t5["first_try_back"] == 1 and _t5["gates"] == {"G-FIG-MISSING": 2, "G-X": 1}
+          and _t5["fig"] == {"first": 1, "reread": 1, "inconclusive": 1, "not_proven": 1} and _t5["rereads"] == 1
+          and _t5["packet_missing"] == 1 and _t5["reasons"] == {"first": 9, "no_result": 1, "reread": 1}
+          and (_t5["label_cross"], _t5["label_call"], _t5["label_cross_qs"]) == (2, 1, 1)
+          and _l5[0] == "RUN REPORT pre-review: first try passed 2/3 (67%); sent back by gate: G-FIG-MISSING 2, G-X 1"
+          and _l5[3] == "RUN REPORT labels: 2 placement(s) in 1 question(s) crossed a band cut; 1 labelled by the "
+                        "reviewer's own band call")
+    check("run report (R0.5a T5): an older state or garbage is one line, never a raise",
+          run_report_t5(_rbs, _rkd) == {"recorded": False}
+          and run_report_t5_lines(run_report_t5(None, None))[0].startswith("RUN REPORT measurement: not recorded")
+          and run_report_t5({"bv": {"timing": {}, "items": 5}}, {"concept_map": {"1": 7}})["recorded"] is True
+          and run_report_t5({"bv": {"ask_reasons": {"x": "y"}, "timing": {}}}, None)["reasons"] == {}
+          and any(x.startswith("RUN REPORT measurement:") for x in _rro))
 
     # E: an overlay with a project spec carries a regenerated map that verifies
     import spec_source
