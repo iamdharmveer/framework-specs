@@ -18,6 +18,15 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.33.0 — GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2 (release 2026.12.10 R0.5b). B-4 (OD-B-5): the top-band content
+      floor is no longer a pre-review gap — bv_r3_floor_advice logs it once per rung in bv.floor_advice (advice; the
+      author packet still shows the floor). B-6 (OD-B-7): _bc_render_shas(entry, home) finds a figure path recorded
+      RELATIVE to home (never a name lookup for a missing absolute path), so a redrawn figure changes the question's
+      binding; bc_binding_upgrade moves a pre-release binding made without its pictures to the binding with them ONCE
+      (bv.sha_upgraded; state and reviews kept); STEP A2 / A3 compare through bc_binding_current; bv.render_missing
+      (telemetry); a pre-release binding is any binding 2026.12.09 could store (no picture found, or found as written).
+      B-1: bv_job_task_record keeps the task's lower_cut in the job record, so the returned ranking is read with it.
+      bv_history keeps floor_advice / render_missing. _r05b_fa_self_test (B-1 / B-2 end to end through STEP A2).
     v1.32.0 — GAP-2026-11-30-R0-BASELINE rev 3.1 (release 2026.12.09 R0.5a). T1-HEAL: NEW bc_reprove_stored_figures
       (upgrade only, on a copy, never raises) runs first in paper_figure_proof_gate; an inconclusive figure with its
       drawing proven is returned under "disclosed" (only when non-empty), not as missing. T2: _copy_into finds a moved
@@ -1704,14 +1713,110 @@ def _bc_entry_sha(entry):
     return bc._bv_sha([sha, _fdl]) if _fdl else sha
 
 
-def _bc_render_shas(entry):
+def _bc_fig_path(f, home=None):
+    """R0.5b B-6 — the file a figure_dicts 'file' names: as written; when that does not exist and the path is RELATIVE,
+    the same relative path under the session home (the T2-PACKET rule after C-21: a missing ABSOLUTE path is never
+    substituted, no file is looked up by its name alone). None when found nowhere. Never raises."""
     import os as _o
+    try:
+        p = str(f or '')
+        if not p:
+            return None
+        if _o.path.exists(p):
+            return p
+        if home and not _o.path.isabs(p):
+            p2 = _o.path.join(str(home), p)
+            if _o.path.exists(p2):
+                return p2
+    except Exception:                                   # noqa: BLE001
+        pass
+    return None
+
+
+def _bc_render_shas(entry, home=None):
+    """The entry with each figure_dicts' render_sha = the sha256 of the image it names (None when not found).
+    release 2026.12.10 R0.5b B-6 (OD-B-7): a path recorded RELATIVE (e.g. 'q14_problem.png') is also looked for under
+    `home` — the bench recorded bare names, so every render_sha was None and a redrawn figure never changed the
+    question's binding. home None: the earlier behaviour exactly."""
     e = dict(entry) if isinstance(entry, dict) else {}
     if isinstance(e.get('figure_dicts'), list):
-        e['figure_dicts'] = [dict(_fd, render_sha=(hashlib.sha256(open(str(_fd['file']), 'rb').read()).hexdigest()
-                                                   if _fd.get('file') and _o.path.exists(str(_fd['file'])) else None))
-                             if isinstance(_fd, dict) else _fd for _fd in e['figure_dicts']]
+        _out = []
+        for _fd in e['figure_dicts']:
+            if not isinstance(_fd, dict):
+                _out.append(_fd)
+                continue
+            _p = _bc_fig_path(_fd.get('file'), home) if _fd.get('file') else None
+            try:
+                _rs = hashlib.sha256(open(_p, 'rb').read()).hexdigest() if _p else None
+            except OSError:
+                _rs = None
+            _out.append(dict(_fd, render_sha=_rs))
+        e['figure_dicts'] = _out
     return e
+
+
+def _bc_legacy_sha(entry):
+    """R0.5b B-6 — the binding a question got when none of its figure files was found (every render_sha None): the
+    binding release 2026.12.09 and earlier stored for a paper that recorded bare file names. Pure."""
+    e = dict(entry) if isinstance(entry, dict) else {}
+    if isinstance(e.get('figure_dicts'), list):
+        e['figure_dicts'] = [dict(_fd, render_sha=None) if isinstance(_fd, dict) else _fd for _fd in e['figure_dicts']]
+    return _bc_entry_sha(e)
+
+
+def _bc_legacy_shas(entry):
+    """R0.5b B-6 — every binding release 2026.12.09 could have stored for this text: no picture found (bare names), and
+    the pictures found as written without the session home (the earlier _bc_render_shas — a mix of absolute and bare
+    names). Never raises."""
+    out = set()
+    try:
+        out.add(_bc_legacy_sha(entry))
+        out.add(_bc_entry_sha(_bc_render_shas(entry)))
+    except Exception:                                   # noqa: BLE001
+        pass
+    return out
+
+
+def bc_binding_upgrade(entry, home=None, now=None):
+    """R0.5b B-6 — ONE-TIME upgrade (INV-10) of a question whose stored binding is the legacy one (no picture read)
+    while its pictures are now found: bv.content_sha (and the version / restored_shas entries carrying it) move to the
+    binding WITH the pictures, bv.sha_upgraded = {'from', 'at'}; state, reviews and decisions are kept (they were made
+    of these same files). Returns the (possibly) upgraded entry; unchanged when not applicable or already done.
+    Never raises."""
+    try:
+        e = dict(entry) if isinstance(entry, dict) else {}
+        bvs = e.get('bv') if isinstance(e.get('bv'), dict) else None
+        if not bvs or not bvs.get('content_sha') or bvs.get('sha_upgraded'):
+            return e
+        _now = now or _bc_entry_sha(_bc_render_shas(e, home))
+        _leg = bvs.get('content_sha')
+        if _leg == _now or _leg not in _bc_legacy_shas(e):
+            return e
+        b = dict(bvs)
+        b['content_sha'] = _now
+        b['versions'] = [dict(v, content_sha=_now) if isinstance(v, dict) and v.get('content_sha') == _leg else v
+                         for v in (bvs.get('versions') or [])]
+        if isinstance(bvs.get('restored_shas'), list):
+            b['restored_shas'] = sorted({_now if x == _leg else x for x in bvs['restored_shas']})
+        b['sha_upgraded'] = {'from': _leg, 'at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}
+        e['bv'] = b
+        return e
+    except Exception:                                   # noqa: BLE001
+        return dict(entry) if isinstance(entry, dict) else {}
+
+
+def bc_binding_current(stored, entry, home=None):
+    """R0.5b B-6 — True when `stored` binds the entry's CURRENT text and pictures: the binding with the pictures found
+    under home, or (a binding stored before release 2026.12.10 and not yet upgraded) the legacy binding. Never raises."""
+    try:
+        if not stored:
+            return False
+        if stored == _bc_entry_sha(_bc_render_shas(entry, home)):
+            return True
+        bvs = (entry or {}).get('bv') if isinstance((entry or {}).get('bv'), dict) else {}
+        return not bvs.get('sha_upgraded') and stored in _bc_legacy_shas(entry)
+    except Exception:                                   # noqa: BLE001
+        return False
 
 
 def bc_reopen(exam, n, qs, reason, home='/home/claude'):
@@ -1925,18 +2030,39 @@ def bv_difficulty_mode(batch_state, ladder=None):
 
 def bv_r3_gaps(entry, key, top_band, ladder=None, mode=None, context=None):
     """Cluster R3 pre-review gaps of one text (§7.7 steps 1 and 3): the deterministic item gates
-    (bc.qg_item_gates, with the release-2026.11.24 context — figure plan, ask form, planned statement count) and,
-    for a top-band slot on the ladder, the content floor (bc.ld_floor_for / bc.r3_floor_gaps against the entry's
-    content_record). [gap strings]. Never raises."""
+    (bc.qg_item_gates, with the release-2026.11.24 context — figure plan, ask form, planned statement count).
+    release 2026.12.10 R0.5b B-4 (OD-B-5): the top-band CONTENT FLOOR is no longer a gap — it is advice the writer
+    already sees in the author packet (bv_r3_floor_advice; bench: 34 of 35 texts sent back for it came back unchanged,
+    and it did not separate Hard from Medium). [gap strings]. Never raises."""
     e = entry if isinstance(entry, dict) else {}
-    out = list(bc.qg_item_gates(e, key, top_band, context=context))
-    if top_band and mode == bc.R3_MODE_LADDER and isinstance(ladder, dict):
+    return list(bc.qg_item_gates(e, key, top_band, context=context))
+
+
+def bv_job_task_record(task):
+    """The part of one placement task a job record keeps to read the returned ranking (map, meta, band, probe, cuts) —
+    R0.5b B-1: plus lower_cut when the task has a lower anchor (without it the ranking read gives no lower_* fields
+    and the label would fall back to the reviewer's call). A task without a lower anchor: exactly the earlier record.
+    Pure."""
+    t = task if isinstance(task, dict) else {}
+    return dict({k: t.get(k) for k in ('map', 'meta', 'band', 'probe', 'cuts')},
+                **({'lower_cut': t['lower_cut']} if isinstance(t.get('lower_cut'), (int, float)) else {}))
+
+
+def bv_r3_floor_advice(entry, top_band, ladder=None, mode=None):
+    """R0.5b B-4 — the top-band content-floor lines of one text, as ADVICE (logged in bv.floor_advice and counted by
+    the run report; never sent back, never read by a decision): for a top-band slot on the ladder, the content floor
+    (bc.ld_floor_for / bc.r3_floor_gaps against the entry's content measures). [line]. Never raises."""
+    try:
+        e = entry if isinstance(entry, dict) else {}
+        if not (top_band and mode == bc.R3_MODE_LADDER and isinstance(ladder, dict)):
+            return []
         _sc = bc.ld_scope_for(ladder, e.get('subject'), e.get('subtopic_id'))
         _fl = bc.ld_floor_for(ladder, _sc, e.get('subtopic_id'))
-        if _fl:
-            out += [f'CONTENT FLOOR (top band): {x} — use a larger / more constrained setting'
-                    for x in bc.r3_floor_gaps(bc.r3_content_measures(e), _fl)]
-    return out
+        if not _fl:
+            return []
+        return [f'CONTENT FLOOR (top band, advice): {x}' for x in bc.r3_floor_gaps(bc.r3_content_measures(e), _fl)]
+    except Exception:                                   # noqa: BLE001 — advice only
+        return []
 
 
 def bv_figure_plan_fallback(exam, n, home, batch_state, blueprint=None):
@@ -2257,7 +2383,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
             # GAP-2026-11-20 F9: a decided TEXT fallback that still carries a figure is open — STEP A2 owns its repair
             # (bounded by bc.BC_FALLBACK_FIGURE_ORDERS, then R5b / kept + disclosed), so STEP A3 never waits on it
             return not (it0.get('state') in bc.BC_STATES and e.get('bv_state') in bc.BC_STATES
-                        and it0.get('content_sha') == _bc_entry_sha(_bc_render_shas(e))) \
+                        and bc_binding_current(it0.get('content_sha'), dict(e, bv=it0), home)) \
                 or bc.bc_fallback_figure_open(dict(e, bv=it0), bc_figure_intrinsic(_bs_bv, q)[1])
         if e.get('bv_state') in ('key_chain', 'unlabelled', 'open'):
             return True
@@ -2335,7 +2461,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 _bs_bv.setdefault('bv_history', {})[str(_st_bv.get('batch'))] = json.loads(json.dumps(
                     {k: _st_bv.get(k) for k in ('prereview', 'prereview_fig', 'prereview_log', 'selfcount', 'asked',
                                                 'ask_sha', 'packet_missing', 'jobs', 'jobs_log', 'ask_reasons', 'timing',
-                                                'round') if k in _st_bv}, default=str))
+                                                'round', 'floor_advice', 'render_missing') if k in _st_bv}, default=str))
             except Exception as _tle:                   # noqa: BLE001
                 _say(f"TELEMETRY: bv_history not recorded ({type(_tle).__name__})")
         _st_bv.clear()
@@ -2510,7 +2636,19 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
             # re-opened: decided again on its current text with the gate finding as a hard finding
             _e['bv'] = dict(_e['bv'], state='grading', reopened_in_last_batch=True)
             _e.pop('bv_state', None)
-        _e = _bc_render_shas(_e)
+        _e = _bc_render_shas(_e, home)                  # R0.5b B-6: a relative figure path is found under home
+        try:
+            _e = bc_binding_upgrade(_e, home)           # R0.5b B-6: a pre-release binding without pictures, once
+            if isinstance(_e.get('bv'), dict) and (_e['bv'].get('sha_upgraded') or {}).get('from') and \
+                    _e['bv'] is not (_st_bv.get('items') or {}).get(_q):
+                _st_bv.setdefault('items', {})[_q] = _e['bv']
+            for _fd6 in (_e.get('figure_dicts') or []):
+                if isinstance(_fd6, dict) and _fd6.get('file') and not _fd6.get('render_sha'):
+                    _rm6 = {'q': str(_q), 'file': str(_fd6['file'])}
+                    if _rm6 not in (_st_bv.get('render_missing') or []):
+                        _st_bv.setdefault('render_missing', []).append(_rm6)
+        except Exception as _tle:                       # noqa: BLE001
+            _say(f"TELEMETRY: figure binding not checked ({type(_tle).__name__})")
         _e = bc_stimulus_fill(_e, _q, _bs_bv)           # v1.24: a set member's reviewers read the set's stimulus
         try:                                            # R0.5a T5: when each rung's text was first seen / last reviewed
             _tmr = _st_bv.setdefault('timing', {}).setdefault(_q, {}).setdefault(
@@ -2556,6 +2694,15 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                                         if isinstance(_pre_txt.get(str(_q)), dict) else None) + (
                     bv_r3_gaps(_r['entry'], _ans_bv.get(_q), bool(_labs_bv) and _tgt_bv.get(_q) == _labs_bv[-1],
                                _lad_bv, _mode_bv, context=_gctx(_q, _r['entry'])) if _r3_bv else [])
+                if _r3_bv:
+                    try:                                # R0.5b B-4: the content floor is advice — logged once per rung
+                        _adv = bv_r3_floor_advice(_r['entry'], bool(_labs_bv) and _tgt_bv.get(_q) == _labs_bv[-1],
+                                                  _lad_bv, _mode_bv)
+                        if _adv:
+                            _st_bv.setdefault('floor_advice', {}).setdefault(_q, {}).setdefault(_rk, [str(x)[:300]
+                                                                                                     for x in _adv])
+                    except Exception as _tle:          # noqa: BLE001
+                        _say(f"TELEMETRY: floor_advice not recorded ({type(_tle).__name__})")
                 _pgs = _st_bv.setdefault('prereview', {}).setdefault(_q, {})
                 _fgm = any(str(x).startswith('G-FIG-MISSING') for x in (_pg or []))
                 _pgf = _st_bv.setdefault('prereview_fig', {}).setdefault(_q, {}) if _fgm else {}
@@ -2769,8 +2916,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
             except OSError as _tle:
                 _say(f"TELEMETRY: ASK_REASON.txt not written ({_tle})")
             _new_jobs.append(dict({'role': _jb['role'], 'qs': _jb['qs'], 'dir': _d, 'sha256': _sha, 'reasons': _why},
-                                  **({'r3': True, 'tasks': {q: {k: _tk_k[q].get(k) for k in ('map', 'meta', 'band', 'probe', 'cuts')}
-                                                            for q in _jb['qs'] if q in _tk_k}}
+                                  **({'r3': True, 'tasks': {q: bv_job_task_record(_tk_k[q]) for q in _jb['qs'] if q in _tk_k}}
                                      if _r3_bv else {})))
             for _q3 in _jb['qs']:
                 for _rl in _needs_bv.get(_q3) or []:
@@ -3417,13 +3563,13 @@ def bc_bind_batch(exam, n, item_hashes_path, item_texts_path=None, home='/home/c
         # is NOT bound — neither to its current block nor, for the same text, to an earlier block (an edit outside the
         # ladder keeps today's refusal: put the bound block back); a BV1 / legacy question keeps today's path (E-17)
         _rp_ok = (isinstance(bvs, dict) and bvs.get('rule') == bc.BC_RULE and bvs.get('state') in bc.BC_STATES
-                  and e.get('bv_state') in bc.BC_STATES and _cs_now == _bc_entry_sha(_bc_render_shas(e))
+                  and e.get('bv_state') in bc.BC_STATES and bc_binding_current(_cs_now, dict(e, bv=bvs), home)
                   and _rv_now.get('item_hash') != h
                   and not (_rv_now.get('item_hash') and _rv_now.get('content_sha') == _cs_now))
         if texts and q in texts and isinstance(texts[q], dict) and _rp_ok:
             # release 2026.12.04 (S-5): an UNBOUND question — parity first; a bound one is never repaired (N-6)
             _rp_mem = bs.setdefault('rpar_insert', {}) if isinstance(bs.get('rpar_insert', {}), dict) else {}
-            _rp_cs = (bvs.get('content_sha') if isinstance(bvs, dict) else None) or _bc_entry_sha(_bc_render_shas(e))
+            _rp_cs = (bvs.get('content_sha') if isinstance(bvs, dict) else None) or _bc_entry_sha(_bc_render_shas(e, home))
             _rp = rpar_bind_step(exam, n, q, e, texts[q], _rp_docx, home, memory=_rp_mem, content_sha=_rp_cs)
             if _rp.get('hash') and _rp.get('reading'):
                 h, texts[q] = _rp['hash'], _rp['reading']
@@ -3432,7 +3578,7 @@ def bc_bind_batch(exam, n, item_hashes_path, item_texts_path=None, home='/home/c
                 _a3_dirty = True
         if texts and q in texts:
             _same, _why = a3_compare(texts[q], e)
-            _cs = (bvs.get('content_sha') if isinstance(bvs, dict) else None) or _bc_entry_sha(_bc_render_shas(e))
+            _cs = (bvs.get('content_sha') if isinstance(bvs, dict) else None) or _bc_entry_sha(_bc_render_shas(e, home))
             _act = bc.a3_guard_step(_a3_mem, q, _cs, _same)
             _a3_dirty = True
             if _act == 'refuse':
@@ -3449,7 +3595,7 @@ def bc_bind_batch(exam, n, item_hashes_path, item_texts_path=None, home='/home/c
             if bvs.get('state') not in bc.BC_STATES or e.get('bv_state') not in bc.BC_STATES:
                 refused[q] = f"not settled (state {bvs.get('state')}) — STEP A2 is not DONE for it"
                 continue
-            if bvs.get('content_sha') != _bc_entry_sha(_bc_render_shas(e)):
+            if not bc_binding_current(bvs.get('content_sha'), dict(e, bv=bvs), home):
                 refused[q] = 'its text changed after its review (R2) — run STEP A2 again so the new text is reviewed'
                 continue
             if bc.bc_is_text_fallback(bvs) and not bc_figure_intrinsic(bs, q)[1]:
@@ -3975,6 +4121,235 @@ def _rpar_fa_self_test(check):
         check('rpar_a3_compare_fail_closed', a3_compare({'paras': ['q.1 x']}, {'stem_text': 'x'})[0] is False)
     finally:
         globals()['a3_expected'] = _orig
+
+
+def _r05b_fa_self_test(check):
+    """Release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2) — B-4 (the content floor is advice, logged,
+    never sent back) and B-6 (a figure path recorded relative to home is found; a pre-release binding without pictures
+    is upgraded once; a redrawn figure is new content)."""
+    import json as _js
+    import os as _os
+    import tempfile as _tf
+    L = ['Easy', 'Medium', 'Hard']
+
+    # ── B-4 — the content floor ──
+    _sv = (bc.ld_scope_for, bc.ld_floor_for, bc.r3_content_measures)
+    bc.ld_scope_for = lambda *a, **k: 's'
+    bc.ld_floor_for = lambda *a, **k: {'heavy_atoms': 14.0}
+    bc.r3_content_measures = lambda *a, **k: {'heavy_atoms': 9}
+    try:
+        _lad4 = {'labels': L, 'cuts': [0.4, 0.75], 'scopes': {}, 'anchors': {}}
+        _e4 = {'stem_text': 'x', 'option_texts': ['a', 'b', 'c', 'd'], 'subject': 's', 'subtopic_id': 's.t'}
+        check('r05b_b4_floor_never_a_gap', not any('CONTENT FLOOR' in x for x in bv_r3_gaps(_e4, 1, True, _lad4,
+                                                                                            bc.R3_MODE_LADDER)))
+        check('r05b_b4_floor_is_advice', bv_r3_floor_advice(_e4, True, _lad4, bc.R3_MODE_LADDER)
+              == ['CONTENT FLOOR (top band, advice): heavy_atoms 9 < floor 14.0']
+              and bv_r3_floor_advice(_e4, False, _lad4, bc.R3_MODE_LADDER) == []
+              and bv_r3_floor_advice(_e4, True, _lad4, bc.R3_MODE_COUNTED) == []
+              and bv_r3_floor_advice(_e4, True, None, bc.R3_MODE_LADDER) == [])
+        with _tf.TemporaryDirectory() as _h:
+            _cm = {'1': {'stem_text': 'Which product is formed in the following reaction sequence shown',
+                         'option_texts': ['a', 'b', 'c', 'd'], 'subtopic_id': 's.t1.u1', 'qtype': 'mcq', 'subject': 's'},
+                   '2': {'stem_text': 'Which reagent converts the alcohol into the alkene in the scheme',
+                         'option_texts': ['w', 'x', 'y', 'z'], 'subtopic_id': 's.t1.u1', 'qtype': 'mcq', 'subject': 's'}}
+            _js.dump({'concept_map': _cm, 'answers': {'1': 1, '2': 2}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+            _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 2}], 'current_batch': 1,
+                      'difficulty_labels': L, 'difficulty_mode': 'ladder',
+                      'difficulty_plan_target': {'1': 'Hard', '2': 'Medium'},
+                      'subtopic_by_qnum': {'1': 's.t1.u1', '2': 's.t1.u1'}},
+                     open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+            _s4 = bv_batch_step('EX', 1, home=_h, echo=False, ladder=_lad4)
+            _b4 = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']
+            check('r05b_b4_top_band_logged_not_sent_back', _s4['status'] == 'jobs_out'
+                  and _b4.get('floor_advice') == {'1': {'0': ['CONTENT FLOOR (top band, advice): heavy_atoms 9 < floor 14.0']}}
+                  and not any((_b4.get('prereview') or {}).get(q) for q in ('1', '2'))
+                  and not any('CONTENT' in x for x in _s4['lines']))
+    finally:
+        bc.ld_scope_for, bc.ld_floor_for, bc.r3_content_measures = _sv
+
+    # ── B-1 end to end: the job record keeps lower_cut, the returned ranking is read with it, a Hard slot whose item
+    # sits in Medium territory is MEASURED Medium (no reviewer call needed) ──
+    _lad1, _ = bc._ld_synthetic_ladder(L)
+    with _tf.TemporaryDirectory() as _h:
+        _cm1 = {'1': {'stem_text': 'Question 1 about the scope', 'option_texts': ['w', 'x', 'y', 'z'],
+                      'subtopic_id': 's.t1.u1', 'qtype': 'mcq', 'subject': 's', 'ask_format': 'direct'}}
+        _js.dump({'concept_map': _cm1, 'answers': {'1': 1}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 1}], 'current_batch': 1,
+                  'difficulty_labels': L, 'difficulty_plan_target': {'1': 'Hard'}},
+                 open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _js.dump(_lad1, open(_os.path.join(_h, 'EX_difficulty_ladder.json'), 'w'))
+        _lc_seen, _s1 = [], None
+        for _stp in range(12):
+            _s1 = bv_batch_step('EX', 1, home=_h, echo=False)
+            if _s1['status'] != 'jobs_out':
+                break
+            _b1 = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))
+            _ln1 = []
+            for _jb in _b1['bv']['jobs']:
+                if _jb['role'] == 'adjudicator':
+                    _js.dump({'verdict': 'author_correct', 'correct_answer': 1, 'single_answer': 'yes',
+                              'missing_condition': '', 'reason': 'r', 'confidence': 'high'},
+                             open(_os.path.join(_jb['dir'], 'result.json'), 'w'))
+                    _ln1.append(_jb['dir'] + ' ADJUDICATE DONE')
+                    continue
+                _o1 = {'items': {}}
+                for _row in _js.load(open(_os.path.join(_jb['dir'], 'packet.json')))['items']:
+                    _tk1 = (_jb.get('tasks') or {}).get(_row['q'])
+                    _rec1 = {'answer': 1, 'confidence': 'high', 'assumptions': [], 'single_answer': 'yes', 'defects': [],
+                             'depth': 3, 'band': 'Easy'}
+                    if _tk1:
+                        _lc_seen.append(_tk1.get('lower_cut'))
+                        _rec1['ranking'] = sorted(_tk1['map'], key=lambda lb, t=_tk1: (
+                            0.55 if t['map'][lb] == 'ITEM' else t['meta'][t['map'][lb]]['p']))
+                    _o1['items'][_row['q']] = _rec1
+                _js.dump(_o1, open(_os.path.join(_jb['dir'], 'result.json'), 'w'))
+                _ln1.append(_jb['dir'] + ' REVIEW DONE')
+            open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'a').write('\n'.join(_ln1) + '\n')
+        _e1 = _js.load(open(_os.path.join(_h, 'EX_M1_answer_key.json')))['concept_map']['1']
+        _mt1 = [m for v in (_e1.get('bv') or {}).get('versions') or [] for k, m in (v.get('meta') or {}).items()
+                if k.startswith('grader') and isinstance(m.get('placement'), dict)]
+        check('r05b_b1_job_record_keeps_lower_cut', bool(_lc_seen) and all(x == 0.4 for x in _lc_seen))
+        check('r05b_b1_end_to_end_measured_not_called', bool(_mt1)
+              and all(m['placement'].get('lower_n') == 1 and m['placement'].get('lower_wins') == 1 for m in _mt1)
+              and bc.bc_version_band((_e1['bv']['versions'] or [{}])[0], 'Hard', L) == 'Medium')
+    # ── B-2 end to end: rung 0 measures Medium, the rewrites measure Easy; at the level settle the rung-0 version is
+    # restored through restore_q<n>.json (no new review) and delivered Medium with its key certification ──
+    with _tf.TemporaryDirectory() as _h:
+        _cm2 = {'1': {'stem_text': 'Question 1 about the scope', 'option_texts': ['w', 'x', 'y', 'z'],
+                      'subtopic_id': 's.t1.u1', 'qtype': 'mcq', 'subject': 's', 'ask_format': 'direct'}}
+        _js.dump({'concept_map': _cm2, 'answers': {'1': 1}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 1}], 'current_batch': 1,
+                  'difficulty_labels': L, 'difficulty_plan_target': {'1': 'Hard'}},
+                 open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _js.dump(_lad1, open(_os.path.join(_h, 'EX_difficulty_ladder.json'), 'w'))
+        _seq2, _restored2 = [], False
+        for _stp in range(40):
+            _s2 = bv_batch_step('EX', 1, home=_h, echo=False)
+            _seq2.append(_s2['status'])
+            if _s2['status'] == 'done':
+                break
+            _k2 = _js.load(open(_os.path.join(_h, 'EX_M1_answer_key.json')))
+            if _s2['status'] == 'rewrite':
+                for _q2 in _s2.get('rewrite') or []:
+                    _k2['concept_map'][_q2]['stem_text'] += f' r{_stp}'
+                for _q2, _p2 in (_s2.get('restore') or {}).items():
+                    _rs2 = _js.load(open(_p2))
+                    _k2['concept_map'][_q2] = dict(_rs2['entry'])
+                    _k2['answers'][_q2] = _rs2['answer']
+                    _restored2 = True
+                _js.dump(_k2, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+                continue
+            if _s2['status'] != 'jobs_out':
+                break
+            _pos2 = 0.55 if _k2['concept_map']['1']['stem_text'] == 'Question 1 about the scope' else 0.2
+            _b2 = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))
+            _ln2 = []
+            for _jb in _b2['bv']['jobs']:
+                if _jb['role'] == 'adjudicator':
+                    _js.dump({'verdict': 'author_correct', 'correct_answer': 1, 'single_answer': 'yes',
+                              'missing_condition': '', 'reason': 'r', 'confidence': 'high'},
+                             open(_os.path.join(_jb['dir'], 'result.json'), 'w'))
+                    _ln2.append(_jb['dir'] + ' ADJUDICATE DONE')
+                    continue
+                _o2 = {'items': {}}
+                for _row in _js.load(open(_os.path.join(_jb['dir'], 'packet.json')))['items']:
+                    _tk2 = (_jb.get('tasks') or {}).get(_row['q'])
+                    _rec2 = {'answer': 1, 'confidence': 'high', 'assumptions': [], 'single_answer': 'yes', 'defects': [],
+                             'depth': 3, 'band': 'Medium'}
+                    if _tk2:
+                        _rec2['ranking'] = sorted(_tk2['map'], key=lambda lb, t=_tk2, p=_pos2: (
+                            p if t['map'][lb] == 'ITEM' else t['meta'][t['map'][lb]]['p']))
+                    _o2['items'][_row['q']] = _rec2
+                _js.dump(_o2, open(_os.path.join(_jb['dir'], 'result.json'), 'w'))
+                _ln2.append(_jb['dir'] + ' REVIEW DONE')
+            open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'a').write('\n'.join(_ln2) + '\n')
+        _e2 = _js.load(open(_os.path.join(_h, 'EX_M1_answer_key.json')))['concept_map']['1']
+        check('r05b_b2_end_to_end_best_version_delivered', _seq2[-1] == 'done' and _restored2
+              and _e2.get('difficulty') == 'Medium' and _e2.get('stem_text') == 'Question 1 about the scope'
+              and 'best_version' in (_e2.get('bv') or {}).get('amber', [])
+              and ((_e2.get('bv') or {}).get('key') or {}).get('certified_by') == 'unanimous')
+    check('r05b_b1_job_task_record', bv_job_task_record({'map': {'A': 'x'}, 'meta': {}, 'band': 'Hard', 'probe': 'Hard',
+                                                         'cuts': [0.4, 0.75], 'lower_cut': 0.4, 'rank_items': []})
+          == {'map': {'A': 'x'}, 'meta': {}, 'band': 'Hard', 'probe': 'Hard', 'cuts': [0.4, 0.75], 'lower_cut': 0.4}
+          and bv_job_task_record({'map': {}, 'cuts': []}) == {'map': {}, 'meta': None, 'band': None, 'probe': None,
+                                                               'cuts': []}
+          and bv_job_task_record(None) == {'map': None, 'meta': None, 'band': None, 'probe': None, 'cuts': None})
+
+    # ── B-6 — the figure binding ──
+    with _tf.TemporaryDirectory() as _h:
+        _png = _os.path.join(_h, 'q1_problem.png')
+        open(_png, 'wb').write(b'\x89PNG first drawing')
+        _e6 = {'stem_text': 'x', 'option_texts': ['a', 'b', 'c', 'd'], 'figure_files': ['q1_problem.png'],
+               'figure_dicts': [{'file': 'q1_problem.png', 'smiles': 'CCO', 'role': 'stem'}]}
+        _cwd = _os.getcwd()
+        _os.chdir(_tf.gettempdir())
+        try:
+            _r0 = _bc_render_shas(_e6)
+            _r1 = _bc_render_shas(_e6, _h)
+            _rabs = _bc_render_shas(dict(_e6, figure_dicts=[{'file': _os.path.join(_tf.gettempdir(), 'r05b_gone',
+                                                                                   'q1_problem.png')}]), _h)
+            _now = _bc_entry_sha(_r1)
+            _leg = _bc_legacy_sha(_e6)
+            check('r05b_b6_relative_path_found_in_home', _r0['figure_dicts'][0]['render_sha'] is None
+                  and bool(_r1['figure_dicts'][0]['render_sha']) and _now != _leg
+                  and _bc_fig_path('q1_problem.png', _h) == _png and _bc_fig_path('q1_problem.png') is None)
+            check('r05b_b6_absolute_missing_never_substituted', _rabs['figure_dicts'][0]['render_sha'] is None)
+            _old = dict(_e6, bv={'rule': bc.BC_RULE, 'content_sha': _leg, 'state': 'settled',
+                                 'versions': [{'content_sha': _leg, 'rung': 0}, {'content_sha': 'other', 'rung': 1}],
+                                 'restored_shas': [_leg]})
+            _up = bc_binding_upgrade(_old, _h)
+            check('r05b_b6_legacy_binding_upgraded_once', _up['bv']['content_sha'] == _now
+                  and _up['bv']['versions'][0]['content_sha'] == _now and _up['bv']['versions'][1]['content_sha'] == 'other'
+                  and _up['bv']['restored_shas'] == [_now] and _up['bv']['sha_upgraded']['from'] == _leg
+                  and _up['bv']['state'] == 'settled' and bc_binding_upgrade(_up, _h) == _up)
+            check('r05b_b6_binding_current', bc_binding_current(_leg, _old, _h) and bc_binding_current(_now, _old, _h)
+                  and not bc_binding_current(_leg, _up, _h) and not bc_binding_current('zzz', _old, _h)
+                  and not bc_binding_current(None, _old, _h))
+            open(_png, 'wb').write(b'\x89PNG redrawn, same name')
+            check('r05b_b6_redraw_changes_binding', not bc_binding_current(_now, _up, _h)
+                  and _bc_entry_sha(_bc_render_shas(_e6, _h)) != _now)
+            # a pre-release binding of a MIXED entry (one absolute path found as written, one bare name not found)
+            _abs = _os.path.join(_h, 'q1_opt1.png')
+            open(_abs, 'wb').write(b'\x89PNG option')
+            _mx = dict(_e6, figure_dicts=[{'file': _abs, 'role': 'option:1'}, {'file': 'q1_problem.png', 'role': 'stem'}])
+            _mxleg = _bc_entry_sha(_bc_render_shas(_mx))
+            _mxup = bc_binding_upgrade(dict(_mx, bv={'content_sha': _mxleg, 'state': 'settled', 'versions': []}), _h)
+            check('r05b_b6_mixed_paths_upgraded_once', _mxleg != _bc_legacy_sha(_mx)
+                  and _mxup['bv']['content_sha'] == _bc_entry_sha(_bc_render_shas(_mx, _h))
+                  and bc_binding_current(_mxleg, dict(_mx, bv={'content_sha': _mxleg}), _h))
+            _plain = {'stem_text': 'x', 'option_texts': ['a']}
+            check('r05b_b6_no_figures_unchanged', _bc_entry_sha(_bc_render_shas(_plain, _h)) == bc.op_content_sha(_plain)
+                  and bc_binding_upgrade(dict(_plain, bv={'content_sha': 'q'}), _h)['bv'] == {'content_sha': 'q'}
+                  and bc_binding_upgrade(None) == {})
+        finally:
+            _os.chdir(_cwd)
+    with _tf.TemporaryDirectory() as _h:
+        open(_os.path.join(_h, 'q1_problem.png'), 'wb').write(b'\x89PNG one')
+        _cm = {'1': {'stem_text': 'The phase diagram of the binary system shows the eutectic point clearly',
+                     'option_texts': ['A only', 'B only', 'both', 'neither'], 'subtopic_id': 'pc.ph', 'qtype': 'mcq',
+                     'figure_files': ['q1_problem.png'], 'figure_dicts': [{'file': 'q1_problem.png', 'role': 'stem'}]},
+               '2': {'stem_text': 'Which statement about the lever rule for the same binary system holds',
+                     'option_texts': ['w', 'x', 'y', 'z'], 'subtopic_id': 'pc.ph', 'qtype': 'mcq'}}
+        _js.dump({'concept_map': _cm, 'answers': {'1': 1, '2': 2}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 2}], 'current_batch': 1, 'difficulty_labels': L,
+                  'difficulty_plan_target': {'1': 'Medium', '2': 'Medium'}, 'subtopic_by_qnum': {'1': 'pc.ph', '2': 'pc.ph'}},
+                 open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _cwd = _os.getcwd()
+        _os.chdir(_tf.gettempdir())
+        try:
+            _s1 = bv_batch_step('EX', 1, home=_h, echo=False)
+            _b1 = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']
+            _c1 = (_b1['items'].get('1') or {}).get('content_sha')
+            open(_os.path.join(_h, 'q1_problem.png'), 'wb').write(b'\x89PNG two')
+            _s2 = bv_batch_step('EX', 1, home=_h, echo=False)
+            _b2 = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']
+            _c2 = (_b2['items'].get('1') or {}).get('content_sha')
+        finally:
+            _os.chdir(_cwd)
+        check('r05b_b6_batch_step_binds_the_picture', _s1['status'] == 'jobs_out' and bool(_c1)
+              and _c1 != _bc_legacy_sha(_cm['1']) and not _b1.get('render_missing'))
+        check('r05b_b6_batch_step_redraw_is_new_text', bool(_c2) and _c2 != _c1
+              and (_b2['items']['1'].get('history') or [{}])[-1].get('content_sha') == _c1)
 
 
 def _r05a_fa_self_test(check):
@@ -6548,6 +6923,7 @@ def self_test():
     _r29_t3_self_test(check)         # release 2026.11.29 — lenient compile / G-MATH-COMPILE / G2 (needs the compiler)
     _rpar_fa_self_test(check)                # release 2026.12.04 — GAP-2026-11-26-RENDER-PARITY (STEP A2 / A3)
     _r05a_fa_self_test(check)                # release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1)
+    _r05b_fa_self_test(check)                # release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))

@@ -1,8 +1,7 @@
-# Framework_MockTestOrchestrate v1.16.2
-# v1.16.2 — 2026-12-01 — release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1): `_switch` only for a re-ask whose previous ask
-#   returned no usable record (reason no_result; ASK_REASON.txt in every job folder); worker totals logged on every
-#   jobs_start / jobs_return / delivered / worker_start; --run-report adds the R0.5a measurement lines. Telemetry and
-#   naming only; no rotation, job or model rule changed.
+# Framework_MockTestOrchestrate v1.16.3
+# v1.16.3 — 2026-12-01 — release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2 B-7): `worker=<W>` REQUIRED
+#   on every jobs_start and replacing worker_start; work_unit_tokens 220,000 (SESSION_BUDGET.json). Entry v1.16.2 moved
+#   to SPEC_HISTORY.md.
 # v1.16.1 — 2026-11-27 — release 2026.12.05 (GAP-2026-11-27-ATTACHMENT-INPUT-LANE): O3-1 wording — worker inputs are read from /tmp/fw_inputs. Wording only.
 # v1.16.0 — 2026-11-23 — GAP-2026-11-23-TOKEN-TELEMETRY, Phase 1C (release 2026.12.03) — LEAN SAFETY FALLBACK (O2-3):
 #   a job started as a lean type that ends without its result line for a reason that is not a usage / quota / rate
@@ -172,7 +171,8 @@ is an earlier turn's and is handled as a turn that ended without that line (belo
   cannot run them together, one after another. Run `python3 bootstrap.py --timing-log jobs_start` before the first
   wave and `--timing-log jobs_return` after the last (v1.14.0: `jobs_start` with `--agent-tokens "worker=<W>"`, W as
   in O2-5; R0.5a: `worker=<W>` is ALSO added to `jobs_return`, `delivered` and `worker_start` (the W of the worker
-  being replaced) whenever the tool reported a total for it — measurement only; `jobs_return` with `--agent-tokens` listing, for every job of this request that returned, `reviewer=<n>`,
+  being replaced) whenever the tool reported a total for it; R0.5b: on EVERY `jobs_start` and replacing `worker_start`
+  it is REQUIRED, never skipped (work_unit_tokens is measured from it) — measurement only; `jobs_return` with `--agent-tokens` listing, for every job of this request that returned, `reviewer=<n>`,
   `adjudicator=<n>` (an `_adj` folder) or `switch=<n>` (a `_switch` folder) — n = the total tokens the sub-agent tool
   reported for that job; a job with no reported total is left out, never estimated). Model as in O2-2
   (v1.13.0: from `worker_models` only — with one entry, the same model as the worker, in a FRESH context); a folder
@@ -651,4 +651,4 @@ defect: the paper continues on the PREVIOUS verified production release (Step 0 
 framework incident naming the stop site is recorded in difficulty_state['incidents']. A worker report that is
 missing, stale or for the wrong part is answered with a fresh worker that resumes the saved state.
 
-# END OF Framework_MockTestOrchestrate v1.16.2
+# END OF Framework_MockTestOrchestrate v1.16.3

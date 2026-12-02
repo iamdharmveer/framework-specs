@@ -1648,7 +1648,7 @@ def worker_totals_by_event(events):
     return ["USAGE worker totals by event: " + ", ".join(f"{k} {c} (largest {m:,})" for k, (c, m) in sorted(by.items()))]
 
 
-RR_T5_KEYS = ("timing", "ask_reasons", "jobs_log", "prereview_log")
+RR_T5_KEYS = ("timing", "ask_reasons", "jobs_log", "prereview_log", "floor_advice", "render_missing")
 
 
 def run_report_t5(bs, kd):
@@ -1668,7 +1668,8 @@ def run_report_t5(bs, kd):
         items = bv.get("items") if isinstance(bv.get("items"), dict) else {}
         d = {"recorded": True, "questions": len(qs), "first_try_back": 0, "gates": {}, "reasons": {},
              "packet_missing": 0, "fig": {"first": 0, "reread": 0, "inconclusive": 0, "not_proven": 0},
-             "rereads": 0, "label_cross": 0, "label_call": 0, "label_cross_qs": 0}
+             "rereads": 0, "label_cross": 0, "label_call": 0, "label_cross_qs": 0, "floor_advice": 0,
+             "render_missing": 0}
         back0 = set()
         for sn in snaps:
             pl = sn.get("prereview_log") if isinstance(sn.get("prereview_log"), dict) else {}
@@ -1688,6 +1689,11 @@ def run_report_t5(bs, kd):
                     pass
             pm = sn.get("packet_missing")
             d["packet_missing"] += len(pm) if isinstance(pm, list) else 0
+            # R0.5b B-4 / B-6 (advice and telemetry only)
+            fa = sn.get("floor_advice") if isinstance(sn.get("floor_advice"), dict) else {}
+            d["floor_advice"] += sum(1 for by_r in fa.values() if isinstance(by_r, dict) for v in by_r.values() if v)
+            rm = sn.get("render_missing")
+            d["render_missing"] += len(rm) if isinstance(rm, list) else 0
         d["first_try_back"] = len(back0 & set(qs))
         for q in qs:
             it = items.get(q) if isinstance(items.get(q), dict) else {}
@@ -1740,6 +1746,8 @@ def run_report_t5_lines(t):
                                                 or "none recorded"))
     out.append(f"RUN REPORT labels: {t['label_cross']} placement(s) in {t['label_cross_qs']} question(s) crossed a band "
                f"cut; {t['label_call']} labelled by the reviewer's own band call")
+    out.append(f"RUN REPORT advice: {t.get('floor_advice', 0)} top-band text(s) under their content floor (advice, never "
+               f"sent back); {t.get('render_missing', 0)} figure file(s) not found for the question binding")
     return out
 
 
@@ -3618,6 +3626,15 @@ def self_test():
           and _l5[0] == "RUN REPORT pre-review: first try passed 2/3 (67%); sent back by gate: G-FIG-MISSING 2, G-X 1"
           and _l5[3] == "RUN REPORT labels: 2 placement(s) in 1 question(s) crossed a band cut; 1 labelled by the "
                         "reviewer's own band call")
+    _bs6 = {"bv_history": {"1": {"floor_advice": {"1": {"0": ["CONTENT FLOOR x"], "1": []}}}},
+            "bv": {"floor_advice": {"2": {"0": ["CONTENT FLOOR y"]}, "3": "junk"}, "render_missing": [{"q": "2"}],
+                   "items": {}}}
+    _t6 = run_report_t5(_bs6, {"concept_map": {"1": {}, "2": {}}})
+    check("run report (R0.5b B-4 / B-6): advice and unbound figure files counted, never a raise",
+          _t6["recorded"] and _t6["floor_advice"] == 2 and _t6["render_missing"] == 1
+          and run_report_t5_lines(_t6)[-1] == "RUN REPORT advice: 2 top-band text(s) under their content floor (advice, "
+                                              "never sent back); 1 figure file(s) not found for the question binding"
+          and _l5[-1].startswith("RUN REPORT advice: 0 top-band"))
     check("run report (R0.5a T5): an older state or garbage is one line, never a raise",
           run_report_t5(_rbs, _rkd) == {"recorded": False}
           and run_report_t5_lines(run_report_t5(None, None))[0].startswith("RUN REPORT measurement: not recorded")

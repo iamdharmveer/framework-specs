@@ -2272,6 +2272,13 @@ Entry v2.60.0 moved at framework release 2026.11.08 (GAP-2026-11-07-ORGANIC-DIFF
 
 ## Framework_MockTestCreate.md
 
+Entry v8.14 moved at framework release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2; v8.15 supersedes).
+
+```
+# v8.14 — 2026-12-01 — release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1): figure re-read (S0-OP-8), G-FIG-MISSING
+#   (STEP A2), BV-7a label. Entry v8.13 moved to SPEC_HISTORY.md.
+```
+
 Entry v8.13 moved at framework release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1; v8.14 supersedes).
 
 ```
@@ -8310,6 +8317,15 @@ TRANSITION_DECLARATION_FIELDS = (
 ```
 
 ## Framework_MockTestOrchestrate.md
+
+Entry v1.16.2 moved at framework release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2; v1.16.3 supersedes).
+
+```
+# v1.16.2 — 2026-12-01 — release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1): `_switch` only for a re-ask whose previous ask
+#   returned no usable record (reason no_result; ASK_REASON.txt in every job folder); worker totals logged on every
+#   jobs_start / jobs_return / delivered / worker_start; --run-report adds the R0.5a measurement lines. Telemetry and
+#   naming only; no rotation, job or model rule changed.
+```
 
 Entries v1.10.1–v1.15.0 moved at framework release 2026.12.03 (GAP-2026-11-23-TOKEN-TELEMETRY Phase 1C; v1.16.0
 supersedes). Every orchestrator and worker read paid for them. Verbatim, newest first.

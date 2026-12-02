@@ -1,5 +1,71 @@
 # Changelog
 
+## 2026.12.10 — GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2 (R0.5b): the best measured version is delivered, a restored version is final, a lower anchor measures a missed level, no false small-label alarm, the complexity floor is advice, labels paired with pictures, redrawn figures re-reviewed, measured rotation room — every exam
+
+(over release 2026.12.09. Owner decisions 2026-12-01: OD-B-1 the R0.5a bench is closed (7 of 8 rows; the figure-climb
+row 4 vs 3 is drawing quality, not R0.5a); OD-B-2 best measured version; OD-B-3 a minor-only finding keeps today's rule
+(option b); OD-B-4; OD-B-5; OD-B-6; OD-B-7; OD-B-8 / OD-B-9 work_unit_tokens 220,000. Standing: OD-R0-5 (T7b lower
+anchor), OD-R0-7 generic for every exam. No new hard stop, review round or climb trigger; no change to LEAN_AGENT_DEFS
+(no plugin rebuild), BV_REVIEWERS, the 2/3 win rule or its anchors, R3_HARD_GATES or the rung ladder rules. A writer is
+told exactly what it was told before. One brief word: the reviewer brief (JOB_BRIEF.txt) now says rank_items holds
+"five, six or seven" past questions (was "five or seven") — a top slot's ranking has six with the lower anchor.)
+
+**Root causes (R0.5a bench, CSIR NET Chemical Sciences, Organic Chemistry 01, 2026-12-01).** (B-2) a level miss settled
+on the LAST text: bench Q15's rung-1 version measured Hard (4 of 6) and was delivered Medium after a replace; Q4 / Q14 /
+Q20 dropped Medium -> Easy the same way (R0: Q3). Rewrites raised the measured band in 6 of 27 level-only climbs and
+lowered it in 3. (B-8) an R5b restore put the version's own rung back and decided it again through the ladder — Q6 was
+restored at rung 0 and climbed again (FIX, REPLACE, a second restore; rounds 7-11 of batch 1). (B-1) 50 of 60 final
+placements crossed a band cut, so 19 of 20 labels rested on the reviewers' call; reviewers called Hard 3 times in 186.
+(B-3) W-FIGLABELPX estimated 2.4-5.5 pt for labels recorded at 9.47 pt (all 65 FigureSpecs pass g_figlabel): 87
+pre-review send-backs and a false "A-FIGLABELPX: AMBER — DEGRADED" footer. (B-4) the top-band CONTENT FLOOR sent texts
+back that came back unchanged (34 of 35) and did not separate Hard from Medium; with B-3 it caused 25 of 48 send-backs.
+(B-5) the paper printed I-IV under Q6's four pictures; the packets carried the labels but not which picture each
+labelled. (B-6) figure_dicts recorded bare file names; _bc_render_shas opened them relative to the working directory, so
+every render_sha was None: all 20 stored bench bindings are the no-picture binding and a redrawn figure (same name) was
+never re-reviewed. (B-7) one batch cost a worker ~222,000 tokens (work_unit_tokens 100,000).
+
+**Fix.** blueprint_core v2.17: B-1 — ld_anchor_set adds LD_LOWER_ANCHORS = 1 anchor at the next lower cut for a slot
+with two or more bands below it, drawn after every other group (their picks unchanged), never below far_cut nor within
+LD_CALIBRATION_GAP of the far anchor; ld_read_placement reads it on its own — validity, slot win, pair counts, p_new
+and bracket are exactly the reading without it (label-only: on the real CSIR ladder, 6,000 noisy rankings, every one of
+these fields identical to production; the band of a non-Hard item named correctly 55 % -> 75 %) — and reports
+lower_wins / lower_n / lower_cut; final_assembly bv_job_task_record keeps lower_cut in the job record;
+ld_label_point / ld_label_basis cut the bracket at that cut (basis 'lower'). B-2 — bc_version_band, bc_version_clean,
+bc_best_level_version: a text settling for its level is replaced by the clean stored version (key confirmed by >= 2 of 3,
+figures proven, no blocking finding named by 2; a minor finding never disqualifies) that measured a strictly higher
+band, through the existing restore path (AMBER best_version; the version's key certification kept); bc_r5b_pick prefers
+the highest measured band among qualifying versions (figure preference first); never for a member of a stimulus group; a version measured over its re-measure
+keeps that first round (meta_first) and a restore never pools the later text's re-measure. B-5 — bv_problem_figure_labels
+/ bv_packet_item: reviewer and adjudicator packets carry problem_figure_labels (label -> picture) when the counts match.
+B-8 — a restored text is final: level / repeat / finding settle it disclosed, a key or figure problem goes to the
+terminal. Fixed (found by the release fuzz, pre-existing): an open key with a single-reviewer claim and no adjudicator
+round raised AttributeError. figural_core v5.99: B-3 — no W-FIGLABELPX when the drawing is not a legacy raster and its
+recorded font metrics pass g_figlabel (G-FIGLABELPX unchanged). final_assembly v1.33.0: B-4 — the content floor is not
+a pre-review gap; bv_r3_floor_advice logs it once per rung (bv.floor_advice; the author packet still shows it). B-6 —
+_bc_render_shas(entry, home) finds a path recorded relative to home (a missing absolute path is never substituted);
+bc_binding_upgrade moves a pre-release binding (no picture found, or found as written) to the binding with them ONCE (bv.sha_upgraded;
+state, reviews and decisions kept); STEP A2 / A3 compare through bc_binding_current; bv.render_missing. bootstrap:
+--run-report prints "RUN REPORT advice" (floor advice, unbound figure files). SESSION_BUDGET.json: work_unit_tokens
+100,000 -> 220,000 (measured, _work_unit), read_cap_tokens 485,000 -> 365,000 (derived; largest read ~346,000).
+Framework_MockTestCreate v8.15 (BV-7a, STEP A2; v8.14 entry to SPEC_HISTORY); Framework_MockTestOrchestrate v1.16.3
+(worker=<W> required; v1.16.2 entry to SPEC_HISTORY).
+
+**Existing self-tests:** none changed. New: blueprint_core _r05b_self_test (44), final_assembly _r05b_fa_self_test
+(16, B-1 and B-2 end to end through STEP A2 job folders), figural_core B3_* (5), bootstrap run report (1).
+
+**Replay (R0.5a bench / R0).** B-2: bench Hard 4 -> 5, Medium 8 -> 10, Easy 8 -> 5 (Q15 Medium -> Hard; Q4, Q14, Q20
+Easy -> Medium); R0 Medium 7 -> 8, Easy 12 -> 11 (Q3). B-3: pixel-label findings 17 -> 0 of 65 figures. B-4: CONTENT gap
+lines 146 -> 0. B-5: Q6 packets pair I-IV with q6_problem_1..4. B-6: 18 of 20 bench bindings upgraded once, 20 of 20
+still current. Differential fuzz of the STEP A2 decision (5,000 question lives, production vs this release, a worker
+that does not carry out 1 restore in 5): no raise (production 6), no rewrite after a restore (production 14), delivered
+below a clean higher version 39 — every one after a restore the worker did not carry out (production 249; 0 of 3,000
+when every restore is carried out, production 151), climbs 7,816 vs 7,830, NO-MODEL equal (27); Easy 928 -> 746, Medium
+2,540 -> 2,699, Hard 1,499 -> 1,522. Same fuzz with figures and vision reads (3,000 lives): no raise
+(production 7), delivered below a clean higher version 21 (production 152); counted-mode exams (3,000 lives): bands and
+climbs equal to production within 3. B-1 on the real CSIR ladder (6,000 rankings): slot wins and every placement field
+identical to production; label correct 3,749 -> 4,645. Targeted mutation testing of the new code: 24 of 25 mutants
+killed, 1 equivalent (os.path.join of an absolute path).
+
 ## 2026.12.09 — GAP-2026-11-30-R0-BASELINE rev 3.1 (R0.5a): figures proven, no figure-less reviews, honest difficulty labels, thin profiles not binding — every exam
 
 (over release 2026.12.08. Owner decisions 2026-12-01: OD-R0-9 R0.5 split, this is R0.5a; OD-R0-10 the label rule below;

@@ -37,10 +37,10 @@
     },
     "Framework_MockTestCreate.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
-      "lines": 15805,
-      "sha256": "cc88eb5f814fa523b8d207a7ee6c462d9e212581497d46ad4c98c1bce32a9b92",
-      "size_bytes": 1116663,
-      "version_header": "# Framework_MockTestCreate v8.14"
+      "lines": 15808,
+      "sha256": "7c6c2ceea80d852a4997d6c998097b87c8a93305dc5c1f5c4170a27c303cfb09",
+      "size_bytes": 1117048,
+      "version_header": "# Framework_MockTestCreate v8.15"
     },
     "Framework_MockTestExplain.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
@@ -50,11 +50,11 @@
       "version_header": "# Framework_MockTestExplain v1.57.1"
     },
     "Framework_MockTestOrchestrate.md": {
-      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.16.2",
+      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.16.3",
       "lines": 654,
-      "sha256": "cb917d9bb80d3ba765198fa243f6fb4ac74a973288d680782bf7e5d2010a5bb9",
-      "size_bytes": 57330,
-      "version_header": "# Framework_MockTestOrchestrate v1.16.2"
+      "sha256": "5ba3431d5fbed4a218b42207440eea7b542ad6964a5b8513af2d3659a276e831",
+      "size_bytes": 57299,
+      "version_header": "# Framework_MockTestOrchestrate v1.16.3"
     },
     "Framework_NotesAudit.md": {
       "end_sentinel": "# END OF Framework_NotesAudit v3.9.0",
@@ -233,9 +233,9 @@
     },
     "blueprint_core.py": {
       "end_sentinel": "    print(\"blueprint_core.py — shared allocation core. Run with --self-test.\")",
-      "lines": 37846,
-      "sha256": "72607e4f1d14c4365c9efadb84efa8fe71519b3c8f154c151c1aec6dbfcdffc9",
-      "size_bytes": 2324465,
+      "lines": 38405,
+      "sha256": "e9b37c694694b0e4e5170150c8c21b829f7d98623e1369d6a3a46af63c6432cb",
+      "size_bytes": 2365261,
       "version_header": "\"\"\""
     },
     "build_spec_manifest.py": {
@@ -282,9 +282,9 @@
     },
     "figural_core.py": {
       "end_sentinel": "    print(\"figural_core.py — shared figure renderer + gates. Run with --self-test.\")",
-      "lines": 5050,
-      "sha256": "d36cba81b965e7892ffae4b753b32ff80e4b5e98aa412d0d637262b7424efe72",
-      "size_bytes": 267517,
+      "lines": 5087,
+      "sha256": "8aac802af0ba57faa6443fd573c4d548fdbd8cf605ddf1967f40092734262868",
+      "size_bytes": 270256,
       "version_header": "\"\"\""
     },
     "figural_vision.py": {
@@ -303,9 +303,9 @@
     },
     "final_assembly.py": {
       "end_sentinel": "    print(\"final_assembly.py — Step 7 Final Assembly engine. Run with --self-test.\")",
-      "lines": 6608,
-      "sha256": "a54c1b125bde9c6a9824ec41434e5b560c0ed21db89e2a0da72d4a532daccc9f",
-      "size_bytes": 461811,
+      "lines": 6984,
+      "sha256": "77206fa44dbe732c9655065ae2eccff3016379172c8b6ca4adba8902db434b6c",
+      "size_bytes": 487564,
       "version_header": "\"\"\""
     },
     "frequency_xlsx.py": {

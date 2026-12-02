@@ -4,6 +4,11 @@ TestCreate / MockCreate (S8-5, S8-6, S10-6A, S10-7, S10-8) and their audits.
 
 Raised by GAP-2026-07-29-FIG-R2 and VERIFY-2026-07-29-FIG-R2.
 
+v5.99 — 2026-12-01 — GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2 B-3 (release 2026.12.10 R0.5b; owner decision OD-B-4).
+g_figlabel_pixels gives no W-FIGLABELPX for a drawing that is not a legacy raster and whose recorded font metrics pass
+g_figlabel — the label size is then proven (bench: 17 native figures at 9.47 pt were estimated at 2.4-5.5 pt, sent
+back 87 times and disclosed DEGRADED). G-FIGLABELPX (legacy raster) unchanged. No new gate, no stop.
+
 v5.98 — 2026-11-27 — GAP-2026-11-21-FIGURE-NEED + GAP-2026-11-21-MATH-TYPESET (release 2026.11.27; owner decisions
 OD-P2 / OD-P3). (1) C-E1: render_figure() records the visible text it drew (ax.texts, Annotations included, in draw
 order) into spec['text_labels'] — the RENDERER's record, never the author's declaration (QQ-0); read only by
@@ -2276,7 +2281,18 @@ def g_figlabel(spec):
 
 
 def g_figlabel_pixels(spec, png_path):
-    """WARN only. Biased against superscripts/subscripts — see docstring."""
+    """WARN only. Biased against superscripts/subscripts — see docstring.
+    v5.99 (release 2026.12.10 R0.5b B-3): a drawing that is NOT a legacy raster and whose recorded font metrics pass
+    the arithmetic label gate (g_figlabel) has its label size PROVEN — the pixel statistic (which reads bond pieces,
+    subscripts and charge signs as text) is then not computed and gives no W-FIGLABELPX. The legacy-raster branch
+    (G-FIGLABELPX) is unchanged."""
+    try:
+        _proven = (not (spec or {}).get("raster_content") and bool((spec or {}).get("font_pt_native"))
+                   and (spec or {}).get("placement_scale") is not None and not g_figlabel(spec))
+    except Exception:                                          # noqa: BLE001 — malformed metrics prove nothing
+        _proven = False
+    if _proven:
+        return []
     np = _try_import("numpy")
     Image = _try_import("PIL.Image")
     _sp = _try_import("scipy.ndimage")
@@ -4803,6 +4819,27 @@ def self_test():
     _ri.save(_rp, dpi=(300, 300))
     check("N16_legacy_raster_tiny_labels_enter_ladder",
           any(m.startswith("G-FIGLABELPX") for m in g_figlabel_pixels(_rs, _rp)))
+    # v5.99 (R0.5b B-3): a native drawing whose recorded label metrics pass g_figlabel gives no W-FIGLABELPX on the
+    # same tiny-blob image; metrics below the floor / not recorded keep the advisory; a legacy raster keeps G-FIGLABELPX
+    _ns = {k: v for k, v in _rs.items() if k != "raster_content"}
+    _ns_ok = dict(_ns, font_pt_native={"atom_label": 9.466, "small": 9.466, "body": 9.466})
+    _ns_low = dict(_ns, font_pt_native={"atom_label": 5.0, "small": 5.0, "body": 5.0})
+    _w_before = g_figlabel_pixels(dict(_ns_low), _rp)
+    check("B3_native_metrics_pass_no_pixel_warning",
+          g_figlabel(_ns_ok) == [] and g_figlabel_pixels(_ns_ok, _rp) == [])
+    check("B3_metrics_below_floor_keep_warning",
+          g_figlabel(_ns_low) != [] and any(m.startswith("W-FIGLABELPX") for m in _w_before))
+    check("B3_metrics_not_recorded_keep_warning",
+          any(m.startswith("W-FIGLABELPX") for m in g_figlabel_pixels(dict(_ns), _rp)))
+    check("B3_legacy_raster_unchanged_even_with_metrics",
+          any(m.startswith("G-FIGLABELPX") for m in g_figlabel_pixels(dict(_rs, font_pt_native=_ns_ok["font_pt_native"]),
+                                                                       _rp)))
+    try:
+        _odd = g_figlabel_pixels({"font_pt_native": {"atom_label": "x"}, "placement_scale": 1.0}, _rp)
+        _odd_ok = isinstance(_odd, list)
+    except Exception:                                          # noqa: BLE001
+        _odd_ok = False
+    check("B3_malformed_metrics_never_raise", _odd_ok)
     # N20 (v5.89 review): structure_tokens never raises on malformed evidence, and a
     # profile that is not 'measured' never yields 'measured' tokens.
     _bad_profiles = [{"problem": {"n": "12.5", "cap_pt": {"p50": 7.0}}},

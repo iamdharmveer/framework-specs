@@ -42,6 +42,23 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.17 (2026-12-01) — GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2 (release 2026.12.10 R0.5b; owner decisions OD-B-1..9,
+      2026-12-01; with figural_core v5.99, final_assembly v1.33.0, bootstrap run report). B-1 (T7b, OD-R0-5):
+      ld_anchor_set draws LD_LOWER_ANCHORS = 1 anchor at the next LOWER cut for a slot with two or more bands below it,
+      after every other group (their picks unchanged), never below far_cut nor within LD_CALIBRATION_GAP of the far
+      anchor; ld_read_placement reads it ON ITS OWN — validity, slot win, pair counts, p_new and bracket are exactly
+      the reading without it (label-only) — and reports lower_wins / lower_n / lower_cut; ld_label_point /
+      ld_label_basis cut the bracket at that cut (basis 'lower'). B-2: NEW bc_version_band, bc_version_clean,
+      bc_best_level_version — a text settling for its level is replaced by the clean stored version that measured the
+      highest band (the existing restore path, AMBER best_version, its key certification kept via the version's
+      certified_by); bc_r5b_pick prefers the highest measured band among qualifying versions (figure preference first).
+      B-5: NEW bv_problem_figure_labels / bv_packet_item — packets pair each printed problem label with its picture
+      (problem_figure_labels). B-8: an R5b-restored text is final — level / repeat / finding settle it disclosed, a key
+      or figure problem goes to the terminal; never a climb. A version measured over its one re-measure keeps the first
+      round (meta_first) and a restore never pools the later text's re-measure; B-2 never restores a stimulus-group
+      member. BV_BRIEF_REVIEWER_R3: rank_items holds "five, six or seven" past questions (was "five or seven"). Fixed (found by the R0.5b fuzz,
+      pre-existing): an open key with a single-reviewer claim and no adjudicator round raised AttributeError — the claim
+      is now unverified. _r05b_self_test. No new hard stop, round or climb trigger.
     v2.16 (2026-12-01) — GAP-2026-11-30-R0-BASELINE rev 3.1 (release 2026.12.09 R0.5a; owner decisions OD-R0-9..11,
       2026-12-01; with figural_vision v5, final_assembly v1.32.0, audit_canonical v2.50). T1-REREAD: bc_apply gives a
       figure whose geometry is proven but whose read does not prove it ONE more fresh read (BC_FIG_REREADS = 1; reads
@@ -846,6 +863,8 @@ __all__ = [
     "bc_key_decision", "bc_version_record", "bc_r5b_pick", "bc_apply", "bc_batch_status", "bc_review_record",
     "bc_amber_lines",
     "BC_FIG_REREADS", "BC_FIG_MISSING_TRIES", "ld_label_point", "ld_band_call", "ld_label_basis",
+    "LD_LOWER_ANCHORS", "bc_version_band", "bc_version_clean", "bc_best_level_version", "bv_problem_figure_labels",
+    "bv_packet_item",
     "bv_job_chunks_n", "bv_round_job_caps", "BC_SELFCOUNT_TRIES", "BC_OFFSET_MIN_N", "BC_OFFSET_CAP", "bc_author_obs",
     "bc_selfcount", "bc_author_offsets", "bc_canon_key", "OP_CONSTANT_FLOORS", "BC_PREREVIEW_TRIES",
     "NF_RESIDUAL_FORMAT",
@@ -10478,6 +10497,316 @@ def _r05a_self_test(check):
               and not _rq['entry']['bv'].get('vision_history'))
 
 
+
+def _r05b_self_test(check):
+    """Release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2) — B-1 lower anchor, B-2 best measured
+    version, B-5 label pairing, B-8 a restored version is final."""
+    import copy as _cp5
+    import random as _rd5
+    L3, C3 = ['Easy', 'Medium', 'Hard'], [0.4, 0.75]
+
+    # ── B-1 (T7b): one lower anchor for a slot with two or more bands below it ──
+    _rx = _rd5.Random(11)
+    _py = [{'id': f'z:{i}', 'scope': 'z', 'subtopic_id': 'z.t.u', 'text': f'q{i}'} for i in range(160)]
+    _tx = {r['id']: _rx.random() for r in _py}
+    _ox = [sorted(pk, key=lambda i: _tx[i] + _rx.gauss(0, 0.04)) for pk in ld_packets([r['id'] for r in _py], seed=5)]
+    _ox += [sorted(pk, key=lambda i: _tx[i] + _rx.gauss(0, 0.04)) for pk in ld_packets([r['id'] for r in _py], seed=6)]
+    _lz = ld_build(_py, {'z': _ox}, L3, seed=5)
+    _ok_draw = _ok_same = _ok_mid = True
+    for _k in range(12):
+        _a = ld_anchor_set(_lz, 'z', 'Hard', L3, 'z.t.u', None, salt=f'b1:{_k}')
+        _low = [x for x in (_a or {}).get('anchors', []) if x['group'] == 'lower']
+        _far = [x['p'] for x in (_a or {}).get('anchors', []) if x['group'] == 'far']
+        _fc = min(LD_FAR_BELOW, _a['cut'] - LD_CALIBRATION_GAP) if _a else 0
+        if not _a or len(_low) != LD_LOWER_ANCHORS or _a.get('lower_cut') != C3[0] \
+                or not all(x['p'] >= _fc and x['p'] >= max(_far) + LD_CALIBRATION_GAP and abs(x['p'] - C3[0]) <= 0.2
+                           for x in _low):
+            _ok_draw = False
+        # the other groups are drawn exactly as before: the same picks with every lower-window candidate removed
+        _lr = _cp5.deepcopy(_lz)
+        _lr['scopes']['z']['grading'] = [i for i in _lr['scopes']['z']['grading'] if not (0.2 <= _lr['anchors'][i]['p'] <= 0.6)]
+        _b = ld_anchor_set(_lr, 'z', 'Hard', L3, 'z.t.u', None, salt=f'b1:{_k}')
+        if [(x['aid'], x['group']) for x in _a['anchors'] if x['group'] != 'lower'] != \
+                [(x['aid'], x['group']) for x in (_b or {}).get('anchors', []) if x['group'] != 'lower']:
+            _ok_same = False
+        _m = ld_anchor_set(_lz, 'z', 'Medium', L3, 'z.t.u', None, salt=f'b1:{_k}', upper=True)
+        if not _m or any(x['group'] == 'lower' for x in _m['anchors']) or 'lower_cut' in _m \
+                or 'lower_cut' in ld_placement_task(_m, 'NEW', salt=1):
+            _ok_mid = False
+    check('r05b_b1_hard_slot_one_lower_anchor_in_window', _ok_draw)
+    check('r05b_b1_other_groups_unchanged', _ok_same)
+    check('r05b_b1_medium_slot_unchanged', _ok_mid)
+    _lr = _cp5.deepcopy(_lz)
+    _lr['scopes']['z']['grading'] = [i for i in _lr['scopes']['z']['grading'] if not (0.15 <= _lr['anchors'][i]['p'] <= 0.65)]
+    _a0 = ld_anchor_set(_lr, 'z', 'Hard', L3, 'z.t.u', None, salt='none')
+    check('r05b_b1_no_candidate_no_lower', _a0 is not None and 'lower_cut' not in _a0
+          and not any(x['group'] == 'lower' for x in _a0['anchors']))
+    def _hl(ps, labs, cuts):
+        anc = {f'h{i}': {'p': p, 'text': f'past question {i} text', 'subtopic_id': 'h.t.u', 'scope': 'h',
+                         'has_figure': False, 'text_complete': True} for i, p in enumerate(ps)}
+        return {'labels': labs, 'cuts': cuts, 'anchors': anc,
+                'scopes': {'h': {'grading': sorted(anc), 'r_median': {lb: (lo + hi) / 2 for lb, lo, hi in
+                                                                        zip(labs, [0.0] + cuts, cuts + [1.0])}}}}
+    # the far anchor sits at 0.19: no lower anchor within LD_CALIBRATION_GAP of it (0.25 refused, 0.43 drawn)
+    _h1 = ld_anchor_set(_hl([0.19, 0.25, 0.43, 0.72, 0.73, 0.78, 0.79, 0.9], L3, C3), 'h', 'Hard', L3, 'h.t.u', None,
+                        salt='g')
+    check('r05b_b1_lower_never_near_the_far_anchor', [x['p'] for x in _h1['anchors'] if x['group'] == 'lower'] == [0.43])
+    # four bands, top slot (lower cut 0.5): the window is bounded — 0.25 is outside [0.30, 0.50], 0.56 above is drawn
+    _C4b, _L4b = [0.25, 0.5, 0.75], ['V1', 'V2', 'V3', 'V4']
+    _h2 = ld_anchor_set(_hl([0.05, 0.25, 0.56, 0.72, 0.73, 0.78, 0.79, 0.9], _L4b, _C4b), 'h', 'V4', _L4b, 'h.t.u', None,
+                        salt='g')
+    check('r05b_b1_lower_window_bounded', [x['p'] for x in _h2['anchors'] if x['group'] == 'lower'] == [0.56]
+          and _h2.get('lower_cut') == 0.5)
+    _a = ld_anchor_set(_lz, 'z', 'Hard', L3, 'z.t.u', None, salt='read')
+    _tk = ld_placement_task(_a, 'NEW', salt='read')
+    _pos = lambda lb, pi, tk=_tk: pi if tk['map'][lb] == 'ITEM' else tk['meta'][tk['map'][lb]]['p']   # noqa: E731
+    _pm = ld_read_placement(sorted(_tk['map'], key=lambda lb: _pos(lb, 0.55)), _tk)
+    _pe = ld_read_placement(sorted(_tk['map'], key=lambda lb: _pos(lb, 0.10)), _tk)
+    _tk2 = _cp5.deepcopy(_tk)
+    _lid = [lb for lb, aid in _tk2['map'].items() if aid != 'ITEM' and _tk2['meta'][aid]['group'] == 'lower']
+    for lb in _lid:
+        _tk2['meta'].pop(_tk2['map'].pop(lb), None)
+    _tk2.pop('lower_cut', None)
+    _pm2 = ld_read_placement(sorted(_tk2['map'], key=lambda lb: _pos(lb, 0.55, _tk2)), _tk2)
+    check('r05b_b1_lower_never_in_slot_win', _pm['valid'] and _pm['below_wins'] == _pm2['below_wins']
+          and _pm['below_n'] == _pm2['below_n'] == 2 and 'lower_n' not in _pm2)
+    # label-only: validity, wins, pair counts, neighbours (p_new, bracket) — every field read without the lower anchor
+    _same = True
+    for _pi in (0.02, 0.1, 0.3, 0.37, 0.45, 0.6, 0.74, 0.8, 0.95):
+        for _flip in (False, True):
+            _o1 = sorted(_tk['map'], key=lambda lb: _pos(lb, _pi))
+            if _flip:                                   # a reviewer who ranks the lower anchor under the far one
+                _lb0 = [lb for lb in _o1 if _tk['map'][lb] != 'ITEM' and _tk['meta'][_tk['map'][lb]]['group'] == 'lower']
+                _o1 = _lb0 + [lb for lb in _o1 if lb not in _lb0]
+            _q1 = ld_read_placement(_o1, _tk)
+            _q2 = ld_read_placement([lb for lb in _o1 if lb in _tk2['map']], _tk2)
+            if {k: v for k, v in _q1.items() if not k.startswith('lower_')} != _q2:
+                _same = False
+    check('r05b_b1_placement_fields_unchanged_by_the_lower_anchor', _same)
+    check('r05b_b1_lower_read', _pm['lower_n'] == 1 and _pm['lower_wins'] == 1 and _pe['lower_wins'] == 0
+          and _pm['lower_cut'] == 0.4)
+    check('r05b_b1_label_measured_not_called',
+          ld_band_of(ld_label_point(_pm, C3, L3, 'Easy'), C3, L3) == 'Medium'
+          and ld_band_of(ld_label_point(_pe, C3, L3, 'Medium'), C3, L3) == 'Easy'
+          and ld_label_basis(_pm, C3, L3, 'Easy') in ('lower', 'inside') and ld_label_basis(_pe, C3, L3) in ('lower', 'inside'))
+
+    def P(lo, hi, lw=None, ln=1, lc=0.4, call=None, wins=0):
+        d = {'valid': True, 'bracket': [lo, hi], 'p_new': round((lo + hi) / 2, 4), 'below_wins': wins, 'below_n': 2,
+             'cuts': C3, **({'band_call': call} if call else {})}
+        if lw is not None:
+            d.update(lower_wins=lw, lower_n=ln, lower_cut=lc)
+        return d
+    check('r05b_b1_label_cut_exact', ld_label_point(P(0.38, 0.74, lw=1), C3, L3, 'Easy') == 0.57
+          and ld_label_point(P(0.03, 0.42, lw=0), C3, L3, 'Medium') == 0.215
+          and ld_label_basis(P(0.38, 0.74, lw=1), C3, L3, 'Easy') == 'lower')
+    check('r05b_b1_label_without_lower_as_r05a', ld_label_point(P(0.03, 0.74), C3, L3, 'Medium') == 0.57
+          and ld_label_basis(P(0.03, 0.74), C3, L3, 'Medium') == 'call'
+          and ld_label_point(P(0.03, 0.74), C3, L3, None) == 0.385)
+    check('r05b_b1_bracket_not_crossing_lower_cut', ld_label_point(P(0.45, 0.74, lw=1), C3, L3, 'Easy') == 0.595
+          and ld_label_basis(P(0.45, 0.74, lw=1), C3, L3) == 'inside')
+    check('r05b_b1_pool_counts_fall', ld_pooled_band([P(0.38, 0.74, lw=1, call='Easy')] * 3, 'Hard', L3)['label_cross'] == 0
+          and ld_pooled_band([P(0.38, 0.74, lw=1, call='Easy')] * 3, 'Hard', L3)['band'] == 'Medium')
+    L4, C4 = ['V1', 'V2', 'V3', 'V4'], [0.25, 0.5, 0.75]
+    _p4 = {'valid': True, 'bracket': [0.05, 0.74], 'p_new': 0.395, 'lower_wins': 1, 'lower_n': 1, 'lower_cut': 0.5}
+    check('r05b_b1_four_bands_lower_then_call', ld_band_of(ld_label_point(_p4, C4, L4, 'V1'), C4, L4) == 'V3'
+          and ld_band_of(ld_label_point(dict(_p4, lower_wins=0), C4, L4, 'V1'), C4, L4) == 'V1'
+          and ld_band_of(ld_label_point(dict(_p4, lower_wins=0), C4, L4, 'V2'), C4, L4) == 'V2')
+    check('r05b_b1_malformed_lower_ignored', ld_label_point(dict(P(0.03, 0.74), lower_cut='x', lower_n=1), C3, L3, 'Easy')
+          == ld_label_point(P(0.03, 0.74), C3, L3, 'Easy'))
+
+    # ── B-2: deliver the best-measured clean version ──
+    def PL(kind):
+        if kind == 'H':
+            return {'valid': True, 'rule': 'far', 'below_wins': 2, 'below_n': 2, 'median_wins': 0, 'median_n': 2,
+                    'upper_wins': 0, 'upper_n': 0, 'p_new': 0.8, 'bracket': [0.75, 0.85], 'cuts': C3}
+        return {'valid': True, 'rule': 'far', 'below_wins': 0, 'below_n': 2, 'median_wins': 0, 'median_n': 2,
+                'upper_wins': 0, 'upper_n': 0, 'p_new': 0.385, 'bracket': [0.03, 0.74], 'cuts': C3}
+
+    def RR(kind, call, defects=None):
+        out = {}
+        for k in (1, 2, 3):
+            out[f'grader_{k}'] = {'result': {'band': call, 'band_call': call, 'placement': PL(kind), 'decisions': 3,
+                                             'rationale': 'ok', 'class': 'c', 'computation_generic': False, 'concept': 'c'},
+                                  'sha256': f'g{k}', 'context': 'fresh'}
+            out[f'solver_{k}'] = {'result': {'answer': 2, 'confidence': 'high', 'defects': list(defects or [])},
+                                  'sha256': f's{k}', 'context': 'fresh'}
+        return out
+    _it = {'q': '3', 'stem_text': 'Which product? v0', 'option_texts': ['a', 'b', 'c', 'd'], 'qtype': 'mcq', 'answer': 2}
+
+    def _st(e, res=None, left=6):
+        return bc_apply(e, 'Hard', L3, {}, 2, results=res, rounds_left=left)
+
+    def _ladder(seq):
+        r = _st(dict(_it))
+        r = _st(r['entry'], RR(*seq[0]))
+        for j, s5 in enumerate(seq[1:], 1):
+            if r['action'] != 'rewrite':
+                break
+            r = _st(dict(r['entry'], stem_text=f'Which product? v{j}'))
+            r = _st(r['entry'], RR(*s5))
+        return r
+    _r = _ladder([('M', 'Medium'), ('E', 'Easy'), ('E', 'Easy')])
+    check('r05b_b2_level_settle_restores_higher_version', _r['action'] == 'restore'
+          and _r['restore']['rung'] == 0 and 'B-2' in _r['why'])
+    _r2 = _st(dict(_r['restore']['entry'], bv=_r['entry']['bv'])) if _r.get('action') == 'restore' else _r
+    _e2 = _r2['entry']
+    check('r05b_b2_restored_settles_disclosed_at_its_band', _r2['action'] == 'disclosed' and _e2.get('difficulty') == 'Medium'
+          and 'best_version' in _e2['bv']['amber'] and _e2['bv']['key'].get('certified_by') == 'unanimous'
+          and not _e2['bv']['key'].get('r5b')
+          and any('earlier reviewed version' in x for _c, x in bc_amber_lines('3', _e2)))
+    _sgi = dict(_it, stimulus_group_id='g1')
+    _rg = _st(dict(_sgi))
+    _rg = _st(_rg['entry'], RR('M', 'Medium'))
+    for _j in (1, 2):
+        if _rg['action'] == 'rewrite':
+            _rg = _st(dict(_rg['entry'], stem_text=f'Which product? g{_j}'))
+            _rg = _st(_rg['entry'], RR('E', 'Easy'))
+    check('r05b_b2_never_for_a_stimulus_group_member', _rg['action'] == 'disclosed' and _rg['entry'].get('difficulty') == 'Easy')
+    check('r05b_b1_reviewer_brief_counts_six', 'five, six or seven real past questions' in BV_BRIEF_REVIEWER_R3
+          and 'five, six or seven real past questions' in BV_BRIEF_REVIEWER_R3_FIG)
+    # a version restored by B-2 is never restored twice: the worker changes the text again, it settles on its own
+    _r = _ladder([('M', 'Medium'), ('E', 'Easy'), ('E', 'Easy')])
+    _rs0 = _r.get('restore', {}).get('content_sha')
+    _r = _st(dict(_r['restore']['entry'], bv=_r['entry']['bv'])) if _r.get('action') == 'restore' else _r
+    _seen_twice = False
+    for _j in range(4):
+        _r = _st(dict(_r['entry'], stem_text=f'Which product? after {_j}'))
+        _r = _st(_r['entry'], RR('E', 'Easy'))
+        if _r['action'] == 'restore' and _r['restore']['content_sha'] == _rs0:
+            _seen_twice = True
+        if _r['action'] != 'rewrite':
+            break
+    check('r05b_b2_restored_at_most_once', bool(_rs0) and not _seen_twice and _r['action'] in BC_STATES)
+    _r = _ladder([('E', 'Easy'), ('E', 'Easy'), ('M', 'Medium')])
+    check('r05b_b2_current_highest_settles_as_today', _r['action'] == 'disclosed' and _r['entry'].get('difficulty') == 'Medium'
+          and 'best_version' not in _r['entry']['bv']['amber'])
+    _r = _ladder([('E', 'Easy'), ('E', 'Easy'), ('E', 'Easy')])
+    check('r05b_b2_equal_bands_no_restore', _r['action'] == 'disclosed')
+    _blk = [{'code': 'D-LEAK', 'severity': 'blocking', 'where': 'stem', 'evidence': 'e'}]
+    _r = _ladder([('M', 'Medium', _blk), ('E', 'Easy'), ('E', 'Easy')])
+    check('r05b_b2_blocking_quorum_version_never_chosen', _r['action'] != 'restore')
+    _mnr = [{'code': 'D-DISTRACTOR-WEAK', 'severity': 'minor', 'where': 'option 1', 'evidence': 'e'}]
+    check('r05b_b2_minor_finding_version_chosen', bc_version_clean({'confirmed': True, 'support': 3, 'figures_ok': True,
+                                                                     'solver_records': {f's{k}': {'defects': _mnr} for k in (1, 2, 3)}})
+          and not bc_version_clean({'confirmed': True, 'support': 3, 'figures_ok': True,
+                                    'solver_records': {f's{k}': {'defects': _blk} for k in (1, 2)}})
+          and bc_version_clean({'confirmed': True, 'support': 3, 'figures_ok': True,
+                                'solver_records': {'s1': {'defects': _blk}, 's2': {'defects': []}}})
+          and not bc_version_clean({'confirmed': True, 'support': 1, 'figures_ok': True})
+          and not bc_version_clean({'confirmed': False, 'support': 3, 'figures_ok': True})
+          and not bc_version_clean({'confirmed': True, 'support': 3, 'figures_ok': False}))
+
+    def V(sha, kind, call, rung, **kw):
+        return dict({'content_sha': sha, 'rung': rung, 'confirmed': True, 'support': 3, 'figures_ok': True,
+                     'confirmed_key': 2, 'entry': {'stem_text': sha},
+                     'meta': {f'grader_{k}': {'placement': PL(kind), 'band_call': call} for k in (1, 2, 3)}}, **kw)
+    _vs = [V('a', 'M', 'Medium', 0), V('b', 'E', 'Easy', 1), V('c', 'M', 'Medium', 2), V('d', 'E', 'Easy', 2)]
+    check('r05b_b2_best_latest_on_tie', bc_best_level_version(_vs, 'Hard', L3)[0]['content_sha'] == 'c'
+          and bc_best_level_version(_vs, 'Hard', L3, exclude={'c'})[0]['content_sha'] == 'a'
+          and bc_version_band(_vs[1], 'Hard', L3) == 'Easy' and bc_version_band({'meta': {}}, 'Hard', L3) is None)
+    _vf = [V('a', 'H', 'Hard', 0, has_figure=True, figure_defect=True), V('b', 'M', 'Medium', 1, has_figure=True)]
+    check('r05b_b2_figure_slot_skips_figure_defect', bc_best_level_version(_vf, 'Hard', L3, prefer_figure=True)[0]['content_sha']
+          == 'b' and bc_best_level_version(_vf, 'Hard', L3)[1] == 'Hard')
+    check('r05b_b2_no_placements_no_candidate', bc_best_level_version([{'content_sha': 'x', 'confirmed': True, 'support': 3,
+                                                                         'figures_ok': True}], 'Hard', L3) == (None, None)
+          and bc_best_level_version(None, 'Hard', L3) == (None, None))
+    check('r05b_b2_r5b_pick_prefers_higher_band', bc_r5b_pick(_vs, slot='Hard', labels=L3)['content_sha'] == 'c'
+          and bc_r5b_pick(_vs)['content_sha'] == 'd'
+          and bc_r5b_pick([V('a', 'H', 'Hard', 0), V('b', 'E', 'Easy', 1, support=1)], slot='Hard', labels=L3)['content_sha']
+          == 'a')
+    check('r05b_b2_r5b_pick_figure_first_then_band',
+          bc_r5b_pick([V('t', 'H', 'Hard', 0, has_figure=False), V('f', 'E', 'Easy', 1, has_figure=True)],
+                      prefer_figure=True, slot='Hard', labels=L3)['content_sha'] == 'f'
+          and bc_r5b_pick([V('f1', 'H', 'Hard', 0, has_figure=True), V('f2', 'E', 'Easy', 1, has_figure=True)],
+                          prefer_figure=True, slot='Hard', labels=L3)['content_sha'] == 'f1'
+          and bc_r5b_pick([V('f1', 'H', 'Hard', 0, has_figure=True), V('f2', 'E', 'Easy', 1, has_figure=True)],
+                          prefer_figure=True)['content_sha'] == 'f2')
+    _vH = V('h', 'H', 'Hard', 0)
+    check('r05b_b2_version_band_pools_the_remeasure', bc_version_band(_vH, 'Hard', L3) == 'Hard'
+          and bc_version_band(dict(_vH, meta_first={f'grader_{k}': {'placement': PL('E'), 'band_call': 'Easy'}
+                                                    for k in (1, 2, 3)}), 'Hard', L3) != 'Hard')
+    _r = _st(dict(_it))
+    _r = _st(_r['entry'], RR('E', 'Easy'))
+    _v0 = _r['entry']['bv']['versions'][-1]
+    _r = _st(dict(_r['entry'], stem_text='Which product? later'))
+    _b = _r['entry']['bv']
+    _b['recount'] = {'state': 'done', 'kind': 'placement', 'first': {'meta': {'grader_1': {'placement': PL('H')}}}}
+    _b['state'], _b['restore'] = 'restore', dict(_v0)
+    _rr = _st(dict(_v0['entry'], bv=_b))
+    check('r05b_b2_restore_never_pools_the_later_remeasure', _rr['entry']['bv'].get('recount') is None
+          and _rr['entry'].get('difficulty') == 'Easy')
+    check('r05b_b2_version_keeps_certification',
+          bc_version_record(0, 's', {}, 2, {'state': 'settled', 'decided_key': 2, 'certified_by': 'unanimous'}, [], None,
+                            True).get('certified_by') == 'unanimous'
+          and 'certified_by' not in bc_version_record(0, 's', {}, 2, None, [], None, True))
+
+    # ── B-8: an R5b-restored text is final ──
+    _r = _st(dict(_it))
+    _r = _st(_r['entry'], RR('E', 'Easy'))                 # rung 0 misses its level: a rewrite is ordered
+    _v0 = _r['entry']['bv']['versions'][-1]
+    _r = _st(dict(_r['entry'], stem_text='Which product? later'))
+    _b = _r['entry']['bv']
+    _b['state'], _b['restore'] = 'restore', dict(_v0)
+    _r9 = _st(dict(_v0['entry'], bv=_b))
+    check('r05b_b8_restored_rung0_level_miss_settles', _r9['action'] == 'disclosed'
+          and _r9['entry']['bv'].get('rung') == 0 and 'r5b' in _r9['entry']['bv']['amber']
+          and 'level_off_slot' in _r9['entry']['bv']['amber'])
+    _b = _cp5.deepcopy(_r['entry']['bv'])
+    _b['state'], _b['restore'] = 'restore', dict(_v0)
+    _r9 = _st(dict(_v0['entry'], bv=_b, stem_text='changed again'))
+    check('r05b_b8_changed_restored_text_is_new', _r9['action'] == 'grade' and not _r9['entry']['bv'].get('restored'))
+    _b = _cp5.deepcopy(_r['entry']['bv'])
+    _b['state'], _b['restore'] = 'restore', dict(_v0)
+    _r9c = _st(dict(_r['entry'], bv=_b), RR('E', 'Easy'))     # restore ordered, NOT carried out: same later text
+    check('r05b_b8_restore_not_carried_out_is_not_final', _r9c['action'] == 'rewrite'
+          and _r9c['entry']['bv'].get('rung') == 2)
+    _r9b = _st(_r9['entry'], RR('E', 'Easy'))
+    check('r05b_b8_changed_restored_text_climbs_on_a_miss', _r9b['action'] != 'disclosed'
+          and _r9b['entry']['bv'].get('rung', 0) >= 1)
+
+    # ── B-5: which printed label belongs to which problem picture ──
+    _e5 = {'problem_labels': ['I', 'II', 'III', 'IV'], 'figure_files': [f'/h/q6_problem_{i}.png' for i in range(1, 5)]
+           + ['/h/q6_opt1.png'], 'figure_dicts': [{'file': f'q6_problem_{i}.png', 'role': 'stem'} for i in range(1, 5)]
+           + [{'file': 'q6_opt1.png', 'role': 'option:1'}], 'stem_text': 'x'}
+    _pf5 = bv_problem_figure_labels(_e5)
+    check('r05b_b5_pairs_in_print_order', _pf5 == [{'file': f'q6_problem_{i}.png', 'label': lb}
+                                                   for i, lb in enumerate(['I', 'II', 'III', 'IV'], 1)])
+    check('r05b_b5_count_mismatch_nothing', bv_problem_figure_labels(dict(_e5, problem_labels=['I', 'II', 'III'])) is None
+          and bv_problem_figure_labels({'figure_files': ['a.png']}) is None and bv_problem_figure_labels(None) is None)
+    check('r05b_b5_no_dicts_uses_problem_names',
+          bv_problem_figure_labels({'problem_labels': ['P', 'Q'], 'figure_files': ['q1_problem_1.png', 'q1_problem_2.png',
+                                                                                   'q1_opt1.png']})
+          == [{'file': 'q1_problem_1.png', 'label': 'P'}, {'file': 'q1_problem_2.png', 'label': 'Q'}])
+    _i5 = bv_packet_item(_e5)
+    _i0 = bv_packet_item({k: v for k, v in _e5.items() if k != 'problem_labels'})
+    check('r05b_b5_packet_item', _i5.get('problem_figure_labels') == _pf5 and set(_i5) <= set(BV_GRADER_FIELDS)
+          and 'problem_figure_labels' not in _i0
+          and _i0 == {k: _e5[k] for k in BV_GRADER_FIELDS if k != 'problem_labels' and _e5.get(k) is not None})
+    # found by the R0.5b differential fuzz (pre-existing): a solver split with no round left for the adjudicator and a
+    # single-reviewer correctness claim raised AttributeError (no adjudication record) — now the claim is unverified
+    _res = {}
+    for _k in (1, 2, 3):
+        _res[f'grader_{_k}'] = RR('E', 'Medium')[f'grader_{_k}']
+        _res[f'solver_{_k}'] = {'result': {'answer': [2, 3, 4][_k - 1], 'confidence': 'high',
+                                           'defects': ([{'code': 'D-SECOND-ANSWER', 'severity': 'blocking',
+                                                         'where': 'option 3', 'evidence': 'e'}] if _k == 1 else [])},
+                                'sha256': 's', 'context': 'fresh'}
+    try:
+        _rc = bc_apply(bc_apply(dict(_it, difficulty_mode='ladder'), 'Hard', L3, {}, 2, rounds_left=1)['entry'], 'Hard',
+                       L3, {}, 2, results=_res, rounds_left=0)
+        _okc = _rc['action'] in BC_STATES or _rc['action'] in ('rewrite', 'restore')
+    except Exception:                                   # noqa: BLE001
+        _okc = False
+    check('r05b_open_key_single_claim_no_adjudicator_never_raises', _okc)
+    _jb5 = bv_reviewer_jobs({'6': ['grader_1', 'solver_1']}, {'6': _e5}, {}, L3, None)
+    _aj5 = bc_adjudicator_job('6', _e5, 1, {})
+    check('r05b_b5_reviewer_and_adjudicator_packets_carry_the_pairing',
+          bool(_jb5) and _jb5[0]['packet']['items'][0]['item'].get('problem_figure_labels') == _pf5
+          and isinstance(_aj5, dict) and ((_aj5.get('packet') or _aj5).get('item') or {}).get('problem_figure_labels')
+          == _pf5)
+    check('r05b_b5_record_field_never_copied', 'problem_figure_labels' not in bv_packet_item(
+        {'stem_text': 'x', 'problem_figure_labels': [{'file': 'forged', 'label': 'Z'}]}))
+
 def self_test():
     passed = 0
     total = 0
@@ -15670,6 +15999,7 @@ PYQ_IMAGE_ANALYSIS:
     _r29_self_test(check)                    # release 2026.11.29 — GAP-2026-11-22 (maths display + one difficulty scale)
     _r1b_self_test(check)                    # Cluster R1B (release 2026.12.08 — GAP-2026-11-28-RELEASE1-PART2 rev 2)
     _r05a_self_test(check)                   # release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1)
+    _r05b_self_test(check)                   # release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -29584,7 +29914,54 @@ BV_GRADER_FIELDS = ('stem_text', 'stem', 'option_texts', 'options', 'figure_file
                     'stimulus_text', 'list_columns',
                     # release 2026.12.04 (GAP-2026-11-26-RENDER-PARITY S-3): where the statement lines print and the
                     # labels printed under the pictures — absent on a legacy record, so its packet is byte-identical
-                    'stem_lines_position', 'problem_labels')
+                    'stem_lines_position', 'problem_labels',
+                    # release 2026.12.10 R0.5b B-5: which printed label sits under which problem picture (derived by
+                    # bv_problem_figure_labels; absent when the counts differ or no label is recorded)
+                    'problem_figure_labels')
+
+
+def bv_problem_figure_labels(entry):
+    """R0.5b B-5 (OD-B-6) — [{'file': <basename>, 'label': <label>}, ...] pairing each printed problem label with the
+    problem picture it is printed under, in print order; None when the entry records no problem_labels or the number of
+    labels differs from the number of problem pictures (nothing is guessed). Problem pictures: the figure_files whose
+    figure_dicts role is 'stem' (or carries no role); without figure_dicts, the figure_files named '*_problem*'. Option
+    pictures are never paired. Bench Q6: the paper printed I-IV under four structures, the reviewers got the labels but
+    not which picture each belonged to ("the mapping depends on file order"). Pure; never raises."""
+    try:
+        e = entry if isinstance(entry, dict) else {}
+        pl = [str(x).strip() for x in (e.get('problem_labels') or []) if str(x).strip()] \
+            if isinstance(e.get('problem_labels'), list) else []
+        ff = [str(f) for f in (e.get('figure_files') or []) if isinstance(f, str) and f.strip()] \
+            if isinstance(e.get('figure_files'), list) else []
+        if not pl or not ff:
+            return None
+
+        def _bn(x):
+            return str(x).replace('\\', '/').rsplit('/', 1)[-1]
+        fds = [d for d in (e.get('figure_dicts') or []) if isinstance(d, dict) and d.get('file')] \
+            if isinstance(e.get('figure_dicts'), list) else []
+        if fds:
+            stem_names = {_bn(d['file']) for d in fds if str(d.get('role') or 'stem').split(':')[0] == 'stem'}
+            prob = [f for f in ff if _bn(f) in stem_names]
+        else:
+            prob = [f for f in ff if '_problem' in _bn(f)]
+        if len(prob) != len(pl):
+            return None
+        return [{'file': _bn(f), 'label': lb} for f, lb in zip(prob, pl)]
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def bv_packet_item(src):
+    """The candidate-visible item of a reviewer / adjudicator packet: the BV_GRADER_FIELDS allow-list of the record,
+    plus (R0.5b B-5) problem_figure_labels when bv_problem_figure_labels pairs them — a record without problem_labels
+    gives exactly the earlier item. Pure; never raises."""
+    s0 = src if isinstance(src, dict) else {}
+    it = {k: s0[k] for k in BV_GRADER_FIELDS if k != 'problem_figure_labels' and s0.get(k) is not None}
+    _pfl = bv_problem_figure_labels(s0)
+    if _pfl:
+        it['problem_figure_labels'] = _pfl
+    return it
 
 
 def _bv_graders(controls, labels):
@@ -29760,7 +30137,7 @@ def bv_jobs(q, item_record, exemplars_by_band, labels, roles=None):
     src = item_record if isinstance(item_record, dict) else {}
     # an ALLOW-LIST, never a strip-list: only what a candidate sees (and the content record a figure is drawn from)
     # reaches a grader — never the band, the plan, the author's counts, the rewrite notes or another control's result
-    it = {k: src[k] for k in BV_GRADER_FIELDS if src.get(k) is not None}
+    it = bv_packet_item(src)
     out = []
     for r in (roles or BV_ROLES_GRADE + BV1_ROLES_SOLVE):
         r = str(r)
@@ -30559,7 +30936,7 @@ def _bv_reviewer_job(k, qs, needs, entries, anchors_by_q, labels, band_guide=Non
             if not any(r.endswith(f'_{k}') for r in rl):
                 continue
             src = (entries or {}).get(q) if isinstance((entries or {}).get(q), dict) else {}
-            it = {f: src[f] for f in BV_GRADER_FIELDS if src.get(f) is not None}
+            it = bv_packet_item(src)
             fds = [f for f in (src.get('figure_dicts') or []) if isinstance(f, dict)]
             reads = [fds[int(r.split('_')[1]) - 1].get('file') for r in rl if r.startswith('vision_') and r.endswith(f'_{k}')
                      and r.split('_')[1].isdigit() and 0 < int(r.split('_')[1]) <= len(fds)]
@@ -31098,7 +31475,7 @@ def bc_adjudicator_job(q, entry, author_key, solvers, labels=None, claims=None):
     solution, and each solver's answer / moves / assumptions, anonymised as Solver A/B/C. Never the band, the plan,
     the difficulty or the author's notes. Never raises."""
     src = entry if isinstance(entry, dict) else {}
-    it = {k: src[k] for k in BV_GRADER_FIELDS if src.get(k) is not None}
+    it = bv_packet_item(src)
     prov = bc_proven_structures(src)
     _qr = src.get('quality') if isinstance(src.get('quality'), dict) else {}
     _do = src.get('difficulty_obs') if isinstance(src.get('difficulty_obs'), dict) else {}
@@ -31231,25 +31608,102 @@ def bc_version_record(rung, sha, entry, author_key, key_dec, solvers, adjudicati
             'figures_ok': figures_ok is not False, 'adjudication': adj or None,
             'solvers': answers, 'grades': dict(grades or {}), 'packets': dict(packets or {}), 'meta': dict(meta or {}),
             'vision': dict(vision or {}), 'solver_records': dict(solver_records or {}),
+            # R0.5b B-2: how a settled key was certified (unanimous / adjudicated / rekey) — a best-version restore keeps it
+            **({'certified_by': kd.get('certified_by')} if kd.get('state') == 'settled' and kd.get('certified_by') else {}),
             **({'vision_history': {k: list(v) for k, v in vision_history.items()}} if isinstance(vision_history, dict) and vision_history else {}),
             **({'fig_reread': dict(fig_reread)} if isinstance(fig_reread, dict) and fig_reread else {})}
 
 
-def bc_r5b_pick(versions, prefer_figure=False):
+def bc_version_band(version, slot, labels):
+    """R0.5b B-2 — the band ONE stored version measured (rule r3.1, ld_pooled_band on its own graders' stored
+    placements and band calls; no new review); None when it holds no placement (counted mode, legacy) or the slot is
+    not a band. Pure; never raises."""
+    try:
+        v = version if isinstance(version, dict) else {}
+        pl = []
+        for mt in (v.get('meta'), v.get('meta_first')):          # meta_first: the re-measure's first round (B4)
+            mt = mt if isinstance(mt, dict) else {}
+            for k in sorted(mt):
+                m = mt[k] if isinstance(mt[k], dict) else {}
+                if str(k).startswith('grader') and isinstance(m.get('placement'), dict):
+                    pl.append(dict(m['placement'], **({'band_call': m['band_call']} if m.get('band_call') else {})))
+        if not pl:
+            return None
+        pr = ld_pooled_band(pl, slot, labels)
+        return pr.get('band') if isinstance(pr, dict) else None
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def bc_version_clean(version):
+    """R0.5b B-2 — a version that may be delivered in place of a later one: key confirmed with >= BC_RESTORE_MIN_SUPPORT
+    solvers, figures proven, and no BLOCKING defect code named by >= BC_FINDING_MIN of its reviewers (a minor code
+    never disqualifies — OD-B-3). Pure."""
+    v = version if isinstance(version, dict) else {}
+    if not (v.get('confirmed') and _qf_int(v.get('support'), 0) >= BC_RESTORE_MIN_SUPPORT and v.get('figures_ok')):
+        return False
+    cnt = {}
+    for rec in (v.get('solver_records') or {}).values() if isinstance(v.get('solver_records'), dict) else []:
+        for c in {d['code'] for d in r3_defects(rec) if d.get('severity') == 'blocking'}:
+            cnt[c] = cnt.get(c, 0) + 1
+    return not any(n >= BC_FINDING_MIN for n in cnt.values())
+
+
+def bc_best_level_version(versions, slot, labels, prefer_figure=False, exclude=None):
+    """R0.5b B-2 (OD-B-2) — the clean stored version (bc_version_clean) that MEASURED the highest band, the latest on a
+    tie; on a figure slot only a version that has its figure and no figure-located defect (as bc_r5b_pick); a version
+    in `exclude` (restored_shas) or without placements is never a candidate. Returns (version, band) or (None, None).
+    Pure; never raises."""
+    try:
+        labs = _dl_labels(labels)
+        ex = set(exclude or [])
+        best, bb = None, None
+        for v in [x for x in (versions or []) if isinstance(x, dict)]:
+            if v.get('content_sha') in ex or not bc_version_clean(v):
+                continue
+            if prefer_figure:
+                _fig = v.get('has_figure') if 'has_figure' in v else bool((v.get('entry') or {}).get('figure_files')
+                                                                           or (v.get('entry') or {}).get('figure_dicts'))
+                if not _fig or v.get('figure_defect'):
+                    continue
+            b = bc_version_band(v, slot, labs)
+            if b not in labs:
+                continue
+            if best is None or labs.index(b) >= labs.index(bb):
+                best, bb = v, b
+        return (best, bb) if best is not None else (None, None)
+    except Exception:                                   # noqa: BLE001
+        return None, None
+
+
+def bc_r5b_pick(versions, prefer_figure=False, slot=None, labels=None):
     """R5b — the LAST reviewed version whose key the adjudicator (or the unanimous solvers) confirmed, with at
     least BC_RESTORE_MIN_SUPPORT solvers agreeing and its figures read back correctly; None when there is none.
+    release 2026.12.10 R0.5b B-2 (OD-B-2): given the slot and labels, among the qualifying versions the one that
+    MEASURED the highest band wins (the latest on a tie; a version without placements counts lowest) — with equal
+    bands this is exactly the earlier pick.
     release 2026.11.25 (GAP-2026-11-19-FIGURE-LOSS F2): `prefer_figure` (a figure slot) — the LATEST qualifying version
     that HAS its figure and no figure-located defect wins; the latest qualifying version of any kind only when no
     figure version qualifies. Before this the last (text-only) version always won, so a figure question whose earlier
     versions were confirmed 3/3 was delivered as text. Pure."""
     ok = [v for v in (versions or []) if isinstance(v, dict) and v.get('confirmed')
           and _qf_int(v.get('support'), 0) >= BC_RESTORE_MIN_SUPPORT and v.get('figures_ok')]
+    _labs5 = _dl_labels(labels) if labels else None
+
+    def _top(vs):
+        # R0.5b B-2: keep only the versions that measured the highest band (none measured: all kept, order unchanged)
+        if not vs or slot is None or not _labs5 or slot not in _labs5:
+            return vs
+        _rk = [(_labs5.index(b) if b in _labs5 else -1) for b in (bc_version_band(v, slot, _labs5) for v in vs)]
+        _mx = max(_rk)
+        return [v for v, r in zip(vs, _rk) if r == _mx] if _mx >= 0 else vs
     if prefer_figure:
-        for v in reversed(ok):
-            _fig = v.get('has_figure') if 'has_figure' in v else bool((v.get('entry') or {}).get('figure_files')
-                                                                       or (v.get('entry') or {}).get('figure_dicts'))
-            if _fig and not v.get('figure_defect'):
-                return v
+        _figv = [v for v in ok if (v.get('has_figure') if 'has_figure' in v else bool(
+            (v.get('entry') or {}).get('figure_files') or (v.get('entry') or {}).get('figure_dicts')))
+            and not v.get('figure_defect')]
+        if _figv:
+            return _top(_figv)[-1]
+    ok = _top(ok)
     return ok[-1] if ok else None
 
 
@@ -31328,15 +31782,23 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
             _v = bvs['restore']
             bvs.update({'content_sha': sha, 'grades': dict(_v.get('grades') or {}), 'packets': dict(_v.get('packets') or {}),
                         'meta': dict(_v.get('meta') or {}), 'state': 'settling', 'rung': _qf_int(_v.get('rung'), 0),
+                        # R0.5b B-2: the restored text is measured on ITS OWN rounds — never pooled with the re-measure
+                        # of the later text (its first round comes back when it had one)
+                        'recount': ({'state': 'done', 'kind': 'placement', 'first': {'meta': dict(_v['meta_first'])}}
+                                    if isinstance(_v.get('meta_first'), dict) else None),
                         # GAP-2026-11-20 F3: the restored text's OWN read-backs and solver records come back with it
                         # (before: the later version's vision stayed, the restored figure was judged against it)
                         'vision': dict(_v.get('vision') or {}),
                         **({'vision_history': dict(_v['vision_history'])} if _v.get('vision_history') else {}),
                         **({'fig_reread': dict(_v['fig_reread'])} if _v.get('fig_reread') else {}),
                         'solvers': dict(_v.get('solver_records') or bvs.get('solvers') or {}),
-                        'key': {'state': 'settled', 'certified_by': 'disclosed', 'decided_key': _v.get('confirmed_key'),
-                                'why': 'R5b: last version with an adjudicator-confirmed key and >= 2 of 3 solvers',
-                                'r5b': True}})
+                        'key': ({'state': 'settled', 'certified_by': _v.get('certified_by') or 'disclosed',
+                                 'decided_key': _v.get('confirmed_key'), 'best_version': True,
+                                 'why': 'R0.5b B-2: the clean version that measured the highest band'}
+                                if _v.get('restore_kind') == 'level' else
+                                {'state': 'settled', 'certified_by': 'disclosed', 'decided_key': _v.get('confirmed_key'),
+                                 'why': 'R5b: last version with an adjudicator-confirmed key and >= 2 of 3 solvers',
+                                 'r5b': True})})
             bvs['restored'] = True
         else:
             bvs.setdefault('history', []).append({'rung': bvs.get('rung'), 'content_sha': bvs.get('content_sha'),
@@ -31612,7 +32074,9 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
                         'why': bvs['adj_why']}
             bvs['claims'] = {'confirmed': [], 'rejected': [], 'unverified': [c['code'] for c in _cl]}
         elif _cl:
-            _vd = {str(x.get('code')): x for x in (_adj.get('claims') or []) if isinstance(x, dict)}
+            # R0.5b (found by the R0.5b differential fuzz; pre-existing): the key is still open and no adjudicator ran
+            # (no round was left for it) — the claims are unverified, never an AttributeError on None
+            _vd = {str(x.get('code')): x for x in ((_adj or {}).get('claims') or []) if isinstance(x, dict)}
             _cf, _rj, _uv = [], [], []
             for _c in _cl:
                 _v = _vd.get(_c['code'])
@@ -31673,6 +32137,12 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
                               vision=bvs.get('vision'), solver_records=bvs.get('solvers'),
                               vision_history=bvs.get('vision_history'), fig_reread=bvs.get('fig_reread'))
     _vs = [v for v in bvs['versions'] if isinstance(v, dict) and v.get('content_sha') != sha]
+    # R0.5b B-2: a text measured over its one re-measure (B4) keeps the FIRST round's grader records too, so the version
+    # is measured on both rounds — exactly as bc_measured_band labelled it — and a restore puts both back
+    _rc5 = bvs.get('recount') if isinstance(bvs.get('recount'), dict) else None
+    if _rc5 and _rc5.get('kind') == 'placement' and _rc5.get('state') == 'done' \
+            and isinstance((_rc5.get('first') or {}).get('meta'), dict):
+        _vrec['meta_first'] = dict(_rc5['first']['meta'])
     # release 2026.11.25 (F2): R5b may prefer a figure version only when its figure carried no figure-located defect
     _vrec['has_figure'] = bool(e.get('figure_files') or e.get('figure_dicts'))
     _vrec['figure_defect'] = bool(fig_bad) or any(bc_finding_location(x) == 'figure' for x in chk)
@@ -31696,6 +32166,42 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
             and not gate_f and not _vf and rung >= R3_FINDING_MAX_RUNG:
         bvs['finding_open'] = [str(x)[:200] for x in brief_parts if not str(x).startswith('LEVEL:')][:6]
         problems = [p for p in problems if p != 'finding']
+    # ── R0.5b B-8: an R5b-restored text is FINAL. The restore puts the version's own rung back, so without this a
+    # restored rung-0 / rung-1 version that missed its level (or carried a finding) climbed the ladder again (bench
+    # Q6: restore -> FIX -> REPLACE -> a second restore). Level / repeat / finding settle it disclosed; a key or figure
+    # problem goes to the terminal (R5b picks a version never restored — restored_shas — or BC_TERMINAL). Never a climb.
+    # (only the text actually put back: a restore that was ordered but not carried out leaves the ladder as before)
+    if problems and bvs.get('restored') and (bvs.get('restore') or {}).get('content_sha') == sha:
+        if {'key', 'figure'} & set(problems):
+            return _bc_terminal(e, bvs, sha, author_key, qt, tolerance, term, labs, ruler, tgt,
+                                'restored version: ' + ', '.join(sorted({'key', 'figure'} & set(problems))), fig_bad)
+        if 'finding' in problems:
+            bvs['finding_open'] = [str(x)[:200] for x in brief_parts if not str(x).startswith('LEVEL:')][:6]
+        return _bc_settle(e, bvs, sha, kd, author_key, qt, tolerance, labs, ruler, tgt, m, rec_ok,
+                          [p for p in problems if p != 'finding'], repeats)
+    # ── R0.5b B-2 (OD-B-2): a text about to SETTLE for its level is compared with the question's other clean versions;
+    # when one of them MEASURED a higher band, that version is delivered (the existing restore path — no new review,
+    # never a climb; restored at most once, restored_shas). The delivered band can only go up. ──
+    # (never for a member of a stimulus group: its set's shared stimulus may have changed since that version)
+    if problems and set(problems) <= {'level', 'repeat'} and tgt is not None and m in labs \
+            and e.get('stimulus_group_id') in (None, ''):
+        _st2 = bc_next_rung(rung, problems, left, figure_intrinsic, family_engine)
+        if _st2.get('next') is None and not _st2.get('terminal') and _st2.get('settle_level'):
+            _vers2 = [v for v in (bvs.get('versions') or []) if isinstance(v, dict)]
+            _pf2 = any(v.get('has_figure') or (v.get('entry') or {}).get('figure_files')
+                       or (v.get('entry') or {}).get('figure_dicts') for v in _vers2)
+            _bv2, _bb2 = bc_best_level_version(_vers2, tgt, labs, prefer_figure=_pf2,
+                                               exclude=set(bvs.get('restored_shas') or []) | {sha})
+            if _bv2 is not None and labs.index(_bb2) > labs.index(m):
+                bvs['restored_shas'] = sorted(set(bvs.get('restored_shas') or []) | {_bv2.get('content_sha')})
+                bvs['restore'] = dict(_bv2, restore_kind='level')
+                bvs['state'] = 'restore'
+                e['bv'] = bvs
+                return {'entry': e, 'action': 'restore', 'roles': [], 'band': None, 'restore': {
+                            'rung': _bv2.get('rung'), 'content_sha': _bv2.get('content_sha'), 'entry': _bv2.get('entry'),
+                            'answer': _bv2.get('confirmed_key')},
+                        'why': f"R0.5b B-2: deliver the rung-{_bv2.get('rung')} version — it measured {_bb2}, this text "
+                               f"{m} (key confirmed, {_bv2.get('support')} of 3 solvers; no new review)"}
     # ── the rungs (LAW-BC-2) ──
     hard = [p for p in problems if p in ('key', 'figure', 'finding')]
     if hard or (problems and not (set(problems) <= {'level', 'repeat'} and rung >= BC_LEVEL_SETTLE_RUNG)):
@@ -31890,6 +32396,8 @@ def _bc_settle(e, bvs, sha, kd, author_key, qt, tolerance, labs, ruler, tgt, m, 
         amber.append('two_reviewers')
     if (bvs.get('key') or {}).get('r5b'):
         amber.append('r5b')
+    if (bvs.get('key') or {}).get('best_version'):
+        amber.append('best_version')                    # R0.5b B-2: an earlier version that measured higher
     if bvs.get('terminal'):
         amber.append('terminal')
     if bvs.get('finding_open'):
@@ -31948,14 +32456,14 @@ def _bc_terminal(e, bvs, sha, author_key, qt, tolerance, term, labs, ruler, tgt,
     _vers = [v for v in (bvs.get('versions') or []) if isinstance(v, dict)]
     _pf = any(v.get('has_figure') or (v.get('entry') or {}).get('figure_files') or (v.get('entry') or {}).get('figure_dicts')
               for v in _vers)                        # F2: a figure slot prefers a qualifying figure version
-    pick = bc_r5b_pick(_vers, prefer_figure=_pf)
+    pick = bc_r5b_pick(_vers, prefer_figure=_pf, slot=tgt, labels=labs)       # R0.5b B-2: best measured
     # GAP-2026-11-20 F6 CYCLE GUARD: a version is restored at most ONCE per question; a pick restored before (it was
     # then changed again outside the ladder) is not restored a second time — R5b falls back to the latest qualifying
     # version never restored, else the terminal (R9). The ladder can never cycle text -> restore -> text.
     _done = set(bvs.get('restored_shas') or [])
     if pick is not None and pick.get('content_sha') != sha and pick.get('content_sha') in _done:
         _alt = [v for v in _vers if v.get('content_sha') not in _done]
-        pick = bc_r5b_pick(_alt, prefer_figure=_pf)
+        pick = bc_r5b_pick(_alt, prefer_figure=_pf, slot=tgt, labels=labs)
         if pick is not None and pick.get('content_sha') in _done:
             pick = None
     if pick is not None and pick.get('content_sha') != sha:
@@ -32126,6 +32634,9 @@ def bc_amber_lines(q, entry):
                              f"re-ordered (K-BAL deviation disclosed)"))
     if 'r5b' in am:
         out.append(('AMBER', f"Q{q}: key confirmed by adjudicator; 2 of 3 solvers agree (R5b)"))
+    if 'best_version' in am:
+        out.append(('AMBER', f"Q{q}: delivered its earlier reviewed version (rung {bvs.get('rung')}) — it measured a "
+                             f"higher level than the later rewrite (R0.5b B-2)"))
     if 'terminal' in am:
         out.append(('AMBER', f"Q{q}: key adjudicated; solvers split (P0 recorded)"))
     if 'fallback_figure_kept' in am:
@@ -32265,11 +32776,14 @@ LD_RANKERS_PER_PACKET = 2          # fresh rankers per packet
 LD_PACKETS_PER_JOB = 10            # ranking packets per job (one fresh job start-up ~72k tokens dominates its cost)
 LD_MIN_POOL = 40                   # scored PYQs a scope needs for its own ladder (else the exam-wide ladder)
 LD_ANCHORS = 5                     # anchors per placement: 2 below the cut, 2 at the band median, 1 far below
+                                   # (+ LD_UPPER_ANCHORS for a middle band, + LD_LOWER_ANCHORS for a top slot)
 LD_BELOW_WINDOW = 0.05             # 'below the cut' anchors sit in [cut - window, cut) — CLOSE to the cut: the item
                                    # must beat real questions sitting right at the band's boundary
 LD_FAR_BELOW = 0.20                # the sanity anchor sits below this position
 LD_WINDOW_WIDEN_STEP = 0.05        # a thin window is widened by this ...
 LD_WINDOW_WIDEN_MAX = 3            # ... at most this many times (bounded)
+LD_LOWER_ANCHORS = 1               # R0.5b B-1 (T7b, OD-R0-5): anchors near the NEXT LOWER cut, for a slot with two or
+                                   # more bands below it — they decide the label of a miss (never the slot win)
 LD_CALIBRATION_GAP = 0.10          # an anchor pair is tested only when its positions differ by at least this (GAP §10 AT-3 fallback: 0.15 left a random ranker undetected 40% of the time once the below-cut anchors sit at the cut)
 LD_MAX_DISCORDANT = 1              # wrongly ordered tested pairs allowed before a placement is void
 LD_FIT_ITERS = 500                 # Bradley-Terry MM iterations (hard cap)
@@ -33008,11 +33522,32 @@ def ld_anchor_set(ladder, scope, band, labels, subtopic_id=None, ask_format=None
         up = _window(float(cuts[b]), LD_UPPER_ANCHORS, 'upper')
         if len(up) < LD_UPPER_ANCHORS:                # an incomplete upper probe certifies nothing: none is shown
             up = []
+    # R0.5b B-1 (T7b): for a slot with two or more bands below it, LD_LOWER_ANCHORS anchor(s) near the next LOWER cut,
+    # drawn AFTER every other group (their picks are unchanged): first from [lc - w, lc], then from (lc, lc + w] (w
+    # widened at most LD_WINDOW_WIDEN_MAX times), never below far_cut nor within LD_CALIBRATION_GAP of the far anchor,
+    # so the far rule can never void a ranking because of it. None found: the set is the earlier one.
+    low, lc = [], None
+    if b >= 2:
+        lc = float(cuts[b - 2])
+        _fp = max([float(anchors[i]['p']) for i in far] or [0.0])
+        _floor = max(far_cut, _fp + LD_CALIBRATION_GAP)
+        for _side in ('below', 'above'):
+            got = []
+            for w in range(LD_WINDOW_WIDEN_MAX + 1):
+                win = LD_BELOW_WINDOW + w * LD_WINDOW_WIDEN_STEP
+                got = [i for i in pool if i not in used and anchors[i]['p'] >= _floor and
+                       ((lc - win <= anchors[i]['p'] <= lc) if _side == 'below' else (lc < anchors[i]['p'] <= lc + win))]
+                if got:
+                    break
+            if got:
+                low = _draw(got, lc, LD_LOWER_ANCHORS, 'lower')
+                break
     rows = [(i, 'below') for i in below] + [(i, 'median') for i in median] + [(i, 'far') for i in far] + \
-        [(i, 'upper') for i in up]
-    return {'band': band, 'probe': labs[probe], 'cut': cut, 'cuts': [float(c) for c in cuts],
-            'anchors': [{'aid': i, 'p': anchors[i]['p'], 'group': g, 'text': anchors[i].get('text') or '',
-                         'has_figure': bool(anchors[i].get('has_figure'))} for i, g in rows]}
+        [(i, 'upper') for i in up] + [(i, 'lower') for i in low]
+    return dict({'band': band, 'probe': labs[probe], 'cut': cut, 'cuts': [float(c) for c in cuts],
+                 'anchors': [{'aid': i, 'p': anchors[i]['p'], 'group': g, 'text': anchors[i].get('text') or '',
+                              'has_figure': bool(anchors[i].get('has_figure'))} for i, g in rows]},
+                **({'lower_cut': lc} if low else {}))
 
 
 def ld_placement_task(anchor_set, item_text, salt=None):
@@ -33026,11 +33561,12 @@ def ld_placement_task(anchor_set, item_text, salt=None):
     rows = [(x['aid'], str(x.get('text') or '')) for x in a['anchors']] + [('ITEM', str(item_text or ''))]
     _r3_random.Random(f'{salt}:{len(rows)}').shuffle(rows)
     labels = [chr(65 + i) for i in range(len(rows))]
-    return {'rank_items': [{'label': lb, 'text': t[:LD_TEXT_CAP]} for lb, (_, t) in zip(labels, rows)],
-            'map': {lb: aid for lb, (aid, _) in zip(labels, rows)},
-            'meta': {x['aid']: {'p': x['p'], 'group': x['group']} for x in a['anchors']},
-            'band': a.get('band'), 'probe': a.get('probe'),
-            'cuts': [float(c) for c in (a.get('cuts') or []) if isinstance(c, (int, float))]}
+    return dict({'rank_items': [{'label': lb, 'text': t[:LD_TEXT_CAP]} for lb, (_, t) in zip(labels, rows)],
+                 'map': {lb: aid for lb, (aid, _) in zip(labels, rows)},
+                 'meta': {x['aid']: {'p': x['p'], 'group': x['group']} for x in a['anchors']},
+                 'band': a.get('band'), 'probe': a.get('probe'),
+                 'cuts': [float(c) for c in (a.get('cuts') or []) if isinstance(c, (int, float))]},
+                **({'lower_cut': float(a['lower_cut'])} if isinstance(a.get('lower_cut'), (int, float)) else {}))
 
 
 def ld_read_placement(ranking, task):
@@ -33052,7 +33588,10 @@ def ld_read_placement(ranking, task):
     order = [str(x).strip().upper() for x in ranking]
     if sorted(order) != sorted(mp) or len(set(order)) != len(order):
         return dict(bad, why='ranking is not a permutation of the packet labels')
-    seq = [mp[x] for x in order]
+    seq_all = [mp[x] for x in order]
+    # R0.5b B-1: the lower anchor(s) take NO part in the validity, the slot win, the pair counts or the item's
+    # neighbours (p_new, bracket) — every one of them is exactly what it was without them; they are read on their own
+    seq = [x for x in seq_all if x == 'ITEM' or (meta.get(x) or {}).get('group') != 'lower']
     an = [x for x in seq if x != 'ITEM' and x in meta]
     tested = disc = 0
     for i in range(len(an)):
@@ -33064,6 +33603,7 @@ def ld_read_placement(ranking, task):
                     disc += 1
     k = seq.index('ITEM')
     grp = {g: [x for x in an if meta[x].get('group') == g] for g in ('below', 'median', 'far', 'upper')}
+    grp['lower'] = [x for x in seq_all if x != 'ITEM' and x in meta and meta[x].get('group') == 'lower']
     others = [x for x in an if meta[x].get('group') != 'far']
     if grp['far']:
         rule = 'far'
@@ -33078,11 +33618,15 @@ def ld_read_placement(ranking, task):
     hi = float(meta[seq[k + 1]]['p']) if k + 1 < len(seq) and seq[k + 1] in meta else 1.0
     why = 'ok' if valid else ('the far (easiest) past question was not ranked easiest (void)' if rule == 'far'
                               else f'{disc} of {tested} tested anchor pairs ordered wrongly (void)')
-    return {'valid': valid, 'rule': rule, 'tested': tested, 'discordant': disc, 'above_below': above_below,
-            'above_median': above_median, 'below_wins': wins['below'], 'below_n': len(grp['below']),
-            'median_wins': wins['median'], 'median_n': len(grp['median']), 'upper_wins': wins['upper'],
-            'upper_n': len(grp['upper']), 'p_new': round((lo + hi) / 2.0, 4), 'cuts': list(t.get('cuts') or []),
-            'bracket': [round(min(lo, hi), 4), round(max(lo, hi), 4)], 'why': why}
+    # R0.5b B-1: the lower anchor(s) are reported on their own (only when the task has them) — never in the slot win
+    _ka = seq_all.index('ITEM')
+    _low = ({'lower_wins': sum(1 for x in grp['lower'] if seq_all.index(x) < _ka), 'lower_n': len(grp['lower']),
+             'lower_cut': t.get('lower_cut')} if grp['lower'] and isinstance(t.get('lower_cut'), (int, float)) else {})
+    return dict({'valid': valid, 'rule': rule, 'tested': tested, 'discordant': disc, 'above_below': above_below,
+                 'above_median': above_median, 'below_wins': wins['below'], 'below_n': len(grp['below']),
+                 'median_wins': wins['median'], 'median_n': len(grp['median']), 'upper_wins': wins['upper'],
+                 'upper_n': len(grp['upper']), 'p_new': round((lo + hi) / 2.0, 4), 'cuts': list(t.get('cuts') or []),
+                 'bracket': [round(min(lo, hi), 4), round(max(lo, hi), 4)], 'why': why}, **_low)
 
 
 def ld_band_from_placement(placement, task, labels):
@@ -34070,7 +34614,7 @@ BV_BRIEF_REVIEWER_R3 = (
     "sees it; its figure files are in <JOB_DIR>: open and look at each — 'proven_structures', 'figures_to_read', "
     "'task' and, when task is 'rank', 'rank_items'), 'labels', 'decision_rule' and, for items whose task is 'count', "
     "'counting_rules'. For EVERY item, on its own: (1) solve it fully as a candidate; (2) when task is 'rank': "
-    "rank_items holds this item and five or seven real past questions of this exam under labels A, B, C …; rank "
+    "rank_items holds this item and five, six or seven real past questions of this exam under labels A, B, C …; rank "
     "them all from EASIEST to HARDEST for a well-prepared candidate within the exam's time — judge what the "
     "candidate must know and decide, never length or arithmetic — and write the labels in 'ranking'; when task is "
     "'count': write 'facets', 'moves', 'principles', 'speed_hack', 'shortcut', 'negative' with counting_rules "
@@ -34895,6 +35439,19 @@ def ld_band_call(x, labels):
     return next((l for l in labs if str(l).lower() == k), None)
 
 
+def _ld_lower_cut_bracket(pl, a, b):
+    """R0.5b B-1 (T7b) — the bracket [a, b] cut at the lower anchor's cut when the placement carries a lower anchor and
+    the bracket crosses that cut: the item beat every lower anchor -> [max(a, lc), b], else -> [a, min(b, lc)].
+    Returns (a, b, applied). Pure."""
+    try:
+        lc, ln, lw = pl.get('lower_cut'), _qf_int(pl.get('lower_n'), 0), _qf_int(pl.get('lower_wins'), 0)
+        if isinstance(lc, (int, float)) and not isinstance(lc, bool) and ln >= 1 and a < float(lc) < b:
+            return (float(lc), b, True) if lw >= ln else (a, float(lc), True)
+    except (TypeError, ValueError):
+        pass
+    return a, b, False
+
+
 def ld_label_point(placement, cuts, labels, band_call=None):
     """R0.5a T7a — the position ONE valid placement gives the LABEL of a slot that missed its band (never a climb,
     swap or footer measure). The ranking brackets the item between its two neighbouring anchors: inside one band the
@@ -34912,9 +35469,10 @@ def ld_label_point(placement, cuts, labels, band_call=None):
         a, b = sorted((float(br[0]), float(br[1])))
     except (TypeError, ValueError):
         return pn
+    a, b, _cut = _ld_lower_cut_bracket(pl, a, b)       # R0.5b B-1: the lower anchor MEASURES which side of its cut
     ba, bb = ld_band_of(a, cs, labs), ld_band_of(max(a, b - 1e-9), cs, labs)
     if ba is None or bb is None or ba == bb:
-        return pn
+        return round((a + b) / 2.0, 4) if _cut and ba is not None and ba == bb else pn
     c = ld_band_call(band_call, labs)
     if c is None:
         return pn
@@ -34940,11 +35498,12 @@ def ld_label_basis(placement, cuts, labels, band_call=None):
         a, b = sorted((float(br[0]), float(br[1])))
     except (TypeError, ValueError):
         return None
+    a, b, _cut = _ld_lower_cut_bracket(pl, a, b)       # R0.5b B-1
     ba, bb = ld_band_of(a, cs, labs), ld_band_of(max(a, b - 1e-9), cs, labs)
     if ba is None or bb is None:
         return None
     if ba == bb:
-        return 'inside'
+        return 'lower' if _cut else 'inside'
     return 'call' if ld_band_call(band_call, labs) is not None else 'nocall'
 
 

@@ -1,6 +1,6 @@
-# Framework_MockTestCreate v8.14
-# v8.14 — 2026-12-01 — release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1): figure re-read (S0-OP-8), G-FIG-MISSING
-#   (STEP A2), BV-7a label. Entry v8.13 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.15
+# v8.15 — 2026-12-01 — release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2): BV-7a lower anchor, best
+#   version, restored version final; content floor advice (STEP A2). Entry v8.14 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -618,7 +618,10 @@
          as they exist. A reviewer job is never written with an empty anchor set while the exam has past records.
     BV-7a A question that misses its slot band is labelled where its ranking places it: inside one band, the
          midpoint of its neighbouring anchors; across a cut, the reviewer's blind band call within those bounds
-         (bc.ld_label_point); median over valid rankings. No climb, swap or footer reads it.
+         (bc.ld_label_point); median over valid rankings. No climb, swap or footer reads it. v8.15: a top slot's
+         ranking adds one anchor at the next lower cut (LD_LOWER_ANCHORS; never in the slot win) — it measures that
+         side. A level settle delivers the clean version that measured highest (bc.bc_best_level_version; RESTORE,
+         AMBER best_version); a restored version is final (no climb).
     BV-8 (v6.2) A planned handover (GRADE_REQUEST, ROTATE) refreshes the CHECKPOINT first
          (`bootstrap.py --checkpoint make`, Framework_MockTestOrchestrate O3-3): the worker that continues keeps
          every written question and grade. Only a worker that FAILED retention has its work since the last make
@@ -5347,7 +5350,7 @@ action: the same paper, the same two files, the same "continue".
            disclosed — AMBER "reviewer finding still open after rung 2" — and never reaches the rung-3 TEXT fallback,
            so its figure is kept. The
            self-count (SELF-COUNT) does not run; PRE-REVIEW also sends back the deterministic gates (bc.qg_item_gates)
-           and, on the ladder, a top-band content floor miss. v8.4: those gates include G-SHAPEPLAN (the question is not
+           (v8.15: the top-band content floor is advice only — logged, never sent back). v8.4: those gates include G-SHAPEPLAN (the question is not
            written in its slot's planned shape — write it, or record shape_drift {planned, delivered, reason} when a
            fallback cannot keep it), G-FIG-STEREO (a structure's SMILES leaves a stereocentre unspecified with no
            stereo_mode declared) and G-FIG-SCALE (the stem and option images of one question are drawn at different
@@ -15722,7 +15725,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.14
+# END OF Framework_MockTestCreate v8.15
 # Version: 5.8 | Date: 2026-07-04
 # (Full per-version rationale was RELOCATED 2026-07-31 to CHANGELOG.md, section
 #  'ARCHIVE — Framework_MockTestCreate' — that archive is authoritative for history.
