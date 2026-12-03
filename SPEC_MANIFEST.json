@@ -10,9 +10,9 @@
     "Framework_DeliveryFooter.md": {
       "end_sentinel": "```",
       "lines": 1467,
-      "sha256": "d34e86eefe494d1562fffaca2467eeaaca6ad3ce20200c78b6319ef1215b7dce",
-      "size_bytes": 93327,
-      "version_header": "# Framework_DeliveryFooter v1.59.0 — Universal Delivery Footer (F1/F2) Contract"
+      "sha256": "fa2cd8b82cf05439b3868676b719757caab43c23555f7a9b67f155080a7eb4f1",
+      "size_bytes": 93285,
+      "version_header": "# Framework_DeliveryFooter v1.60.0 — Universal Delivery Footer (F1/F2) Contract"
     },
     "Framework_MockDeliver.md": {
       "end_sentinel": "# END OF Framework_MockDeliver v1.29.0",
@@ -38,9 +38,9 @@
     "Framework_MockTestCreate.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
       "lines": 15808,
-      "sha256": "7c6c2ceea80d852a4997d6c998097b87c8a93305dc5c1f5c4170a27c303cfb09",
-      "size_bytes": 1117048,
-      "version_header": "# Framework_MockTestCreate v8.15"
+      "sha256": "5f40db2e48ec0623b174c523e533b5e4318b16028fbeb55d2c6a74f77a1d8875",
+      "size_bytes": 1116980,
+      "version_header": "# Framework_MockTestCreate v8.16"
     },
     "Framework_MockTestExplain.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
@@ -50,11 +50,11 @@
       "version_header": "# Framework_MockTestExplain v1.57.1"
     },
     "Framework_MockTestOrchestrate.md": {
-      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.16.3",
+      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.16.4",
       "lines": 654,
-      "sha256": "5ba3431d5fbed4a218b42207440eea7b542ad6964a5b8513af2d3659a276e831",
-      "size_bytes": 57299,
-      "version_header": "# Framework_MockTestOrchestrate v1.16.3"
+      "sha256": "ed001b21c614ddbca74e91660ffa22e79d90856bff8fb4b50dac667eb206631b",
+      "size_bytes": 57315,
+      "version_header": "# Framework_MockTestOrchestrate v1.16.4"
     },
     "Framework_NotesAudit.md": {
       "end_sentinel": "# END OF Framework_NotesAudit v3.9.0",
@@ -233,9 +233,9 @@
     },
     "blueprint_core.py": {
       "end_sentinel": "    print(\"blueprint_core.py — shared allocation core. Run with --self-test.\")",
-      "lines": 38405,
-      "sha256": "e9b37c694694b0e4e5170150c8c21b829f7d98623e1369d6a3a46af63c6432cb",
-      "size_bytes": 2365261,
+      "lines": 38662,
+      "sha256": "de2d6f01d9a588ad576afd4249c7dd2acd9382a0c70f9bf01855b7c8967c56da",
+      "size_bytes": 2384304,
       "version_header": "\"\"\""
     },
     "build_spec_manifest.py": {

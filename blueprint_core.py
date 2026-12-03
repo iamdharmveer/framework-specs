@@ -42,6 +42,19 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.18 (2026-12-02) — GAP-2026-12-02-R05B-BENCH rev 1 (release 2026.12.11 R0.5c). D-1: a restore (B-2 or R5b) puts
+      back the restored version's OWN adjudication (bvs.adj; before, the replaced text's adjudication stayed, so its
+      verdict, claims and reasons were applied to the restored text and re-written into that version's record), clears
+      the replaced text's claims / adj_why; a restored text never asks a new adjudicator (its claims are read from its
+      own adjudication; none recorded = unverified) and is never re-measured (no new review — B-8). D-2: NEW
+      bc_restore_cert — R5b keeps the version's own certification as B-2 already did (unanimous when its three solver
+      records carry answers; adjudicated when it carries its adjudication; a re-key or anything else disclosed as
+      before); NEW bc_r5b_key_line — the R5b footer line names who confirmed the key and how many solvers reached it
+      (before: always "2 of 3").
+      D-5: the paper-rule footer prints the median with the digits that show its shortfall (_r3_shown_median;
+      paper-rule rows carry median_exact). D-7: NEW bc_version_adj_defect — a version whose OWN adjudicator called it
+      question_defective or confirmed a correctness claim (R3_VERIFY_CODES) is never the B-2 best version
+      (bc_version_clean); R5b unchanged. _r05c_self_test. No new hard stop, round, job or climb trigger.
     v2.17 (2026-12-01) — GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2 (release 2026.12.10 R0.5b; owner decisions OD-B-1..9,
       2026-12-01; with figural_core v5.99, final_assembly v1.33.0, bootstrap run report). B-1 (T7b, OD-R0-5):
       ld_anchor_set draws LD_LOWER_ANCHORS = 1 anchor at the next LOWER cut for a slot with two or more bands below it,
@@ -864,6 +877,7 @@ __all__ = [
     "bc_amber_lines",
     "BC_FIG_REREADS", "BC_FIG_MISSING_TRIES", "ld_label_point", "ld_band_call", "ld_label_basis",
     "LD_LOWER_ANCHORS", "bc_version_band", "bc_version_clean", "bc_best_level_version", "bv_problem_figure_labels",
+    "bc_restore_cert", "bc_r5b_key_line", "bc_version_adj_defect",
     "bv_packet_item",
     "bv_job_chunks_n", "bv_round_job_caps", "BC_SELFCOUNT_TRIES", "BC_OFFSET_MIN_N", "BC_OFFSET_CAP", "bc_author_obs",
     "bc_selfcount", "bc_author_offsets", "bc_canon_key", "OP_CONSTANT_FLOORS", "BC_PREREVIEW_TRIES",
@@ -10498,6 +10512,154 @@ def _r05a_self_test(check):
 
 
 
+def _r05c_self_test(check):
+    """Release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1, D-1 / D-2) — a restored text carries its OWN
+    adjudication, claims and key certification; the R5b footer line tells the truth."""
+    import copy as _cp6
+    L3, C3 = ['Easy', 'Medium', 'Hard'], [0.4, 0.75]
+
+    def PL(kind, valid=True):
+        if kind == 'M':
+            return {'valid': valid, 'rule': 'far', 'below_wins': 1, 'below_n': 2, 'median_wins': 0, 'median_n': 2,
+                    'upper_wins': 0, 'upper_n': 0, 'p_new': 0.57, 'bracket': [0.45, 0.7], 'cuts': C3}
+        return {'valid': valid, 'rule': 'far', 'below_wins': 0, 'below_n': 2, 'median_wins': 0, 'median_n': 2,
+                'upper_wins': 0, 'upper_n': 0, 'p_new': 0.2, 'bracket': [0.03, 0.38], 'cuts': C3}
+
+    def RR(kind, call, claim=None, valid=True):
+        out = {}
+        for k in (1, 2, 3):
+            out[f'grader_{k}'] = {'result': {'band': call, 'band_call': call, 'placement': PL(kind, valid), 'decisions': 3,
+                                             'rationale': 'ok', 'class': 'c', 'computation_generic': False, 'concept': 'c'},
+                                  'sha256': f'g{k}', 'context': 'fresh'}
+            out[f'solver_{k}'] = {'result': {'answer': 2, 'confidence': 'high',
+                                             'defects': ([claim] if (claim and k == 1) else [])},
+                                  'sha256': f's{k}', 'context': 'fresh'}
+        return out
+
+    def ADJ(reason, claims, verdict='author_correct'):
+        return {'adjudicator': {'result': {'verdict': verdict, 'correct_answer': 2, 'single_answer': 'yes',
+                                           'confidence': 'high', 'reason': reason, 'claims': claims},
+                                'sha256': 'a', 'context': 'fresh'}}
+    _amb = {'code': 'D-AMBIGUOUS', 'severity': 'blocking', 'where': 'stem', 'evidence': 'two readings'}
+    _it = {'q': '7', 'stem_text': 'Which product? v0', 'option_texts': ['a', 'b', 'c', 'd'], 'qtype': 'mcq', 'answer': 2,
+           'difficulty_mode': 'ladder'}
+
+    def _st(e, res=None, left=8):
+        return bc_apply(e, 'Hard', L3, {}, 2, results=res, rounds_left=left)
+    # v0: one reviewer's D-AMBIGUOUS claim; v0's OWN adjudicator rejects it; v0 misses its level (a rewrite)
+    _r = _st(dict(_it))
+    _r = _st(_r['entry'], RR('M', 'Medium', _amb))
+    _r = _st(_r['entry'], ADJ('OWN v0 ruling', [{'code': 'D-AMBIGUOUS', 'confirmed': False, 'reason': 'one reading'}])) \
+        if _r['action'] == 'adjudicate' else _r
+    _v0 = _cp6.deepcopy([v for v in _r['entry']['bv']['versions']][-1])
+    # the later text: a different adjudication (another question's verdict) is on the record when v0 comes back
+    _r = _st(dict(_r['entry'], stem_text='Which product? later'))
+    _b = _r['entry']['bv']
+    _b['adj'] = {'verdict': 'question_defective', 'correct_answer': 2, 'reason': 'STALE later-text ruling', 'claims': [],
+                 'confidence': 'high', 'single_answer': 'yes', 'missing_condition': ''}
+    _b['claims'] = {'confirmed': ['D-AMBIGUOUS'], 'rejected': [], 'unverified': []}
+    _b['state'], _b['restore'] = 'restore', dict(_v0, restore_kind='level')
+    _rr = _st(dict(_v0['entry'], bv=_b))
+    _bb = _rr['entry']['bv']
+    _vr = [v for v in _bb['versions'] if v.get('content_sha') == _v0['content_sha']]
+    check('r05c_d1_fixture_v0_had_its_own_ruling', (_v0.get('adjudication') or {}).get('reason') == 'OWN v0 ruling'
+          and _v0.get('certified_by') == 'unanimous')
+    check('r05c_d1_restore_brings_its_own_adjudication', (_bb.get('adj') or {}).get('reason') == 'OWN v0 ruling'
+          and len(_vr) == 1 and (_vr[0].get('adjudication') or {}).get('reason') == 'OWN v0 ruling')
+    check('r05c_d1_claim_read_from_own_adjudication', 'claim_unverified' not in (_bb.get('amber') or [])
+          and [c.get('code') for c in (_bb.get('claims') or {}).get('rejected') or []] == ['D-AMBIGUOUS']
+          and not (_bb.get('claims') or {}).get('confirmed') and _rr['action'] in ('settled', 'disclosed'))
+    check('r05c_d2_b2_restore_keeps_unanimous', _bb['key'].get('certified_by') == 'unanimous'
+          and _rr['entry']['key_votes'].get('unanimous') is True)
+    # R5b restore of the same version: certification kept, footer from the record
+    _b = _cp6.deepcopy(_r['entry']['bv'])
+    _b['adj'] = {'verdict': 'question_defective', 'correct_answer': 2, 'reason': 'STALE', 'claims': [],
+                 'confidence': 'high', 'single_answer': 'yes', 'missing_condition': ''}
+    _b['state'], _b['restore'] = 'restore', dict(_v0)
+    _r5 = _st(dict(_v0['entry'], bv=_b))
+    _l5 = [x for _c, x in bc_amber_lines('7', _r5['entry']) if '(R5b)' in x]
+    check('r05c_d2_r5b_keeps_certification_and_true_line', _r5['entry']['bv']['key'].get('certified_by') == 'unanimous'
+          and _r5['entry']['bv']['key'].get('r5b') is True and 'r5b' in _r5['entry']['bv']['amber']
+          and _l5 == ['Q7: key confirmed by all three solvers; 3 of 3 solvers agree (R5b)'])
+    # a restored version with NO adjudication and an open claim: unverified, disclosed — never a new adjudicator job
+    _v0n = _cp6.deepcopy(_v0)
+    _v0n['adjudication'] = None
+    _b = _cp6.deepcopy(_r['entry']['bv'])
+    _b['adj'] = {'verdict': 'author_correct', 'correct_answer': 2, 'reason': 'STALE', 'claims': [], 'confidence': 'high',
+                 'single_answer': 'yes', 'missing_condition': ''}
+    _b['state'], _b['restore'] = 'restore', dict(_v0n, restore_kind='level')
+    _rn = _st(dict(_v0n['entry'], bv=_b))
+    check('r05c_d1_no_own_adjudication_never_asks_again', _rn['action'] in ('settled', 'disclosed')
+          and _rn['entry']['bv'].get('adj') is None and 'claim_unverified' in _rn['entry']['bv']['amber'])
+    # a restored version whose placements are not measurable is never re-measured (no new review)
+    _v0u = _cp6.deepcopy(_v0)
+    for _g in _v0u['meta'].values():
+        _g['placement'] = dict(_g['placement'], valid=False)
+    _v0u.pop('meta_first', None)
+    _b = _cp6.deepcopy(_r['entry']['bv'])
+    _b['state'], _b['restore'] = 'restore', dict(_v0u)
+    _ru = _st(dict(_v0u['entry'], bv=_b))
+    check('r05c_d1_restored_text_never_remeasured', _ru['action'] in ('settled', 'disclosed')
+          and _ru['action'] != 'recount')
+    # the replaced text's claim record never stays on a restored text that has no claim of its own
+    _v0c = _cp6.deepcopy(_v0)
+    for _sr in (_v0c.get('solver_records') or {}).values():
+        _sr['defects'] = []
+    _b = _cp6.deepcopy(_r['entry']['bv'])
+    _b['claims'] = {'confirmed': [], 'rejected': [], 'unverified': ['D-LEAK']}
+    _b['state'], _b['restore'] = 'restore', dict(_v0c, restore_kind='level')
+    _rc = _st(dict(_v0c['entry'], bv=_b))
+    check('r05c_d1_replaced_texts_claims_never_kept', _rc['action'] in ('settled', 'disclosed')
+          and 'claim_unverified' not in _rc['entry']['bv']['amber'] and not _rc['entry']['bv'].get('claims'))
+    # D-5: a shortfall smaller than the printed precision is shown with the digits that make it visible
+    _fl = r3_footer_lines('ladder', paper_rule={'rows': [{'scope': 'oc', 'band': 'Medium', 'n': 6, 'median_new': 0.5745,
+                                                          'median_exact': 0.57445, 'median_real': 0.5745, 'ok': False}]})
+    check('r05c_d5_footer_shows_the_gap', any('median 0.57445 < real 0.5745' in x for x in _fl)
+          and _r3_shown_median({'median_new': 0.5, 'median_exact': 0.5, 'median_real': 0.6}) == '0.5'
+          and _r3_shown_median({'median_new': 0.31}) == 0.31 and _r3_shown_median(None) is None)
+    # a version whose OWN adjudicator confirmed a correctness claim (or called it defective) is never restored
+    _ok = {'confirmed': True, 'support': 3, 'figures_ok': True}
+    _cf = dict(_ok, adjudication={'verdict': 'author_correct', 'claims': [{'code': 'D-SECOND-ANSWER', 'confirmed': True}]})
+    _qd = dict(_ok, adjudication={'verdict': 'question_defective', 'claims': []})
+    _rj = dict(_ok, adjudication={'verdict': 'author_correct', 'claims': [{'code': 'D-SECOND-ANSWER', 'confirmed': False}]})
+    _mn = dict(_ok, adjudication={'verdict': 'author_correct', 'claims': [{'code': 'D-DISTRACTOR-WEAK', 'confirmed': True}]})
+    check('r05c_defective_version_never_restored', bc_version_adj_defect(_cf) and bc_version_adj_defect(_qd)
+          and not bc_version_adj_defect(_rj) and not bc_version_adj_defect(_mn) and not bc_version_adj_defect(_ok)
+          and not bc_version_adj_defect(None) and not bc_version_adj_defect({'adjudication': 'x'})
+          and not bc_version_clean(_cf) and not bc_version_clean(_qd) and bc_version_clean(_rj)
+          and bc_best_level_version([dict(_rj, content_sha='a', rung=0, meta={'grader_1': {'placement': PL('M')}}),
+                                     dict(_cf, content_sha='b', rung=1, meta={'grader_1': {'placement': PL('M')}})],
+                                    'Hard', L3)[0]['content_sha'] == 'a'
+          and bc_best_level_version([dict(_qd, content_sha='b', rung=1, meta={'grader_1': {'placement': PL('M')}})],
+                                    'Hard', L3) == (None, None))
+    # bc_restore_cert / bc_r5b_key_line
+    _s3 = {f'solver_{k}': {'answer': 2} for k in (1, 2, 3)}
+    check('r05c_d2_restore_cert', bc_restore_cert({'certified_by': 'unanimous', 'solver_records': _s3}) == 'unanimous'
+          and bc_restore_cert({'certified_by': 'unanimous', 'solver_records': {'solver_1': {'answer': 2}}}) == 'disclosed'
+          and bc_restore_cert({'certified_by': 'adjudicated', 'adjudication': {'verdict': 'author_correct'}}) == 'adjudicated'
+          and bc_restore_cert({'certified_by': 'adjudicated'}) == 'disclosed'
+          and bc_restore_cert({'certified_by': 'rekey', 'adjudication': {}}) == 'disclosed'
+          and bc_restore_cert({}) == 'disclosed' and bc_restore_cert(None) == 'disclosed'
+          and bc_restore_cert({'certified_by': 'panel', 'adjudication': {}}) == 'disclosed')
+    check('r05c_d2_r5b_line', bc_r5b_key_line(3, {'certified_by': 'adjudicated', 'decided_key': 2},
+                                              {'solver_1': 2, 'solver_2': 2, 'solver_3': 4, 'adjudicated': True})
+          == 'Q3: key confirmed by adjudicator; 2 of 3 solvers agree (R5b)'
+          and bc_r5b_key_line(3, {'certified_by': 'disclosed', 'decided_key': 'B'},
+                              {'solver_1': 'b', 'solver_2': 'B', 'solver_3': 'B', 'adjudicated': True})
+          == 'Q3: key confirmed by adjudicator; 3 of 3 solvers agree (R5b)'
+          and bc_r5b_key_line(3, None, None) == 'Q3: key confirmed by adjudicator; 0 of 3 solvers agree (R5b)'
+          # NAT / MSQ answers are compared as the key decision compares them, not as text
+          and bc_r5b_key_line(4, {'certified_by': 'unanimous', 'decided_key': 2.45},
+                              {'solver_1': '2.450', 'solver_2': 2.45, 'solver_3': '2.46'}, 'nat', 0.02)
+          == 'Q4: key confirmed by all three solvers; 3 of 3 solvers agree (R5b)'
+          and bc_r5b_key_line(4, {'certified_by': 'adjudicated', 'decided_key': [1, 3]},
+                              {'solver_1': [3, 1], 'solver_2': '1,3', 'solver_3': [1]}, 'msq')
+          == 'Q4: key confirmed by adjudicator; 2 of 3 solvers agree (R5b)'
+          and bc_r5b_key_line(2, {'certified_by': 'adjudicated', 'decided_key': 'B'},
+                              {'solver_1': 'b', 'solver_2': ' B ', 'solver_3': 'C'})
+          == 'Q2: key confirmed by adjudicator; 2 of 3 solvers agree (R5b)')
+
+
 def _r05b_self_test(check):
     """Release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2) — B-1 lower anchor, B-2 best measured
     version, B-5 label pairing, B-8 a restored version is final."""
@@ -16000,6 +16162,7 @@ PYQ_IMAGE_ANALYSIS:
     _r1b_self_test(check)                    # Cluster R1B (release 2026.12.08 — GAP-2026-11-28-RELEASE1-PART2 rev 2)
     _r05a_self_test(check)                   # release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1)
     _r05b_self_test(check)                   # release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2)
+    _r05c_self_test(check)                   # release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1, D-1 / D-2)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -31635,6 +31798,24 @@ def bc_version_band(version, slot, labels):
         return None
 
 
+def bc_version_adj_defect(version):
+    """R0.5c — True when the version's OWN adjudicator found it defective: verdict 'question_defective', or a reviewer's
+    correctness claim (a code in R3_VERIFY_CODES) it CONFIRMED. Such a version is never the B-2 best version
+    (bc_version_clean): the later clean text is delivered at its own band instead (before 2026.12.11 the clean test read
+    only codes named by two reviewers, and a restore then hid the confirmation behind the replaced text's adjudication
+    — D-1). R5b (the last resort for a key / figure problem) is unchanged. Pure; never raises."""
+    try:
+        a = (version or {}).get('adjudication') if isinstance(version, dict) else None
+        if not isinstance(a, dict):
+            return False
+        if str(a.get('verdict') or '').strip().lower() == 'question_defective':
+            return True
+        return any(isinstance(c, dict) and c.get('confirmed') is True
+                   and str(c.get('code') or '').strip().upper() in R3_VERIFY_CODES for c in (a.get('claims') or []))
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
 def bc_version_clean(version):
     """R0.5b B-2 — a version that may be delivered in place of a later one: key confirmed with >= BC_RESTORE_MIN_SUPPORT
     solvers, figures proven, and no BLOCKING defect code named by >= BC_FINDING_MIN of its reviewers (a minor code
@@ -31642,11 +31823,35 @@ def bc_version_clean(version):
     v = version if isinstance(version, dict) else {}
     if not (v.get('confirmed') and _qf_int(v.get('support'), 0) >= BC_RESTORE_MIN_SUPPORT and v.get('figures_ok')):
         return False
+    if bc_version_adj_defect(v):                        # R0.5c: its own adjudicator found it defective
+        return False
     cnt = {}
     for rec in (v.get('solver_records') or {}).values() if isinstance(v.get('solver_records'), dict) else []:
         for c in {d['code'] for d in r3_defects(rec) if d.get('severity') == 'blocking'}:
             cnt[c] = cnt.get(c, 0) + 1
     return not any(n >= BC_FINDING_MIN for n in cnt.values())
+
+
+def bc_restore_cert(version):
+    """R0.5c D-2 — the key certification an R5b-restored version keeps (B-2 keeps the version's own since 2026.12.10
+    C-6): its own 'unanimous' when its three solver records all carry an answer, its own 'adjudicated' when it carries
+    its adjudication; anything else (a 're-key', or a record that cannot prove it) 'disclosed', exactly as before.
+    Pure; never raises."""
+    try:
+        v = version if isinstance(version, dict) else {}
+        cb = v.get('certified_by')
+        if cb == 'unanimous':
+            sr = v.get('solver_records') if isinstance(v.get('solver_records'), dict) else {}
+            if sum(1 for k in ('solver_1', 'solver_2', 'solver_3')
+                   if isinstance(sr.get(k), dict) and sr[k].get('answer') is not None) == 3:
+                return 'unanimous'
+        elif cb == 'adjudicated' and isinstance(v.get('adjudication'), dict):
+            return cb
+        # a 're-key' version keeps 'disclosed' (today's path: bc_rekey_refresh, never a K-BAL permutation of a restored
+        # text — found by the R0.5c differential fuzz)
+    except Exception:                                   # noqa: BLE001
+        pass
+    return 'disclosed'
 
 
 def bc_best_level_version(versions, slot, labels, prefer_figure=False, exclude=None):
@@ -31792,13 +31997,22 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
                         **({'vision_history': dict(_v['vision_history'])} if _v.get('vision_history') else {}),
                         **({'fig_reread': dict(_v['fig_reread'])} if _v.get('fig_reread') else {}),
                         'solvers': dict(_v.get('solver_records') or bvs.get('solvers') or {}),
+                        # R0.5c D-1: the restored text's OWN adjudication comes back with it (before: the replaced
+                        # text's adjudication stayed — its claims, verdict and reasons were applied to the restored text)
+                        'adj': (dict(_v['adjudication']) if isinstance(_v.get('adjudication'), dict) else None),
+                        'claims_pending': [],
+                        # R0.5c D-2: R5b now keeps the version's own key certification too (bc_restore_cert); B-2 as
+                        # in 2026.12.10 (C-6)
                         'key': ({'state': 'settled', 'certified_by': _v.get('certified_by') or 'disclosed',
                                  'decided_key': _v.get('confirmed_key'), 'best_version': True,
                                  'why': 'R0.5b B-2: the clean version that measured the highest band'}
                                 if _v.get('restore_kind') == 'level' else
-                                {'state': 'settled', 'certified_by': 'disclosed', 'decided_key': _v.get('confirmed_key'),
+                                {'state': 'settled', 'certified_by': bc_restore_cert(_v),
+                                 'decided_key': _v.get('confirmed_key'),
                                  'why': 'R5b: last version with an adjudicator-confirmed key and >= 2 of 3 solvers',
                                  'r5b': True})})
+            bvs.pop('claims', None)                     # R0.5c D-1: recomputed from the restored text's own records
+            bvs.pop('adj_why', None)
             bvs['restored'] = True
         else:
             bvs.setdefault('history', []).append({'rung': bvs.get('rung'), 'content_sha': bvs.get('content_sha'),
@@ -32011,7 +32225,9 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
         _rc31 = bvs.get('recount') if isinstance(bvs.get('recount'), dict) else None
         if _pl31 is not None and _rc31 and _rc31.get('kind') == 'placement' and _rc31.get('state') == 'due':
             _rc31['state'] = 'done'
-        elif _pl31 is not None and not _pl31['measurable'] and _rc31 is None and allow_recount and left >= 1:
+        elif _pl31 is not None and not _pl31['measurable'] and _rc31 is None and allow_recount and left >= 1 \
+                and not (bvs.get('restored') and (bvs.get('restore') or {}).get('content_sha') == sha):
+            # (R0.5c D-1: a restored text is never re-measured — B-2 / R5b deliver it with no new review; B-8)
             _cl0 = r3_claims(solvers) if r3_entry_mode(e) != R3_MODE_LEGACY else []
             _kd0 = bc_key_decision(author_key, solvers, (bvs.get('adj') if isinstance(bvs.get('adj'), dict) else None),
                                    qt, tolerance, asks_exhausted=solve_exhausted)
@@ -32064,7 +32280,10 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
     if r3_entry_mode(e) != R3_MODE_LEGACY:
         _cl = r3_claims(solvers)
         _adj = bvs.get('adj') if isinstance(bvs.get('adj'), dict) else None
-        if _cl and _adj is None and not key_open:
+        # R0.5c D-1: a restored text never asks a new adjudicator — its claims are read from its OWN adjudication
+        # (none recorded: unverified, disclosed), exactly as when it was first decided with no round left
+        _rest_now = bool(bvs.get('restored') and (bvs.get('restore') or {}).get('content_sha') == sha)
+        if _cl and _adj is None and not key_open and not _rest_now:
             if _can('adjudicator') and left >= 1:
                 bvs['claims_pending'] = _cl
                 bvs['state'] = 'adjudicate'
@@ -32615,6 +32834,23 @@ def bc_review_record(entry, item_hash, round_no=None):
     return rec
 
 
+def bc_r5b_key_line(q, key, key_votes, qtype='mcq', tolerance=None):
+    """R0.5c D-2 — the R5b footer line, built from the delivered version's own key record: who confirmed the key and
+    how many of the three solvers reached it, compared as the key decision compares answers (bc_same_answer: MSQ as a
+    set, NAT within its tolerance) — before: a fixed text, '2 of 3 solvers agree', even for a 3 of 3 or a unanimous
+    key. Pure; never raises."""
+    try:
+        kd = key if isinstance(key, dict) else {}
+        kv = key_votes if isinstance(key_votes, dict) else {}
+        dk = kd.get('decided_key', kv.get('decided_key'))
+        n = sum(1 for k in ('solver_1', 'solver_2', 'solver_3')
+                if kv.get(k) is not None and dk is not None and bc_same_answer(kv.get(k), dk, qtype, tolerance))
+        who = 'all three solvers' if kd.get('certified_by') == 'unanimous' else 'adjudicator'
+        return f"Q{q}: key confirmed by {who}; {n} of 3 solvers agree (R5b)"
+    except Exception:                                   # noqa: BLE001
+        return f"Q{q}: key confirmed (R5b)"
+
+
 def bc_amber_lines(q, entry):
     """The DeliveryFooter lines (GAP §6.8 + R12 / R10 / last-batch lines) one settled / disclosed question carries.
     Pure."""
@@ -32633,7 +32869,12 @@ def bc_amber_lines(q, entry):
         out.append(('AMBER', f"Q{q}: re-keyed answer kept at option {kv.get('decided_key')} — the options could not be "
                              f"re-ordered (K-BAL deviation disclosed)"))
     if 'r5b' in am:
-        out.append(('AMBER', f"Q{q}: key confirmed by adjudicator; 2 of 3 solvers agree (R5b)"))
+        _cr = e.get('ca_range') if isinstance(e.get('ca_range'), (list, tuple)) and len(e.get('ca_range')) == 2 else None
+        try:
+            _tol = (abs(float(_cr[1]) - float(_cr[0])) / 2.0) if _cr else None      # as final_assembly _decide
+        except (TypeError, ValueError):
+            _tol = None
+        out.append(('AMBER', bc_r5b_key_line(q, kd, kv, str(e.get('qtype') or 'mcq'), _tol)))
     if 'best_version' in am:
         out.append(('AMBER', f"Q{q}: delivered its earlier reviewed version (rung {bvs.get('rung')}) — it measured a "
                              f"higher level than the later rewrite (R0.5b B-2)"))
@@ -34545,9 +34786,25 @@ def r3_paper_rule(p_new_by_q, delivered, ladder, scope_by_q, labels):
         med = ps[len(ps) // 2] if len(ps) % 2 else (ps[len(ps) // 2 - 1] + ps[len(ps) // 2]) / 2.0
         rm = (((lad.get('scopes') or {}).get(sc) or {}).get('r_median') or {}).get(b)
         ok = (not isinstance(rm, (int, float))) or med + 1e-9 >= float(rm)
-        rows.append({'scope': sc, 'band': b, 'n': len(ps), 'median_new': round(med, 4),
+        rows.append({'scope': sc, 'band': b, 'n': len(ps), 'median_new': round(med, 4), 'median_exact': round(med, 6),
                      'median_real': rm, 'ok': ok})
     return {'ok': all(r['ok'] for r in rows), 'rows': rows}
+
+
+def _r3_shown_median(row):
+    """R0.5c D-5 — the paper median as the footer prints it: 4 decimals, or as many as it takes (up to 6) to differ
+    from the real median it fell short of (the R0.5b footer printed 'median 0.5745 < real 0.5745' for 0.57445). Pure."""
+    r = row if isinstance(row, dict) else {}
+    m, ex, rm = r.get('median_new'), r.get('median_exact'), r.get('median_real')
+    try:
+        if isinstance(ex, (int, float)) and isinstance(rm, (int, float)):
+            for d in (4, 5, 6):
+                s = f'{float(ex):.{d}f}'.rstrip('0').rstrip('.')
+                if float(s) != float(rm) or d == 6:
+                    return s
+    except (TypeError, ValueError):
+        pass
+    return m
 
 
 def r3_footer_lines(mode, ladder=None, count_rule=None, paper_rule=None, void_rate=None, figure_share=None):
@@ -34571,7 +34828,7 @@ def r3_footer_lines(mode, ladder=None, count_rule=None, paper_rule=None, void_ra
         bad = [r for r in pr['rows'] if not r.get('ok')]
         if bad:
             out.append('DIFFICULTY (RED): band below the real exam — ' + '; '.join(
-                f"{r['scope']} {r['band']}: median {r['median_new']} < real {r['median_real']}" for r in bad))
+                f"{r['scope']} {r['band']}: median {_r3_shown_median(r)} < real {r['median_real']}" for r in bad))
     if isinstance(void_rate, (int, float)):
         out.append(f'PLACEMENT: {void_rate:.0%} of reviewer placements were void (the easiest past question was not '
                    f'ranked easiest) — excluded; a text with fewer than {LD_POOL_MIN_N} valid comparisons was re-measured '

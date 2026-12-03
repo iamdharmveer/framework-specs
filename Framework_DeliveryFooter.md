@@ -1,7 +1,6 @@
-# Framework_DeliveryFooter v1.59.0 — Universal Delivery Footer (F1/F2) Contract
-# v1.59.0 — 2026-12-08 — GAP-2026-11-28-RELEASE1-PART2 (release 2026.12.08; with MockTestCreate v8.13): §LADDER-BC — the
-#   open-finding line names its codes; the DELIVERY VERDICT line (SHIP / SHIP-WITH-DISCLOSURES). Chat and registry only.
-#   Entries v1.51.1–v1.58.1 moved to SPEC_HISTORY.md.
+# Framework_DeliveryFooter v1.60.0 — Universal Delivery Footer (F1/F2) Contract
+# v1.60.0 — 2026-12-02 — release 2026.12.11 R0.5c: §LADDER-BC R5b line from the key record; B-2 line listed. Entry
+#   v1.59.0 moved to SPEC_HISTORY.md.
 ---
 
 ## §1 — FOOTER TYPES
@@ -1256,7 +1255,8 @@ verbatim by Create S13-6 / S13-9A and MockDeliver — never composed by this con
   ℹ️ Q<n>: answer key corrected after independent adjudication (options <a> and <b> exchanged; key position unchanged)
                                                                                              re-key (R1 + R12 swap)
   ⚠️ Q<n>: re-keyed answer kept at option <k> — the options could not be re-ordered (K-BAL deviation disclosed)   R12
-  ⚠️ Q<n>: key confirmed by adjudicator; 2 of 3 solvers agree (R5b)                          R5b
+  ⚠️ Q<n>: key confirmed by <adjudicator | all three solvers>; <k> of 3 solvers agree (R5b)  R5b
+  ⚠️ Q<n>: delivered its earlier reviewed version (rung <r>) — <...> (R0.5b B-2)               B-2
   ⚠️ Q<n>: key adjudicated; solvers split (P0 recorded)                                       BC_TERMINAL (R9)
   ℹ️ Q<n>: replaced by a text question (fallback)                                             rung 3 (R5a) — the TEXT
                                                                                              fallback only (v1.55.0)

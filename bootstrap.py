@@ -1648,6 +1648,41 @@ def worker_totals_by_event(events):
     return ["USAGE worker totals by event: " + ", ".join(f"{k} {c} (largest {m:,})" for k, (c, m) in sorted(by.items()))]
 
 
+def worker_totals_stale(events):
+    """R0.5c D-3 — [line]: worker totals that were NOT refreshed. A `jobs_start` whose worker total equals the one
+    logged at the previous `jobs_start` of the same worker life, after sub-agents returned in between, repeats an old
+    value (the R0.5b bench logged 381,032 at six jobs_start events and 528,639 at six): the room test of O2-5 then ran
+    on a stale number. A worker life ends at any `worker_start`, `standby_used` or `run_start`. Pure; [] when none."""
+    rep, n, prev, ret, vals = 0, 0, None, False, []
+    for e in events or []:
+        try:
+            ev = str(e.get("event") or "")
+            if ev in ("worker_start", "standby_used", "run_start"):
+                prev, ret = None, False
+                continue
+            if ev == "jobs_return":
+                ret = True
+                continue
+            if ev != "jobs_start":
+                continue
+            w = next((int(x) for k, x in (e.get("agents") or []) if k == "worker"), None)
+            n += 1
+            if w is not None and prev is not None and w == prev and ret:
+                rep += 1
+                vals.append(w)
+            if w is not None:
+                prev = w
+            ret = False
+        except (AttributeError, TypeError, ValueError):
+            continue
+    if not rep:
+        return []
+    top = max(set(vals), key=vals.count)
+    return [f"USAGE STALE: {rep} of {n} jobs_start worker total(s) repeated the previous total after sub-agents returned "
+            f"(e.g. {top:,}) — not refreshed; log only a total the tool reported after the worker's last return "
+            f"(Orchestrate O2-3)"]
+
+
 RR_T5_KEYS = ("timing", "ask_reasons", "jobs_log", "prereview_log", "floor_advice", "render_missing")
 
 
@@ -1800,6 +1835,7 @@ def run_report(exam, paper, home=None, out=print):
     u = usage_summary(evs[last:])
     lines.extend(u or ["USAGE: nothing logged for this run."])
     lines.extend(worker_totals_by_event(evs[last:]))
+    lines.extend(worker_totals_stale(evs[last:]))          # R0.5c D-3
     for x in lines:
         out(x)
     try:
@@ -3607,6 +3643,23 @@ def self_test():
           and _wt5 == ["USAGE worker totals by event: jobs_start 2 (largest 400,000), worker_start 1 (largest 610,000)"]
           and worker_totals_by_event([{"event": "x"}]) == []
           and worker_totals_by_event(["junk", {"event": "d", "agents": [["worker", "x"]]}, {"agents": 5}]) == [])
+    # R0.5c D-3: a worker total repeated across a review round is reported as not refreshed (R0.5b bench: 381,032 x6)
+    _st6 = [{"event": "run_start"}, {"event": "worker_start", "agent": "worker"}]
+    for _i in range(6):
+        _st6 += [{"event": "jobs_start", "agents": [["worker", 381032]]}, {"event": "jobs_return", "agents": [["reviewer", 9]]}]
+    check("usage (R0.5c D-3): stale worker totals reported; fresh, first and replaced ones are not",
+          worker_totals_stale(_st6) == ["USAGE STALE: 5 of 6 jobs_start worker total(s) repeated the previous total "
+                                        "after sub-agents returned (e.g. 381,032) — not refreshed; log only a total "
+                                        "the tool reported after the worker's last return (Orchestrate O2-3)"]
+          and worker_totals_stale([{"event": "jobs_start", "agents": [["worker", 1]]}, {"event": "jobs_return"},
+                                   {"event": "jobs_start", "agents": [["worker", 2]]}]) == []
+          and worker_totals_stale([{"event": "jobs_start", "agents": [["worker", 5]]},
+                                   {"event": "worker_start", "agents": [["worker", 5]]},
+                                   {"event": "jobs_start", "agents": [["worker", 5]]}]) == []
+          and worker_totals_stale([{"event": "jobs_start", "agents": [["worker", 5]]},
+                                   {"event": "jobs_start", "agents": [["worker", 5]]}]) == []
+          and worker_totals_stale(["junk", {"event": "jobs_start", "agents": [["worker", "x"]]}, None]) == []
+          and worker_totals_stale(None) == [])
     _bs5 = {"bv_history": {"1": {"prereview_log": {"1": {"0": [{"try": 1, "gaps": ["G-FIG-MISSING: q1", "G-X y"]}]}},
                                  "ask_reasons": {"first": 6, "no_result": 1}, "packet_missing": [{"q": "1"}]}},
             "bv": {"timing": {"2": {"0": {"seen": "t"}}}, "ask_reasons": {"first": 3, "reread": 1},

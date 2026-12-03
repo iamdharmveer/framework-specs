@@ -459,6 +459,14 @@ Current-version entry remains in Framework_Blueprint.md.
 
 ## Framework_DeliveryFooter.md
 
+Entry v1.59.0 moved at framework release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1; v1.60.0 supersedes).
+
+```
+# v1.59.0 — 2026-12-08 — GAP-2026-11-28-RELEASE1-PART2 (release 2026.12.08; with MockTestCreate v8.13): §LADDER-BC — the
+#   open-finding line names its codes; the DELIVERY VERDICT line (SHIP / SHIP-WITH-DISCLOSURES). Chat and registry only.
+#   Entries v1.51.1–v1.58.1 moved to SPEC_HISTORY.md.
+```
+
 Entries v1.27–v1.40.0 moved at framework releases 2026.11.06 and 2026.11.07 (EC-P42; v1.41.0 supersedes;
 GAP-2026-11-06-STEP7-SPEC-READ-CAPACITY — this file rides on every route, so every header byte is paid by every session).
 Current-version entry remains in Framework_DeliveryFooter.md.
@@ -2271,6 +2279,13 @@ Entry v2.60.0 moved at framework release 2026.11.08 (GAP-2026-11-07-ORGANIC-DIFF
 ```
 
 ## Framework_MockTestCreate.md
+
+Entry v8.15 moved at framework release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1; v8.16 supersedes).
+
+```
+# v8.15 — 2026-12-01 — release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2): BV-7a lower anchor, best
+#   version, restored version final; content floor advice (STEP A2). Entry v8.14 moved to SPEC_HISTORY.md.
+```
 
 Entry v8.14 moved at framework release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2; v8.15 supersedes).
 
@@ -8317,6 +8332,14 @@ TRANSITION_DECLARATION_FIELDS = (
 ```
 
 ## Framework_MockTestOrchestrate.md
+
+Entry v1.16.3 moved at framework release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1; v1.16.4 supersedes).
+
+```
+# v1.16.3 — 2026-12-01 — release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2 B-7): `worker=<W>` REQUIRED
+#   on every jobs_start and replacing worker_start; work_unit_tokens 220,000 (SESSION_BUDGET.json). Entry v1.16.2 moved
+#   to SPEC_HISTORY.md.
+```
 
 Entry v1.16.2 moved at framework release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2; v1.16.3 supersedes).
 

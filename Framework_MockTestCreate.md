@@ -1,6 +1,6 @@
-# Framework_MockTestCreate v8.15
-# v8.15 — 2026-12-01 — release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2): BV-7a lower anchor, best
-#   version, restored version final; content floor advice (STEP A2). Entry v8.14 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.16
+# v8.16 — 2026-12-02 — release 2026.12.11 R0.5c: STEP A2 summary lists best-version restores. Entry v8.15 moved to
+#   SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -5500,8 +5500,8 @@ action: the same paper, the same two files, the same "continue".
              Layer 1: [n] gates checked — [FAIL / WARN lines verbatim, or "all PASS"] (full list: gate report file)
              Layer 2: [the audit script's RESULT line] — [its FAIL / WARN lines verbatim, or "no FAIL / WARN"]
              STEP A2: settled [n] / disclosed [list] — adjudicated [list], re-keyed [list], rung 1 / 2 / 3 [lists],
-                      R5b [list], earlier questions settled here [list] (v7.0; each disclosed question's footer line
-                      is in batch_state['bc_footer'])
+                      best version [list], R5b [list], earlier questions settled here [list] (v7.0; each disclosed
+                      question's footer line is in batch_state['bc_footer'])
              STEP A3: BOUND [n] (v7.0)
            =========================
            ```
@@ -15725,7 +15725,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.15
+# END OF Framework_MockTestCreate v8.16
 # Version: 5.8 | Date: 2026-07-04
 # (Full per-version rationale was RELOCATED 2026-07-31 to CHANGELOG.md, section
 #  'ARCHIVE — Framework_MockTestCreate' — that archive is authoritative for history.

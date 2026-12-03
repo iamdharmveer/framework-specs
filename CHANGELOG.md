@@ -1,5 +1,81 @@
 # Changelog
 
+## 2026.12.11 — GAP-2026-12-02-R05B-BENCH rev 1 (R0.5c): a restored question keeps its own adjudication and key certification; a version its own adjudicator found defective is never the best version; true R5b and paper-median lines; stale worker totals reported — every exam
+
+(over release 2026.12.10. blueprint_core v2.18; bootstrap (USAGE STALE line); Framework_MockTestCreate v8.16;
+Framework_MockTestOrchestrate v1.16.4; Framework_DeliveryFooter v1.60.0. No new hard stop, job, round, loop or climb
+trigger; no change to a question, key, band, figure, gate, LEAN_AGENT_DEFS (no plugin rebuild) or brief.)
+
+**Root causes (R0.5b bench, CSIR NET Chemical Sciences, Organic Chemistry 01, 2026-12-02).**
+- (D-1) The restore branch of bc_apply put back a version's grades, packets, meta, vision, solvers and key but NOT its
+  adjudication: the replaced text's `adj` stayed, and the next decision re-wrote it into the restored version's record.
+  All 6 restored questions (Q1, Q10, Q11, Q12, Q15, Q16) carried another text's ruling (also in the delivered answer key
+  concept_map). Q11's own adjudicator had rejected a reviewer's D-AMBIGUOUS claim; the stale record had no claims, so
+  the footer said it "got no adjudicator verdict". Q16's own adjudicator had rejected D-AMBIGUOUS; the stale record
+  (a different question's ruling) confirmed it, so the footer disclosed a finding that belonged to another question.
+  Pre-existing for R5b; B-2 made restores common.
+- (D-2) An R5b restore set the key certification to `disclosed` and the footer printed a fixed "key confirmed by
+  adjudicator; 2 of 3 solvers agree": Q15 was adjudicated with 3 of 3, Q16 unanimous (no adjudicator). The run report
+  said keys unanimous 9 / adjudicated 9 / disclosed 2; the truth was 10 / 10 / 0. (C-6 of rev 3 fixed this for B-2 only.)
+- (D-3) The orchestrator logged 381,032 at six jobs_start events and 528,639 at six: repeated, not refreshed totals.
+- (D-4) The STEP A2 summary has no list for B-2 restores; the worker listed Q11 / Q12 under "R5b".
+- (D-5) "oc Medium: median 0.5745 < real 0.5745": a 0.00005 shortfall printed at 4 decimals.
+- (D-6) Release 2026.12.10's commit and entry say "rev 2"; its code also carries the rev 3 / rev 3.1 corrections C-1 … C-14
+  (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 3.1 §9 / §11: C-11 the lower anchor ignored for every existing placement
+  field, C-12 bv_job_task_record keeps lower_cut, C-13 _bc_legacy_shas, C-14 test
+  r05b_b8_restore_not_carried_out_is_not_final, …). Recorded here.
+
+**Fix.**
+- D-1: the restore puts back the version's own `adjudication` as `adj`, clears the replaced text's `claims` and
+  `adj_why`; a restored text never asks a new adjudicator (claims read from its own adjudication; none recorded =
+  unverified, disclosed) and is never re-measured (B-8: no new review).
+- D-2: bc_restore_cert — B-2 and R5b keep the version's own certification (unanimous with three solver answers on
+  record; adjudicated / rekey with its adjudication on record; otherwise disclosed, as before). bc_r5b_key_line — the
+  R5b line says who confirmed the key and how many solvers reached it (answers compared as the key decision compares
+  them: MSQ as a set, NAT within the item's tolerance). A-REVIEW accepts these exactly as for any
+  unanimous / adjudicated key.
+- D-3: Orchestrate O2-3 — `worker=<W>` is a total reported after the worker's last return; with none yet, it is left
+  out of that log line (logging only: the O2-5 reuse decision is unchanged, so no extra fresh worker or read).
+  `--run-report` prints `USAGE STALE` when a total repeats across a review round (a report line; never blocks).
+- D-4: the STEP A2 summary lists `best version [list]` apart from `R5b [list]`.
+- D-5: the paper-rule median is shown with up to 6 decimals when 4 would print it equal to the real median.
+- D-7 (found by this release's differential fuzz, pre-existing): bc_version_clean ignored the version's OWN adjudicator,
+  so B-2 could deliver a version whose adjudicator had called it question_defective or confirmed a correctness claim
+  (R3_VERIFY_CODES) — the very defect that made it climb (C4: a correctness finding is never delivered as
+  finding_open). bc_version_adj_defect now excludes such a version from the B-2 best version; the later clean text is
+  delivered at its own band. R5b (the last resort for a key / figure problem) is unchanged. On both benches the B-2
+  picks are identical to 2026.12.10 (R0.5a replays to Hard 5, R0.5b to Medium 6 / Easy 14).
+- A re-keyed version restored by R5b keeps 'disclosed' (today's path: no K-BAL permutation of a restored text); B-2
+  keeps the version's own certification exactly as 2026.12.10 (C-6).
+
+**Replay on the R0.5b bench state** (each of the 6 restores re-decided from the moment before it, production 571407f
+vs this release): production reproduces the bench (Q11 claim_unverified; Q16 "D-AMBIGUOUS (adjudicator confirmed)"
+open; Q15 / Q16 "2 of 3"). This release: Q11 no claim_unverified (claim rejected by its own adjudicator); Q16 no open
+D-AMBIGUOUS finding (rejected by its own adjudicator); Q15 "key confirmed by adjudicator; 3 of 3 solvers agree"; Q16
+"key confirmed by all three solvers; 3 of 3 solvers agree"; certifications adjudicated ×5, unanimous ×1. Keys, bands,
+figures and Q12's genuine finding unchanged. `worker_totals_stale` on the bench logs: R0.5b 10 of 14 jobs_start stale;
+R0.5a 0.
+
+**Verification.**
+- blueprint_core self-test 1819/1819 (+12: _r05c_self_test), bootstrap 110/110 (+1); every new check fails on the
+  defect it was written for (12 planted defects, 12 caught: stale adj, claims kept, adjudicator asked after a restore,
+  restored text re-measured, R5b certification, B-2 certification, R5b fixed line, D-7 off, D-7 verdict ignored,
+  re-key kept on R5b, footer precision, all of D-1 reverted).
+- Differential fuzz of bc_apply, production 571407f vs this release, 5,000 question lives with random grades, claims,
+  adjudications and a worker that skips 1 restore in 5: 0 raises; invariants 0 violations (a restored text carries its
+  own adjudication; its version record is never re-written with another's; its certification is its own; no job or
+  rewrite after a carried-out restore; never a version its own adjudicator found defective as the B-2 pick; rounds
+  never below 0; every life ends). Every FIRST divergence from production is one of: no adjudicator job after a
+  restore (production asked one when the replaced text had none), B-2 declining a version its own adjudicator found
+  defective (D-7), or the intended footer / certification / claim changes. With D-7 off, no delivered band or key
+  differs from production. With it on, a band or key differs only where production delivered a version its own
+  adjudicator ruled defective (365 bands / 2 keys in 5,000 synthetic lives, whose defect rate is far above a real run's;
+  0 on both benches); the delivered key is then the certified key of the text actually delivered.
+- Replay of the 6 bench restores (above) and of the B-2 picks on both benches (identical).
+- SPEC-READ-GROWTH: the MockCreate / TestCreate FINAL read is 94 B smaller than 2026.12.10's (Create −68, Footer −42,
+  Orchestrate +16; the new spec text was kept inside the read tolerance by shortening the three headers); no baseline
+  change.
+
 ## 2026.12.10 — GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2 (R0.5b): the best measured version is delivered, a restored version is final, a lower anchor measures a missed level, no false small-label alarm, the complexity floor is advice, labels paired with pictures, redrawn figures re-reviewed, measured rotation room — every exam
 
 (over release 2026.12.09. Owner decisions 2026-12-01: OD-B-1 the R0.5a bench is closed (7 of 8 rows; the figure-climb

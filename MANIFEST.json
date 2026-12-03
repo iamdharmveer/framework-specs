@@ -1,5 +1,5 @@
 {
-  "framework_version": "2026.12.10",
+  "framework_version": "2026.12.11",
   "generated_by": "gen_manifest.py",
   "routes": {
     "PYQPrepare": [
@@ -244,11 +244,11 @@
       "bytes": 452257
     },
     "Framework_DeliveryFooter.md": {
-      "sha256": "d34e86eefe494d1562fffaca2467eeaaca6ad3ce20200c78b6319ef1215b7dce",
-      "version_header": "# Framework_DeliveryFooter v1.59.0 \u2014 Universal Delivery Footer (F1/F2) Contract",
+      "sha256": "fa2cd8b82cf05439b3868676b719757caab43c23555f7a9b67f155080a7eb4f1",
+      "version_header": "# Framework_DeliveryFooter v1.60.0 \u2014 Universal Delivery Footer (F1/F2) Contract",
       "end_sentinel": "```",
       "lines": 1467,
-      "bytes": 93327
+      "bytes": 93285
     },
     "Framework_MockDeliver.md": {
       "sha256": "83f45b966bc5f9e5d02ef00abf34e19a549f2e455b0a78c2c2ac69a4a4b5adf9",
@@ -272,11 +272,11 @@
       "bytes": 331633
     },
     "Framework_MockTestCreate.md": {
-      "sha256": "7c6c2ceea80d852a4997d6c998097b87c8a93305dc5c1f5c4170a27c303cfb09",
-      "version_header": "# Framework_MockTestCreate v8.15",
+      "sha256": "5f40db2e48ec0623b174c523e533b5e4318b16028fbeb55d2c6a74f77a1d8875",
+      "version_header": "# Framework_MockTestCreate v8.16",
       "end_sentinel": "# \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550",
       "lines": 15808,
-      "bytes": 1117048
+      "bytes": 1116980
     },
     "Framework_MockTestExplain.md": {
       "sha256": "3097457b8eb117373f6a609b40d18d74f345fe91681875c0713fe73ae0f63376",
@@ -286,11 +286,11 @@
       "bytes": 327885
     },
     "Framework_MockTestOrchestrate.md": {
-      "sha256": "5ba3431d5fbed4a218b42207440eea7b542ad6964a5b8513af2d3659a276e831",
-      "version_header": "# Framework_MockTestOrchestrate v1.16.3",
-      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.16.3",
+      "sha256": "ed001b21c614ddbca74e91660ffa22e79d90856bff8fb4b50dac667eb206631b",
+      "version_header": "# Framework_MockTestOrchestrate v1.16.4",
+      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.16.4",
       "lines": 654,
-      "bytes": 57299
+      "bytes": 57315
     },
     "Framework_NotesAudit.md": {
       "sha256": "db6b17796fa13fa35be60244325627fe1314420a6d15d9a41142dcbca73b31be",
@@ -433,11 +433,11 @@
       "bytes": 69628
     },
     "blueprint_core.py": {
-      "sha256": "e9b37c694694b0e4e5170150c8c21b829f7d98623e1369d6a3a46af63c6432cb",
+      "sha256": "de2d6f01d9a588ad576afd4249c7dd2acd9382a0c70f9bf01855b7c8967c56da",
       "version_header": "\"\"\"",
       "end_sentinel": "    print(\"blueprint_core.py \u2014 shared allocation core. Run with --self-test.\")",
-      "lines": 38405,
-      "bytes": 2365261
+      "lines": 38662,
+      "bytes": 2384304
     },
     "paper_pipeline.py": {
       "sha256": "3ce329b9bf1b8af8f851e2a621536b36c66fcfd1f94c237ccfa86bad80b1ae69",
@@ -615,7 +615,7 @@
       "bytes": 140225
     },
     "SPEC_SECTIONS.json": {
-      "sha256": "5241bd37c77d856f4ac4060037e545b0265aa8fe9b5084b1cde38dcecf6b0aa8",
+      "sha256": "dbd4dfd5dba39bc299250e168b425a830371047f07d722c59b683ae3c3ed0083",
       "version_header": "{",
       "end_sentinel": "}",
       "lines": 9468,
@@ -650,11 +650,11 @@
       "bytes": 6432
     },
     "SPEC_HISTORY.md": {
-      "sha256": "f302fe41e509a257a8b6adae9fc495cebfac2010c6fb33066ccfdbb36b175911",
+      "sha256": "527713de72b75ed94e5615d642a200da46b82494ee4f13b8a3e271160cb05b3f",
       "version_header": "# SPEC_HISTORY v1.0 \u2014 per-spec version history, moved off the execution path",
       "end_sentinel": "```",
-      "lines": 8483,
-      "bytes": 646312
+      "lines": 8506,
+      "bytes": 647480
     },
     "CHEMISTRY_EXPLAIN_LEARNINGS_v1.md": {
       "sha256": "49f54bb81e320e2ef216bc78f2e28accd7d48182144ab65b565f82bda6b845bf",

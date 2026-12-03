@@ -1614,22 +1614,22 @@
       ]
     },
     "Framework_DeliveryFooter.md": {
-      "sha256": "d34e86eefe494d1562fffaca2467eeaaca6ad3ce20200c78b6319ef1215b7dce",
+      "sha256": "fa2cd8b82cf05439b3868676b719757caab43c23555f7a9b67f155080a7eb4f1",
       "lines": 1468,
-      "bytes": 93327,
-      "est_tokens": 40577,
+      "bytes": 93285,
+      "est_tokens": 40559,
       "view_calls": 6,
       "bash_calls": 4,
       "has_read_set": true,
-      "preamble_lines": 6,
-      "preamble_bytes": 392,
-      "reduced_bytes": 86180,
-      "reduced_est_tokens": 37470,
+      "preamble_lines": 5,
+      "preamble_bytes": 245,
+      "reduced_bytes": 86138,
+      "reduced_est_tokens": 37452,
       "reduced_bash_calls": 4,
       "final_only_ranges": [
         [
-          1007,
-          1099
+          1006,
+          1098
         ],
         [
           1296,
@@ -1649,273 +1649,273 @@
       "trigger_ranges": {
         "MockCreate": [
           [
-            206,
-            219
+            205,
+            218
           ],
           [
-            227,
-            238
+            226,
+            237
           ],
           [
-            239,
-            255
+            238,
+            254
           ],
           [
-            256,
-            274
+            255,
+            273
           ],
           [
-            275,
-            289
+            274,
+            288
           ],
           [
-            290,
-            306
+            289,
+            305
           ],
           [
-            307,
-            348
+            306,
+            347
           ],
           [
-            349,
-            381
+            348,
+            380
           ],
           [
-            382,
-            399
+            381,
+            398
           ],
           [
-            434,
-            466
+            433,
+            465
           ],
           [
-            467,
-            557
+            466,
+            556
           ],
           [
-            748,
-            759
+            747,
+            758
           ],
           [
-            760,
-            778
+            759,
+            777
           ],
           [
-            779,
-            793
+            778,
+            792
           ],
           [
-            794,
-            810
+            793,
+            809
           ],
           [
-            811,
-            823
+            810,
+            822
           ]
         ],
         "TestCreate": [
           [
-            206,
-            219
+            205,
+            218
           ],
           [
-            227,
-            238
+            226,
+            237
           ],
           [
-            239,
-            255
+            238,
+            254
           ],
           [
-            256,
-            274
+            255,
+            273
           ],
           [
-            275,
-            289
+            274,
+            288
           ],
           [
-            290,
-            306
+            289,
+            305
           ],
           [
-            307,
-            348
+            306,
+            347
           ],
           [
-            349,
-            381
+            348,
+            380
           ],
           [
-            382,
-            399
+            381,
+            398
           ],
           [
-            434,
-            466
+            433,
+            465
           ],
           [
-            467,
-            557
+            466,
+            556
           ],
           [
-            748,
-            759
+            747,
+            758
           ],
           [
-            760,
-            778
+            759,
+            777
           ],
           [
-            779,
-            793
+            778,
+            792
           ],
           [
-            794,
-            810
+            793,
+            809
           ],
           [
-            811,
-            823
+            810,
+            822
           ]
         ]
       },
       "feature_ranges": {},
       "role_ranges": {},
-      "final_read_bytes": 93327,
+      "final_read_bytes": 93285,
       "sections": [
         {
           "title": "## §1 — FOOTER TYPES",
-          "start": 7,
-          "end": 19,
+          "start": 6,
+          "end": 18,
           "lines": 13,
           "bytes": 670
         },
         {
           "title": "### F1 — Mid-step footer (amber/warning)",
-          "start": 20,
-          "end": 43,
+          "start": 19,
+          "end": 42,
           "lines": 24,
           "bytes": 980
         },
         {
           "title": "### F2 — Step-complete footer (green/success)",
-          "start": 44,
-          "end": 72,
+          "start": 43,
+          "end": 71,
           "lines": 29,
           "bytes": 1241
         },
         {
           "title": "## §2 — ACTION BADGES",
-          "start": 73,
-          "end": 78,
+          "start": 72,
+          "end": 77,
           "lines": 6,
           "bytes": 206
         },
         {
           "title": "### Badge types",
-          "start": 79,
-          "end": 102,
+          "start": 78,
+          "end": 101,
           "lines": 24,
           "bytes": 1150
         },
         {
           "title": "### Badge determination logic",
-          "start": 103,
-          "end": 177,
+          "start": 102,
+          "end": 176,
           "lines": 75,
           "bytes": 4067
         },
         {
           "title": "## §3 — PER-STEP DELIVERABLE REGISTRY",
-          "start": 178,
-          "end": 841,
+          "start": 177,
+          "end": 840,
           "lines": 664,
           "bytes": 44272
         },
         {
           "title": "## §4 — RENDERING CONTRACT",
-          "start": 842,
-          "end": 853,
+          "start": 841,
+          "end": 852,
           "lines": 12,
           "bytes": 655
         },
         {
           "title": "### §4-0 — Rendering rules (MANDATORY)",
-          "start": 854,
-          "end": 884,
+          "start": 853,
+          "end": 883,
           "lines": 31,
           "bytes": 1925
         },
         {
           "title": "### §4-1 — F2 step-complete footer (GREEN) — Markdown template",
-          "start": 885,
-          "end": 930,
+          "start": 884,
+          "end": 929,
           "lines": 46,
           "bytes": 1630
         },
         {
           "title": "### §4-2 — F1 mid-step footer (AMBER) — Markdown template",
-          "start": 931,
-          "end": 963,
+          "start": 930,
+          "end": 962,
           "lines": 33,
           "bytes": 896
         },
         {
           "title": "### §4-3 — Action badge text + icon",
-          "start": 964,
-          "end": 974,
+          "start": 963,
+          "end": 973,
           "lines": 11,
           "bytes": 379
         },
         {
           "title": "### §4-4 — Progress bars (deterministic — no guessing)",
-          "start": 975,
-          "end": 1006,
+          "start": 974,
+          "end": 1005,
           "lines": 32,
           "bytes": 1604
         },
         {
           "title": "## §5 — DECISION FLOWCHART",
-          "start": 1007,
-          "end": 1099,
+          "start": 1006,
+          "end": 1098,
           "lines": 93,
           "bytes": 5287
         },
         {
           "title": "## §LADDER — REPAIR-LADDER, DRAWING AND LEVEL DISCLOSURE (v1.37.0 — GAP-2026-11-02)",
-          "start": 1100,
-          "end": 1176,
+          "start": 1099,
+          "end": 1175,
           "lines": 77,
           "bytes": 5954
         },
         {
           "title": "## §LADDER-OP — DIFFICULTY INTEGRITY AND ORGANIC PARITY LINES (v1.45.0 — GAP-2026-11-10)",
-          "start": 1177,
-          "end": 1194,
+          "start": 1176,
+          "end": 1193,
           "lines": 18,
           "bytes": 1441
         },
         {
           "title": "## §LADDER-NF — NON-ORGANIC FIDELITY LINES (v1.46.0 — GAP-2026-11-11)",
-          "start": 1195,
-          "end": 1223,
+          "start": 1194,
+          "end": 1222,
           "lines": 29,
           "bytes": 3260
         },
         {
           "title": "## §2R — DIFFICULTY YARDSTICK LINES (v1.52.0 — Cluster R3; Create S13-2L.0, final_assembly.bv_r3_report)",
-          "start": 1224,
-          "end": 1247,
+          "start": 1223,
+          "end": 1246,
           "lines": 24,
           "bytes": 2536
         },
         {
           "title": "## §LADDER-BC — BATCH-COMPLETE LINES (v1.51.0 — GAP-2026-11-14-BATCH-COMPLETE; Create S0-BC)",
-          "start": 1248,
+          "start": 1247,
           "end": 1295,
-          "lines": 48,
-          "bytes": 5093
+          "lines": 49,
+          "bytes": 5198
         },
         {
           "title": "## §6 — NEXT-STEP REFERENCE TABLE",
@@ -3032,17 +3032,17 @@
       ]
     },
     "Framework_MockTestCreate.md": {
-      "sha256": "7c6c2ceea80d852a4997d6c998097b87c8a93305dc5c1f5c4170a27c303cfb09",
+      "sha256": "5f40db2e48ec0623b174c523e533b5e4318b16028fbeb55d2c6a74f77a1d8875",
       "lines": 15809,
-      "bytes": 1117048,
-      "est_tokens": 485674,
+      "bytes": 1116980,
+      "est_tokens": 485644,
       "view_calls": 70,
       "bash_calls": 40,
       "has_read_set": true,
       "preamble_lines": 155,
-      "preamble_bytes": 10964,
-      "reduced_bytes": 608396,
-      "reduced_est_tokens": 264520,
+      "preamble_bytes": 10875,
+      "reduced_bytes": 608328,
+      "reduced_est_tokens": 264491,
       "reduced_bash_calls": 22,
       "final_only_ranges": [
         [
@@ -3552,7 +3552,7 @@
         ]
       },
       "role_ranges": {},
-      "final_read_bytes": 645504,
+      "final_read_bytes": 645436,
       "sections": [
         {
           "title": "## S0-OP — ORGANIC PARITY + DIFFICULTY INTEGRITY (v6.0 — GAP-2026-11-10-ORGANIC-QUESTION-PARITY + GAP-2026-11-10-DIFFICULTY-INTEGRITY; binding on EVERY paper of EVERY exam)",
@@ -4042,7 +4042,7 @@
           "start": 4920,
           "end": 5529,
           "lines": 610,
-          "bytes": 52620
+          "bytes": 52641
         },
         {
           "title": "## S4-8 — Cross-batch persistence",
@@ -5499,17 +5499,17 @@
       ]
     },
     "Framework_MockTestOrchestrate.md": {
-      "sha256": "5ba3431d5fbed4a218b42207440eea7b542ad6964a5b8513af2d3659a276e831",
+      "sha256": "ed001b21c614ddbca74e91660ffa22e79d90856bff8fb4b50dac667eb206631b",
       "lines": 655,
-      "bytes": 57299,
-      "est_tokens": 24913,
+      "bytes": 57315,
+      "est_tokens": 24920,
       "view_calls": 4,
       "bash_calls": 3,
       "has_read_set": false,
-      "preamble_lines": 12,
-      "preamble_bytes": 1177,
-      "reduced_bytes": 57299,
-      "reduced_est_tokens": 24913,
+      "preamble_lines": 11,
+      "preamble_bytes": 1048,
+      "reduced_bytes": 57315,
+      "reduced_est_tokens": 24920,
       "reduced_bash_calls": 3,
       "final_only_ranges": [],
       "final_only_titles": [],
@@ -5524,60 +5524,60 @@
       "role_ranges": {
         "session": [
           [
-            39,
+            38,
             355
           ]
         ],
         "standby": [
           [
-            39,
+            38,
             355
           ]
         ]
       },
-      "final_read_bytes": 57299,
+      "final_read_bytes": 57315,
       "sections": [
         {
           "title": "## O0-1 — Why this spec exists",
-          "start": 13,
-          "end": 26,
+          "start": 12,
+          "end": 25,
           "lines": 14,
           "bytes": 1182
         },
         {
           "title": "## O0-2 — Scope, precedence and names",
-          "start": 27,
-          "end": 38,
+          "start": 26,
+          "end": 37,
           "lines": 12,
           "bytes": 912
         },
         {
           "title": "## O1-1 — Which mode this chat is in (decided once per run)",
-          "start": 39,
-          "end": 53,
+          "start": 38,
+          "end": 52,
           "lines": 15,
           "bytes": 1146
         },
         {
           "title": "## O2-1 — PART A: ORCHESTRATOR LAW — what the orchestrator reads and does",
-          "start": 54,
-          "end": 80,
+          "start": 53,
+          "end": 79,
           "lines": 27,
           "bytes": 2347
         },
         {
           "title": "## O2-2 — Starting a worker",
-          "start": 81,
-          "end": 108,
+          "start": 80,
+          "end": 107,
           "lines": 28,
           "bytes": 2260
         },
         {
           "title": "## O2-3 — Acting on a worker report",
-          "start": 109,
+          "start": 108,
           "end": 220,
-          "lines": 112,
-          "bytes": 11423
+          "lines": 113,
+          "bytes": 11568
         },
         {
           "title": "## O2-4 — Delivery failure",
