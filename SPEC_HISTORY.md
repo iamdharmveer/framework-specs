@@ -2280,6 +2280,13 @@ Entry v2.60.0 moved at framework release 2026.11.08 (GAP-2026-11-07-ORGANIC-DIFF
 
 ## Framework_MockTestCreate.md
 
+Entry v8.16 moved at framework release 2026.12.12 R1 (GAP-2026-12-03-R1-PLAN rev 7; v8.17 supersedes).
+
+```
+# v8.16 — 2026-12-02 — release 2026.12.11 R0.5c: STEP A2 summary lists best-version restores. Entry v8.15 moved to
+#   SPEC_HISTORY.md.
+```
+
 Entry v8.15 moved at framework release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1; v8.16 supersedes).
 
 ```
@@ -8332,6 +8339,20 @@ TRANSITION_DECLARATION_FIELDS = (
 ```
 
 ## Framework_MockTestOrchestrate.md
+
+Entries v1.16.0 .. v1.16.4 moved at framework release 2026.12.12 R1 (GAP-2026-12-03-R1-PLAN rev 7; v1.17.0 supersedes).
+
+```
+# v1.16.4 — 2026-12-02 — release 2026.12.11 R0.5c: `worker=<W>` never repeats an old total. Entry v1.16.3 moved to
+#   SPEC_HISTORY.md.
+# v1.16.1 — 2026-11-27 — release 2026.12.05 (GAP-2026-11-27-ATTACHMENT-INPUT-LANE): O3-1 wording — worker inputs are read from /tmp/fw_inputs. Wording only.
+# v1.16.0 — 2026-11-23 — GAP-2026-11-23-TOKEN-TELEMETRY, Phase 1C (release 2026.12.03) — LEAN SAFETY FALLBACK (O2-3):
+#   a job started as a lean type that ends without its result line for a reason that is not a usage / quota / rate
+#   limit is reported with `bootstrap.py --lean-failure`; at the second such failure of a run the lean types are
+#   DROPPED for that run (recorded `--lean-agents no`, a `lean_fallback` USAGE event) and every later job starts as the
+#   general-purpose type. A listed-but-broken mtc-agents plugin can no longer hold a paper at NO-MODEL. No gate, job
+#   count, round, ladder, model, read or deliverable changed. Entries v1.10.1 .. v1.15.0 moved to SPEC_HISTORY.md.
+```
 
 Entry v1.16.3 moved at framework release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1; v1.16.4 supersedes).
 

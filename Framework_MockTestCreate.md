@@ -1,6 +1,6 @@
-# Framework_MockTestCreate v8.16
-# v8.16 — 2026-12-02 — release 2026.12.11 R0.5c: STEP A2 summary lists best-version restores. Entry v8.15 moved to
-#   SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.17
+# v8.17 — 2026-12-03 — release 2026.12.12 R1: S-1 settle rung, R1-1 shallow FIX, S-2 group adjudication. Entry v8.16
+#   moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -703,7 +703,9 @@
          version once; else the reviewed text is kept WITH its figure, 'disclosed', AMBER 'fallback_figure_kept' (its
          figure record is put back). Bounded: it always ends settled / disclosed.
          A level miss alone settles at its
-         measured band after rung 2 (disclosed) and never takes rung 3; a within-paper repeat / key leak alone is
+         measured band after rung 2 — after rung 1 for a top-band slot one band short (bc.bc_level_settle_rung) —
+         (disclosed) and never takes rung 3; a top-band first draft whose only findings are computed shallowness gets
+         ONE FIX that keeps rung 0 (bc.bc_shallow_fix_ok); a within-paper repeat / key leak alone is
          disclosed after rung 2. Each rung's new text is checked by three fresh reviewers in the next round of the SAME
          batch. Linked groups: a member climbs inside its group; when two or more members of one group reach rung 2
          the whole group is replaced together. TERMINAL (R5b): deliver the last reviewed version whose key the
@@ -728,7 +730,7 @@
          decision uses the author and every returned reviewer answer.
     LAW-BC-4 ADJUDICATION (R1). Any disagreement about the answer — a solver who differs, a decisive assumption, a
          second defensible option, a 'low' confidence, a 'contested' selectivity — goes to ONE fresh adjudicator (job
-         folder `<q>_adj`, a fresh context, its model as Orchestrate O2-2 says) BEFORE any rewrite. It sees the question as a
+         folder `<q>_adj`; 2+ in a round share `g<k>_adj` jobs, each judged alone — bc.bc_adjudicator_groups; a fresh context, its model as Orchestrate O2-2 says) BEFORE any rewrite. It sees the question as a
          candidate sees it with its proven structure text, the author's key and solution (concept_map[q].author_moves),
          and each solver's answer, moves and assumptions (Solver A/B/C) — never the band, the plan or the difficulty.
          Its verdict (bc.bc_key_decision): `author_correct` (single answer, confidence not low) -> key settled
@@ -5359,7 +5361,7 @@ action: the same paper, the same two files, the same "continue".
            'fallback' writes a TEXT question. Every path below is the existing bounded ladder: no new
            stop, no new loop. Run it after STEP B,
            and again after each GRADE RETURNED and after each text the ladder writes, until it prints `STEP A2: DONE`:
-             JOBS OUT  -> reviewer folders (`.../reviewer_k[_p<i>]`) and adjudicator folders (`.../q<n>_adj`); a folder
+             JOBS OUT  -> reviewer folders (`.../reviewer_k[_p<i>]`) and adjudicator folders (`.../q<n>_adj`, `.../g<k>_adj`); a folder
                           ending in `_switch` re-asks a role that returned nothing (a fresh context). WORKER MODE: prove
                           retention `--when handover`, run `bootstrap.py --checkpoint make` (BV-8), report GRADE_REQUEST
                           with --review-parts = the printed job folders and end the turn (Framework_MockTestOrchestrate
@@ -5381,7 +5383,8 @@ action: the same paper, the same two files, the same "continue".
                           a fallback that still carries a figure gets this order again with problems ['figure'] — delete
                           its figure_files / figure_dicts and every mention of the figure, re-render its block, at most
                           bc.BC_FALLBACK_FIGURE_ORDERS times, then the engine decides it: R5b or kept + disclosed); 'reasons',
-                          'solvers' (their own moves) and 'adjudicator' say why. v8.8 (G12): when
+                          'solvers' (their own moves) and 'adjudicator' say why; v8.17: 'shortcuts' name a shortcut a
+                          solver took (close each) and 'never' binds every rewrite. v8.8 (G12): when
                           climb_brief['level']['apply_lever'] is present ({'id', 'text'} — one lever of the item's
                           subject family it has not used yet, bc.lever_to_apply), the rewrite applies THAT lever to the
                           deciding step and keeps the slot's planned ask format (EC-15); climb_brief['level']['levers'] lists
@@ -15725,7 +15728,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.16
+# END OF Framework_MockTestCreate v8.17
 # Version: 5.8 | Date: 2026-07-04
 # (Full per-version rationale was RELOCATED 2026-07-31 to CHANGELOG.md, section
 #  'ARCHIVE — Framework_MockTestCreate' — that archive is authoritative for history.

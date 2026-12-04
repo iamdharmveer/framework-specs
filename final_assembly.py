@@ -18,6 +18,14 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.34.0 — GAP-2026-12-03-R1-PLAN rev 7 (release 2026.12.12 R1). S-2 (P1b of 2026.11.17): two or more disputed
+      questions in one round share adjudicator jobs 'g<K>_adj' (bc.bc_adjudicator_groups: ceil(n / 4) jobs of 2-4
+      questions; ONE dispute keeps today's 'q<N>_adj' job byte for byte; a no_result re-ask always goes alone as
+      'q<N>_adj_switch'); each question's verdict is taken only under its own q and packet sha
+      (bc.bc_split_group_adjudication; notes in bv.adj_group_notes); the wave cap counts adjudicator JOBS. Each
+      question's figures go in its own sub-folder. _r1_fa_self_test. No new stop, round or loop (asks per question,
+      BC_ROLE_ASKS).
+
     v1.33.0 — GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2 (release 2026.12.10 R0.5b). B-4 (OD-B-5): the top-band content
       floor is no longer a pre-review gap — bv_r3_floor_advice logs it once per rung in bv.floor_advice (advice; the
       author packet still shows the floor). B-6 (OD-B-7): _bc_render_shas(entry, home) finds a figure path recorded
@@ -2329,12 +2337,12 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
     """THE in-batch step of Create S4-7 STEP A2 (S0-BC, GAP-2026-11-14-BATCH-COMPLETE), for the CURRENT batch of paper
     <exam> M<n>. v1.22: every question of the batch is SETTLED or DISCLOSED here (LAW-BC-1) through one bounded ladder
     (bc.bc_apply): three reviewers count as solvers, a disputed answer goes to ONE fresh adjudicator (job folder
-    '<q>_adj'), a re-key keeps the question, rung 1 FIX -> rung 2 REPLACE -> rung 3 FALLBACK -> R5b / the terminal.
+    '<q>_adj'; v1.34.0: 2+ disputed in a round share 'g<k>_adj' jobs), a re-key keeps the question, rung 1 FIX -> rung 2 REPLACE -> rung 3 FALLBACK -> R5b / the terminal.
     Idempotent and resume-safe: (1) collects every outstanding job whose sub-agent returned REVIEW DONE / ADJUDICATE
     DONE (lines in <home>/<exam>_M<n>_bv/returned.txt: '<job_dir> <reply line>'); (2) runs the within-paper checks
     (bc.intra_paper_duplicates / bc.key_leak_check over every question up to this batch); (3) decides every question
     (bc.bc_apply) and keeps the state in batch_state['bv']['items']; (4) writes the jobs still needed (reviewer jobs
-    split per SESSION_BUDGET.json review_qs_per_job; one adjudicator job per disputed question; a re-ask goes to a
+    split per SESSION_BUDGET.json review_qs_per_job; adjudicator jobs per bc.bc_adjudicator_groups; a re-ask goes to a
     '_switch' folder — another model). A question of an EARLIER batch that is not settled (a paper begun on an earlier
     release — key_chain, unlabelled, carried — or one bc_reopen named) joins this batch's work. Nothing is carried:
     INFRA-CARRY, unmeasured and key_chain do not exist after DONE. final=True: the SETTLEMENT BATCH 'S' of a migrating
@@ -2499,6 +2507,23 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                                                      tasks_by_q=(_j.get('tasks') or {}) if _j.get('r3') else None)
                 for _q2, _rr in _split.items():
                     _res_bv.setdefault(_q2, {}).update(_rr)
+            continue
+        if _role_j == 'adjudicator' and _j.get('group'):
+            # R1 S-2: a group job — each question's row is taken only under its own q and its own packet sha; a
+            # question without a valid row is re-asked ALONE next round (no_result); nothing else waits for it
+            if _line.startswith('ADJUDICATE DONE') and os.path.exists(_rp):
+                try:
+                    _ra = json.load(open(_rp, encoding='utf-8'))
+                except (OSError, ValueError):
+                    _ra = None
+                _rows, _gnotes = bc.bc_split_group_adjudication(_ra, _j.get('item_sha') or {})
+                for _q2, _row in _rows.items():
+                    _res_bv.setdefault(str(_q2), {})['adjudicator'] = {'result': _row,
+                                                                      'sha256': (_j.get('item_sha') or {}).get(_q2),
+                                                                      'context': 'fresh'}
+                if _gnotes:
+                    _st_bv.setdefault('adj_group_notes', []).append({'dir': os.path.basename(_j['dir']),
+                                                                     'round': _st_bv.get('round'), 'notes': _gnotes[:8]})
             continue
         if _role_j == 'adjudicator':
             if _line.startswith('ADJUDICATE DONE') and os.path.exists(_rp):
@@ -2848,6 +2873,12 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
             _st_bv.setdefault('packet_missing', []).append({'q': _qq, 'file': os.path.basename(str(_f)),
                                                             'round': _st_bv.get('round')})
         return None
+    # R1 S-2: the round's adjudicator jobs, decided before the reviewer jobs are sized (one wave counts JOBS, not questions)
+    _adj_single, _adj_grp = [], []
+    for _q in _adj_q:
+        (_adj_single if (_ask_reason(_q, 'adjudicator') == 'no_result' or len(_adj_q) < 2) else _adj_grp).append(_q)
+    _adj_groups = [g for g in bc.bc_adjudicator_groups(_adj_grp) if len(g) >= 2]
+    _adj_single += [q for g in bc.bc_adjudicator_groups(_adj_grp) if len(g) < 2 for q in g]
     if _needs_bv:
         _bg_bv = bc.bv_band_guide(_ru_bv, _labs_bv) if not _r3_bv else {}
         _anc_bv = {q: bc.bv_anchors(_bank_bv, _ru_bv, (_cm_bv[q] or {}).get('subtopic_id'),
@@ -2874,7 +2905,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                         _tasks_bv[(_q4, _k4)] = _tk4
         _qpj = bv_review_qs_per_job(home)
         # v1.23 (P1): the round's reviewer jobs + adjudicator jobs fit in ONE wave of parallel_jobs_max
-        _mjr = bc.bv_round_job_caps(bv_budget_value('parallel_jobs_max', 6), len(_adj_q))
+        _mjr = bc.bv_round_job_caps(bv_budget_value('parallel_jobs_max', 6), len(_adj_single) + len(_adj_groups))   # R1 S-2: jobs
         for _jb in bc.bv_reviewer_jobs(_needs_bv, _cm_bv, _anc_bv, _labs_bv, _bg_bv, qs_per_job=_qpj,
                                        max_jobs_per_reviewer=_mjr):
             _kk0 = _jb['role'].rsplit('_', 1)[-1]
@@ -2924,18 +2955,29 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                         _ak = _asked_all.setdefault(_q3, {})
                         _ak[_rl] = int(_ak.get(_rl) or 0) + 1
                         _note_ask(_q3, _rl)
-    for _q in _adj_q:
+    # R1 S-2 (GAP-2026-12-03-R1-PLAN rev 7; P1b of 2026.11.17): ONE disputed question -> today's single job, byte for
+    # byte; 2+ -> ceil(n / BC_ADJ_PER_JOB) group jobs 'g<K>_adj' (the '_adj' suffix keeps Orchestrate O2-3's type
+    # choice). A question re-asked because its last ask returned no usable verdict (no_result) always goes ALONE.
+
+    def _adj_one(_q):
         _bvq = _st_bv['items'].get(_q) or {}
         _sv = [(_bvq.get('solvers') or {}).get(r) for r in bc.BV_ROLES_SOLVE if isinstance((_bvq.get('solvers') or {}).get(r), dict)]
-        _aj = bc.bc_adjudicator_job(_q, _cm_bv[_q], _ans_bv.get(_q), _sv, _labs_bv,
-                                    claims=_bvq.get('claims_pending'))   # release 2026.11.24 (C1)
-        _wa = _ask_reason(_q, 'adjudicator')                 # R0.5a T3
-        _reask = _wa == 'no_result'
-        try:                                                # R0.5a T5
+        return bc.bc_adjudicator_job(_q, _cm_bv[_q], _ans_bv.get(_q), _sv, _labs_bv,
+                                     claims=_bvq.get('claims_pending'))   # release 2026.11.24 (C1)
+
+    def _adj_count(_q, _wa):
+        try:                                            # R0.5a T5
             _arc = _st_bv.setdefault('ask_reasons', {})
             _arc[_wa] = int(_arc.get(_wa) or 0) + 1
-        except Exception as _tle:                           # noqa: BLE001
+        except Exception as _tle:                       # noqa: BLE001
             _say(f"TELEMETRY: ask_reasons not recorded ({type(_tle).__name__})")
+        _ak = _asked_all.setdefault(_q, {})
+        _ak['adjudicator'] = int(_ak.get('adjudicator') or 0) + 1
+        _note_ask(_q, 'adjudicator')
+    for _q in _adj_single:
+        _aj = _adj_one(_q)
+        _wa = _ask_reason(_q, 'adjudicator')                 # R0.5a T3
+        _reask = _wa == 'no_result'
         _d = os.path.join(_root_bv, f"b{_bp_bv['batch_id']}", _rlabel, f'q{_q}_adj') + ('_switch' if _reask else '')
         os.makedirs(_d, exist_ok=True)
         _pk = json.loads(json.dumps(_aj['packet'], default=str))
@@ -2949,9 +2991,37 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
         except OSError as _tle:
             _say(f"TELEMETRY: ASK_REASON.txt not written ({_tle})")
         _new_jobs.append({'role': 'adjudicator', 'q': _q, 'qs': [_q], 'dir': _d, 'sha256': _sha, 'reasons': {_q: {'adjudicator': _wa}}})
-        _ak = _asked_all.setdefault(_q, {})
-        _ak['adjudicator'] = int(_ak.get('adjudicator') or 0) + 1
-        _note_ask(_q, 'adjudicator')
+        _adj_count(_q, _wa)
+    for _gi, _gq in enumerate(_adj_groups, 1):
+        _d = os.path.join(_root_bv, f"b{_bp_bv['batch_id']}", _rlabel, f'g{_gi}_adj')
+        os.makedirs(_d, exist_ok=True)
+        _items, _ish, _gw = [], {}, {}
+        for _q in _gq:
+            _aj = _adj_one(_q)
+            _wa = _ask_reason(_q, 'adjudicator')
+            _pk = json.loads(json.dumps(_aj['packet'], default=str))
+            if _pk.get('item', {}).get('figure_files'):
+                _dq = os.path.join(_d, f'q{_q}')            # each question's own figures in its own sub-folder
+                os.makedirs(_dq, exist_ok=True)
+                _pk['item']['figure_files'] = [x for x in (_copy_into(_dq, f, _q) for f in _pk['item']['figure_files']) if x]
+            # the question's OWN packet sha, computed exactly as a single job's — its verdict is bound to this text
+            _ish[_q] = hashlib.sha256(json.dumps(_pk, sort_keys=True, default=str, ensure_ascii=False).encode('utf-8')).hexdigest()
+            _items.append({'q': _q, 'packet': _pk, 'sha256': _ish[_q]})
+            _gw[_q] = _wa
+        _gj = bc.bc_adjudicator_group_job(_items, name=f'g{_gi}_adj')
+        _gpk = json.loads(json.dumps(_gj['packet'], default=str))
+        _sha = hashlib.sha256(json.dumps(_gpk, sort_keys=True, default=str, ensure_ascii=False).encode('utf-8')).hexdigest()
+        json.dump(_gpk, open(os.path.join(_d, 'packet.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        open(os.path.join(_d, 'JOB_BRIEF.txt'), 'w', encoding='utf-8').write(_gj['brief'].replace('<JOB_DIR>', _d))
+        try:
+            open(os.path.join(_d, 'ASK_REASON.txt'), 'w', encoding='utf-8').write(
+                ''.join(f"Q{_q} adjudicator {_gw[_q]}\n" for _q in _gq))
+        except OSError as _tle:
+            _say(f"TELEMETRY: ASK_REASON.txt not written ({_tle})")
+        _new_jobs.append({'role': 'adjudicator', 'q': _gq[0], 'qs': list(_gq), 'dir': _d, 'sha256': _sha, 'group': True,
+                          'item_sha': dict(_ish), 'reasons': {_q: {'adjudicator': _gw[_q]} for _q in _gq}})
+        for _q in _gq:
+            _adj_count(_q, _gw[_q])
     for _j in _st_bv.get('jobs') or []:
         _j['done'] = True
     try:                                                # R0.5a T5: the replaced round's jobs are kept (report only)
@@ -4121,6 +4191,102 @@ def _rpar_fa_self_test(check):
         check('rpar_a3_compare_fail_closed', a3_compare({'paras': ['q.1 x']}, {'stem_text': 'x'})[0] is False)
     finally:
         globals()['a3_expected'] = _orig
+
+
+def _r1_fa_self_test(check):
+    """Release 2026.12.12 R1 S-2 (GAP-2026-12-03-R1-PLAN rev 7) — 2+ disputed questions share 'g<K>_adj' jobs; each
+    verdict is taken under its own q and packet sha; a question without a valid row is re-asked ALONE (_switch)."""
+    import tempfile as _tf, os as _os, json as _js
+    L = ['Easy', 'Medium', 'Hard']
+
+    def _rev(_d, ans):
+        _it = {}
+        for _x in _js.load(open(_os.path.join(_d, 'packet.json')))['items']:
+            _it[_x['q']] = {'band': 'Medium', 'answer': ans, 'confidence': 'high', 'assumptions': [],
+                            'single_answer': 'yes', 'leak_or_paraphrase': 'none',
+                            'distractor_existence_and_class': 'ok', 'consistency_and_names': 'ok',
+                            'selectivity_basis': 'clean', 'moves': ['m'], 'decisions': 1, 'rationale': 'r'}
+        _js.dump({'items': _it}, open(_os.path.join(_d, 'result.json'), 'w'))
+    # a whole group job that fails: every one of its questions is re-asked alone (no_result) — never a wait
+    with _tf.TemporaryDirectory() as _h:
+        _cm = {str(i): {'stem_text': f'Compute the yield of reaction number {i} in the scheme here',
+                        'option_texts': ['1', '2', '3', '4'], 'subtopic_id': f'A.b{i}', 'qtype': 'mcq'} for i in (1, 2)}
+        _js.dump({'concept_map': _cm, 'answers': {q: 1 for q in _cm}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 2}], 'current_batch': 1, 'difficulty_labels': L,
+                  'difficulty_plan_target': {q: 'Medium' for q in _cm}}, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        for _d in _r1['jobs']:
+            _rev(_d, 2)
+        open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'a').write(
+            '\n'.join(_d + ' REVIEW DONE' for _d in _r1['jobs']) + '\n')
+        _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'a').write(
+            '\n'.join(_d + ' ADJUDICATE FAILED tool error' for _d in _r2['jobs']) + '\n')
+        _r3 = bv_batch_step('EX', 1, home=_h, echo=False)
+        check('r1_s2_failed_group_job_every_question_alone',
+              sorted(_d.rsplit('/', 1)[-1] for _d in _r2['jobs']) == ['g1_adj']
+              and sorted(_d.rsplit('/', 1)[-1] for _d in (_r3.get('jobs') or [])) == ['q1_adj_switch', 'q2_adj_switch'])
+    for _n, _want in ((3, ['g1_adj']), (5, ['g1_adj', 'g2_adj']), (1, ['q1_adj'])):
+        with _tf.TemporaryDirectory() as _h:
+            _cm = {str(i): {'stem_text': f'Compute the yield of reaction number {i} in the scheme here',
+                            'option_texts': ['1', '2', '3', '4'], 'subtopic_id': f'A.b{i}', 'qtype': 'mcq'}
+                   for i in range(1, _n + 1)}
+            _js.dump({'concept_map': _cm, 'answers': {q: 1 for q in _cm}},
+                     open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+            _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': _n}], 'current_batch': 1,
+                      'difficulty_labels': L, 'difficulty_plan_target': {q: 'Medium' for q in _cm}},
+                     open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+            _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+            _ln = []
+            for _d in _r1['jobs']:
+                _rev(_d, 2)                                     # every solver disagrees with the author's key
+                _ln.append(_d + ' REVIEW DONE')
+            open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'a').write('\n'.join(_ln) + '\n')
+            _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+            _names = sorted(_d.rsplit('/', 1)[-1] for _d in _r2['jobs'])
+            check(f'r1_s2_{_n}_disputes_jobs', _names == _want)
+            if _n == 1:
+                _pk1 = _js.load(open(_os.path.join(_r2['jobs'][0], 'packet.json')))
+                _br1 = open(_os.path.join(_r2['jobs'][0], 'JOB_BRIEF.txt')).read()
+                check('r1_s2_one_dispute_is_todays_job', 'item' in _pk1 and 'items' not in _pk1
+                      and _br1.startswith('You are a FRESH ADJUDICATOR for ONE exam question'))
+                continue
+            _b2 = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']
+            _gj = [j for j in _b2['jobs'] if j.get('group')]
+            _all = sorted(q for j in _gj for q in j['qs'])
+            check(f'r1_s2_{_n}_every_dispute_in_one_group_once', _all == sorted(_cm) and all(len(j['qs']) >= 2 for j in _gj)
+                  and all(set(j['item_sha']) == set(j['qs']) for j in _gj))
+            _g0 = _gj[0]
+            _pk = _js.load(open(_os.path.join(_g0['dir'], 'packet.json')))
+            _br = open(_os.path.join(_g0['dir'], 'JOB_BRIEF.txt')).read()
+            check(f'r1_s2_{_n}_group_packet_and_brief', [x['q'] for x in _pk['items']] == _g0['qs']
+                  and all(x['packet_sha256'] == _g0['item_sha'][x['q']] for x in _pk['items'])
+                  and 'ON ITS OWN' in _br and _g0['dir'] in _br and 'packet_sha256' in _br)
+            # verdict rows: the first question's row carries a WRONG sha -> rejected; a duplicate row is ignored
+            _lr = []
+            for _j in _gj:
+                _rows = []
+                for _x in _js.load(open(_os.path.join(_j['dir'], 'packet.json')))['items']:
+                    _row = {'q': _x['q'], 'packet_sha256': _x['packet_sha256'], 'verdict': 'solver_correct',
+                            'correct_answer': 2, 'single_answer': 'yes', 'missing_condition': '', 'reason': 'r',
+                            'confidence': 'high'}
+                    if _x['q'] == '1':
+                        _row['packet_sha256'] = 'not-this-text'
+                    _rows.append(_row)
+                _rows.append(dict(_rows[-1], verdict='author_correct', correct_answer=1))     # duplicate: ignored
+                _js.dump({'results': _rows}, open(_os.path.join(_j['dir'], 'result.json'), 'w'))
+                _lr.append(_j['dir'] + ' ADJUDICATE DONE')
+            open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'a').write('\n'.join(_lr) + '\n')
+            _r3 = bv_batch_step('EX', 1, home=_h, echo=False)
+            _b3 = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']
+            _n3 = sorted(_d.rsplit('/', 1)[-1] for _d in (_r3.get('jobs') or []))
+            _dec = {q: ((_b3['items'].get(q) or {}).get('adj') or {}).get('verdict') for q in _cm}
+            check(f'r1_s2_{_n}_rows_bound_to_q_and_sha', _dec.get('1') is None
+                  and all(_dec.get(q) == 'solver_correct' for q in _cm if q != '1')
+                  and any('packet_sha256 does not match' in x for nn in _b3.get('adj_group_notes') or [] for x in nn['notes'])
+                  and any('duplicate row' in x for nn in _b3.get('adj_group_notes') or [] for x in nn['notes']))
+            check(f'r1_s2_{_n}_missing_row_reasked_alone', 'q1_adj_switch' in _n3
+                  and not any(x.startswith('g') and x.endswith('_adj') for x in _n3))
 
 
 def _r05b_fa_self_test(check):
@@ -6924,6 +7090,7 @@ def self_test():
     _rpar_fa_self_test(check)                # release 2026.12.04 — GAP-2026-11-26-RENDER-PARITY (STEP A2 / A3)
     _r05a_fa_self_test(check)                # release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1)
     _r05b_fa_self_test(check)                # release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2)
+    _r1_fa_self_test(check)                  # release 2026.12.12 R1 S-2 (GAP-2026-12-03-R1-PLAN rev 7)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))

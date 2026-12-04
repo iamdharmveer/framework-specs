@@ -42,6 +42,18 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.19 (2026-12-03) — GAP-2026-12-03-R1-PLAN rev 7 (release 2026.12.12 R1). F-1: a new text drops the replaced
+      text's claims / claims_pending / adj_why (they raised false AMBER lines). F-2: R5b 'keep this version' keeps the
+      version's own certification (bc_restore_cert; was always 'disclosed'). S-1: NEW BC_LEVEL_ONLY_SETTLE_RUNG = 1 /
+      bc_level_settle_rung — a level-only miss of a TOP-band slot measured ONE band below it settles after rung 1 (3
+      benches: REPLACE never raised such a text, 0 of 33); Medium slots, two bands short, 2-band ladders, counted mode
+      and stimulus-group members keep rung 2; bc_next_rung(settle_rung=) defaults to today; B-2 still compares
+      versions. R1-1: NEW bc_shallow_fix_ok / R1_SHALLOW_FIX — a top-band rung-0 text whose only findings are the
+      computed shallowness lines round 1 already reports (PRECHECK (top band) / D-GIVEAWAY (computed), 2 of 3 solvers)
+      gets today's FIX brief once without spending rung 1 (shallow_fix_used, never reset). R1-2: R1_CHAIN_FIRST in the
+      top-band author packet. R1-3: climb_brief 'shortcuts' (bc_shortcut_notes, any solver, in words) and 'never'
+      (R1_NEVER_STATE_STEP). S-2: BC_ADJ_PER_JOB, BV_BRIEF_ADJUDICATOR_GROUP, bc_adjudicator_groups,
+      bc_adjudicator_group_job, bc_split_group_adjudication. _r1_self_test. No new hard stop, round or loop.
     v2.18 (2026-12-02) — GAP-2026-12-02-R05B-BENCH rev 1 (release 2026.12.11 R0.5c). D-1: a restore (B-2 or R5b) puts
       back the restored version's OWN adjudication (bvs.adj; before, the replaced text's adjudication stayed, so its
       verdict, claims and reasons were applied to the restored text and re-written into that version's record), clears
@@ -10512,6 +10524,190 @@ def _r05a_self_test(check):
 
 
 
+def _r1_self_test(check):
+    """Release 2026.12.12 R1 (GAP-2026-12-03-R1-PLAN rev 7) — F-1 claims reset, F-2 keep-this-version certification,
+    S-1 level-only settle rung, R1-1 rung-free FIX of a shallow first draft, R1-2 / R1-3 brief text."""
+    import copy as _cp7
+    import re as _re7
+    L3, C3 = ['Easy', 'Medium', 'Hard'], [0.4, 0.75]
+
+    def PL(kind):
+        if kind == 'M':
+            return {'valid': True, 'rule': 'far', 'below_wins': 1, 'below_n': 2, 'median_wins': 0, 'median_n': 2,
+                    'upper_wins': 0, 'upper_n': 0, 'p_new': 0.57, 'bracket': [0.45, 0.7], 'cuts': C3}
+        return {'valid': True, 'rule': 'far', 'below_wins': 0, 'below_n': 2, 'median_wins': 0, 'median_n': 2,
+                'upper_wins': 0, 'upper_n': 0, 'p_new': 0.2, 'bracket': [0.03, 0.38], 'cuts': C3}
+
+    def RR(kind, call, shallow=False):
+        out = {}
+        for k in (1, 2, 3):
+            out[f'grader_{k}'] = {'result': {'band': call, 'band_call': call, 'placement': PL(kind), 'decisions': 3,
+                                             'rationale': 'ok', 'class': 'c', 'computation_generic': False,
+                                             'concept': 'c'}, 'sha256': f'g{k}', 'context': 'fresh'}
+            out[f'solver_{k}'] = {'result': dict({'answer': 2, 'confidence': 'high', 'defects': []},
+                                                 **({'settled_by_one_fact': True} if shallow else {})),
+                                  'sha256': f's{k}', 'context': 'fresh'}
+        return out
+    _it = {'q': '5', 'stem_text': 'Which product? v0', 'option_texts': ['a', 'b', 'c', 'd'], 'qtype': 'mcq',
+           'answer': 2, 'difficulty_mode': 'ladder'}
+
+    def _st(e, res=None, slot='Hard', left=8):
+        return bc_apply(e, slot, L3, {}, 2, results=res, rounds_left=left)
+
+    def _first(e, kind, call, shallow=False, slot='Hard'):
+        r = _st(e, slot=slot)
+        return _st(r['entry'], RR(kind, call, shallow), slot=slot)
+    # ── S-1: the settle rung ──
+    check('r1_s1_settle_rung', bc_level_settle_rung(['level'], 'Hard', 'Medium', L3) == 1
+          and bc_level_settle_rung(['level'], 'Hard', 'Easy', L3) == 2
+          and bc_level_settle_rung(['level'], 'Medium', 'Medium', L3) == 2
+          and bc_level_settle_rung(['level'], 'Medium', 'Easy', L3) == 2
+          and bc_level_settle_rung(['level', 'repeat'], 'Hard', 'Medium', L3) == 2
+          and bc_level_settle_rung(['level', 'finding'], 'Hard', 'Medium', L3) == 2
+          and bc_level_settle_rung(['level'], 'Hard', 'Easy', ['Easy', 'Hard']) == 2
+          and bc_level_settle_rung(['level'], 'Hard', 'Medium', L3, stimulus_member=True) == 2
+          and bc_level_settle_rung(['level'], 'VeryHard', 'Hard', L3 + ['VeryHard']) == 1
+          and bc_level_settle_rung(['level'], 'VeryHard', 'Medium', L3 + ['VeryHard']) == 2
+          and bc_level_settle_rung(['level'], 'Hard', None, L3) == 2
+          and bc_level_settle_rung(['level'], 'Hard', 'Medium', None) == 2
+          and bc_level_settle_rung(None, None, None, None) == 2)
+    check('r1_s1_next_rung_default_unchanged', bc_next_rung(1, ['level'], 9)['next'] == 2
+          and bc_next_rung(1, ['level'], 9, settle_rung=1)['settle_level'] is True
+          and bc_next_rung(1, ['level'], 9, settle_rung=1)['next'] is None
+          and bc_next_rung(0, ['level'], 9, settle_rung=1)['next'] == 1
+          and bc_next_rung(1, ['key'], 9, settle_rung=1)['next'] == 2
+          and bc_next_rung(1, ['level'], 1, settle_rung=1)['settle_level'] is True)
+    # end to end: rung 0 Medium (FIX), rung 1 Medium again -> settles (no REPLACE)
+    _r = _first(dict(_it), 'M', 'Medium')
+    check('r1_fixture_rung0_level_miss_is_a_fix', _r['action'] == 'rewrite' and _r['entry']['bv']['rung'] == 1)
+    _r1 = _st(dict(_r['entry'], stem_text='Which product? v1'))
+    _r1 = _st(_r1['entry'], RR('M', 'Medium'))
+    check('r1_s1_top_one_band_short_settles_at_rung1', _r1['action'] in ('settled', 'disclosed')
+          and _r1['entry']['bv']['rung'] == 1)
+    # B-2 still compares versions at a rung-1 S-1 settle: an earlier clean version that measured the slot is delivered
+    _H = {'valid': True, 'rule': 'far', 'below_wins': 2, 'below_n': 2, 'median_wins': 2, 'median_n': 2, 'upper_wins': 1,
+          'upper_n': 1, 'p_new': 0.86, 'bracket': [0.78, 0.95], 'cuts': C3}
+    _rb = _st(dict(_r['entry'], stem_text='Which product? v1b'))
+    _vh = _cp7.deepcopy(_rb['entry']['bv']['versions'][-1])
+    for _g in _vh['meta'].values():
+        _g['placement'] = dict(_H)
+    _vh['content_sha'] = 'r1-hard-version'
+    _rb['entry']['bv']['versions'].append(_vh)
+    _rb = _st(_rb['entry'], RR('M', 'Medium'))
+    check('r1_s1_b2_compares_versions_at_rung1', bc_version_band(_vh, 'Hard', L3) == 'Hard'
+          and _rb['action'] == 'restore' and (_rb.get('restore') or {}).get('content_sha') == 'r1-hard-version')
+    _r2 = _st(dict(_r['entry'], stem_text='Which product? v1e'))
+    _r2 = _st(_r2['entry'], RR('E', 'Easy'))
+    check('r1_s1_two_bands_short_still_replaces', _r2['action'] == 'rewrite' and _r2['entry']['bv']['rung'] == 2)
+    _m = _first(dict(_it, q='6'), 'E', 'Easy', slot='Medium')
+    _m1 = _st(dict(_m['entry'], stem_text='Which product? m1'), slot='Medium')
+    _m1 = _st(_m1['entry'], RR('E', 'Easy'), slot='Medium')
+    check('r1_s1_medium_slot_one_band_short_still_replaces', _m['entry']['bv']['rung'] == 1
+          and _m1['action'] == 'rewrite' and _m1['entry']['bv']['rung'] == 2)
+    _c = _first(dict(_it, q='8', difficulty_mode='counted'), 'M', 'Medium')
+    _c1 = _st(dict(_c['entry'], stem_text='Which product? c1'))
+    _c1 = _st(_c1['entry'], RR('M', 'Medium'))
+    check('r1_s1_counted_mode_dormant', _c['entry']['bv']['rung'] == 1 and _c1['action'] == 'rewrite'
+          and _c1['entry']['bv']['rung'] == 2)
+    # ── R1-1: rung-free FIX of a shallow first draft ──
+    _s = _first(dict(_it, q='9'), 'M', 'Medium', shallow=True)
+    _sb = _s['entry']['bv']
+    check('r1_r11_shallow_draft_gets_a_rung_free_fix', _s['action'] == 'rewrite' and _sb['rung'] == 0
+          and bool(_sb.get('shallow_fix_used')) and (_sb.get('climb_brief') or {}).get('shallow_fix') is True
+          and (_sb.get('climb_brief') or {}).get('rung') == 1 and 'R1-1' in _s['why'])
+    _s2 = _st(dict(_s['entry'], stem_text='Which product? s2'))
+    _s2 = _st(_s2['entry'], RR('M', 'Medium', shallow=True))
+    check('r1_r11_once_per_question_then_the_ladder', _s2['action'] == 'rewrite' and _s2['entry']['bv']['rung'] == 1
+          and not (_s2['entry']['bv'].get('climb_brief') or {}).get('shallow_fix'))
+    _ns = _first(dict(_it, q='10'), 'M', 'Medium', shallow=True, slot='Medium')
+    check('r1_r11_not_for_a_lower_slot', not _ns['entry']['bv'].get('shallow_fix_used'))
+    _off = _first(dict(_it, q='11', difficulty_mode='counted'), 'M', 'Medium', shallow=True)
+    check('r1_r11_counted_mode_dormant', not _off['entry']['bv'].get('shallow_fix_used') and _off['action'] == 'rewrite'
+          and _off['entry']['bv']['rung'] == 1)
+    _ok = {'difficulty_mode': 'ladder'}
+    _pf = ['PRECHECK (top band): decision depth 1 < 2 (median of solvers)']
+    check('r1_r11_condition', bc_shallow_fix_ok(_ok, {}, 0, ['finding', 'level'], _pf, 'Hard', L3, 8)
+          and bc_shallow_fix_ok(_ok, {}, 0, ['finding'], ['D-GIVEAWAY (computed): the stem states x'], 'Hard', L3, 2)
+          and not bc_shallow_fix_ok(_ok, {}, 1, ['finding'], _pf, 'Hard', L3, 8)
+          and not bc_shallow_fix_ok(_ok, {}, 0, ['finding', 'key'], _pf, 'Hard', L3, 8)
+          and not bc_shallow_fix_ok(_ok, {}, 0, ['finding', 'figure'], _pf, 'Hard', L3, 8)
+          and not bc_shallow_fix_ok(_ok, {}, 0, ['finding'], _pf + ['D-LEAK: x'], 'Hard', L3, 8)
+          and not bc_shallow_fix_ok(_ok, {}, 0, ['level'], [], 'Hard', L3, 8)
+          and not bc_shallow_fix_ok(_ok, {'shallow_fix_used': {'content_sha': 'x'}}, 0, ['finding'], _pf, 'Hard', L3, 8)
+          and not bc_shallow_fix_ok(_ok, {'restored': True}, 0, ['finding'], _pf, 'Hard', L3, 8)
+          and not bc_shallow_fix_ok(dict(_ok, stimulus_group_id='g1'), {}, 0, ['finding'], _pf, 'Hard', L3, 8)
+          and not bc_shallow_fix_ok(_ok, {}, 0, ['finding'], _pf, 'Hard', L3, 1)
+          and not bc_shallow_fix_ok(_ok, {}, 0, ['finding'], _pf, 'Medium', L3, 8)
+          and not bc_shallow_fix_ok({}, {}, 0, ['finding'], _pf, 'Hard', L3, 8)
+          and not bc_shallow_fix_ok(None, None, None, None, None, None, None, None))
+    # the flag survives a new text and a restore record update (never reset)
+    _keep = _cp7.deepcopy(_s2['entry']['bv'])
+    check('r1_r11_flag_survives_new_text', bool(_keep.get('shallow_fix_used')))
+    # ── R1-2 / R1-3 brief text ──
+    _ap = r3_author_packet({'q': '1', 'band': 'Hard', 'subtopic_id': 's'}, labels=L3)
+    _ap2 = r3_author_packet({'q': '1', 'band': 'Medium', 'subtopic_id': 's'}, labels=L3)
+    check('r1_r12_chain_first_top_band_only', R1_CHAIN_FIRST in _ap['guidance'] and R1_CHAIN_FIRST not in _ap2['guidance'])
+    _cb = (_sb.get('climb_brief') or {})
+    check('r1_r13_shortcut_and_never_in_brief', _cb.get('never') == R1_NEVER_STATE_STEP
+          and _cb.get('shortcuts') == [R1_SHORTCUT_WORDS['settled_by_one_fact']]
+          and 'shortcuts' not in ((_r['entry']['bv'].get('climb_brief')) or {})
+          and bc_shortcut_notes([{'stem_gives_step': True}, {'eliminated_at_sight': [1, 3]}, {}])
+          == [R1_SHORTCUT_WORDS['stem_gives_step'], R1_SHORTCUT_WORDS['eliminated_at_sight']]
+          and bc_shortcut_notes([{'eliminated_at_sight': [1]}]) == [] and bc_shortcut_notes(None) == [])
+    _new = [R1_CHAIN_FIRST, R1_NEVER_STATE_STEP] + list(R1_SHORTCUT_WORDS.values())
+    check('r1_brief_new_text_no_numbers', all(not _re7.search(r'[0-9]|\b(count|score|target|depth|band)\b', x, _re7.I)
+                                             for x in _new))
+    # ── S-2: grouping and per-question binding ──
+    check('r1_s2_groups', bc_adjudicator_groups([]) == [] and bc_adjudicator_groups(['3']) == [['3']]
+          and [len(g) for g in bc_adjudicator_groups([str(i) for i in range(5)])] == [3, 2]
+          and [len(g) for g in bc_adjudicator_groups([str(i) for i in range(13)])] == [4, 3, 3, 3]
+          and all(min(len(g) for g in bc_adjudicator_groups([str(i) for i in range(n)])) >= 2 for n in range(2, 40))
+          and all(sum(len(g) for g in bc_adjudicator_groups([str(i) for i in range(n)])) == n for n in range(0, 40))
+          and all(max(len(g) for g in bc_adjudicator_groups([str(i) for i in range(n)])) <= BC_ADJ_PER_JOB
+                  for n in range(1, 40))
+          and bc_adjudicator_groups(None) == [])
+    _ja = bc_adjudicator_job('1', {'stem_text': 's1', 'option_texts': ['a', 'b']}, 1, [{'answer': 2}] * 3)
+    _jb = bc_adjudicator_job('2', {'stem_text': 's2', 'option_texts': ['a', 'b']}, 1, [{'answer': 2}] * 3)
+    _gj = bc_adjudicator_group_job([_ja, _jb], name='g1_adj')
+    _row = {'verdict': 'solver_correct', 'correct_answer': 2, 'single_answer': 'yes', 'reason': 'r', 'confidence': 'high'}
+    _sp, _nt = bc_split_group_adjudication({'results': [
+        dict(_row, q='1', packet_sha256=_ja['sha256']), dict(_row, q='Q2', packet_sha256='bad'),
+        dict(_row, q='1', packet_sha256=_ja['sha256'], verdict='author_correct'), dict(_row, q='9', packet_sha256='x'),
+        {'q': '2', 'packet_sha256': _jb['sha256'], 'verdict': 'maybe'}, 'junk']}, _gj['item_sha'])
+    check('r1_s2_group_job_and_split', _gj['qs'] == ['1', '2'] and _gj['group'] is True
+          and [x['packet_sha256'] for x in _gj['packet']['items']] == [_ja['sha256'], _jb['sha256']]
+          and _gj['brief'] == BV_BRIEF_ADJUDICATOR_GROUP and bc_adjudicator_group_job([]) is None
+          and list(_sp) == ['1'] and _sp['1']['verdict'] == 'solver_correct' and len(_nt) == 5
+          and bc_split_group_adjudication(None, {'1': 'x'}) == ({}, [])
+          and bc_split_group_adjudication({'results': 'x'}, None) == ({}, []))
+    # ── F-1: a new text never keeps the replaced text's claim record ──
+    _f = _cp7.deepcopy(_r['entry'])
+    _f['bv']['claims'] = {'confirmed': ['D-AMBIGUOUS'], 'rejected': [], 'unverified': ['D-LEAK']}
+    _f['bv']['claims_pending'] = [{'code': 'D-LEAK'}]
+    _f['bv']['adj_why'] = 'old'
+    _f1 = _st(dict(_f, stem_text='Which product? f1'))
+    check('r1_f1_new_text_clears_claims', not any(k in _f1['entry']['bv'] for k in ('claims', 'adj_why'))
+          and not _f1['entry']['bv'].get('claims_pending'))
+    _f2 = _cp7.deepcopy(_r1['entry'])
+    _f2['bv']['claims'] = {'confirmed': [], 'rejected': ['D-LEAK'], 'unverified': []}
+    _f3 = _st(_f2)
+    check('r1_f1_same_text_keeps_claims', (_f3['entry']['bv'].get('claims') or {}).get('rejected') == ['D-LEAK'])
+    # ── F-2: keep-this-version keeps the version's own certification ──
+    _s3 = {f'solver_{k}': {'answer': 2} for k in (1, 2, 3)}
+    for _cert, _want, _extra in (('unanimous', 'unanimous', {'solver_records': _s3}),
+                                 ('adjudicated', 'adjudicated', {'adjudication': {'verdict': 'author_correct'}}),
+                                 ('rekey', 'disclosed', {'adjudication': {'verdict': 'solver_correct'}}),
+                                 (None, 'disclosed', {})):
+        _e2 = _cp7.deepcopy(_r1['entry'])
+        _b2 = _e2['bv']
+        _sha2 = _b2['content_sha']
+        _b2['versions'] = [dict({'content_sha': _sha2, 'rung': 1, 'confirmed': True, 'support': 3, 'figures_ok': True,
+                                 'confirmed_key': 2, 'certified_by': _cert, 'entry': {}}, **_extra)]
+        _t2 = _bc_terminal(_e2, _b2, _sha2, 2, 'mcq', None, BC_TERMINAL, L3, {}, 'Hard', 'test', [])
+        check(f'r1_f2_keep_version_cert_{_cert}', _t2['entry']['bv']['key'].get('certified_by') == _want
+              and _t2['entry']['bv']['key'].get('r5b') is True)
+
+
 def _r05c_self_test(check):
     """Release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1, D-1 / D-2) — a restored text carries its OWN
     adjudication, claims and key certification; the R5b footer line tells the truth."""
@@ -16163,6 +16359,7 @@ PYQ_IMAGE_ANALYSIS:
     _r05a_self_test(check)                   # release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1)
     _r05b_self_test(check)                   # release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2)
     _r05c_self_test(check)                   # release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1, D-1 / D-2)
+    _r1_self_test(check)                     # release 2026.12.12 R1 (GAP-2026-12-03-R1-PLAN rev 7)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -31372,6 +31569,9 @@ BC_FIG_REREADS = 1                   # R0.5a T1-REREAD: extra fresh reads of one
 BC_ROLE_ASKS = 3                     # a role (reviewer k / adjudicator) is asked at most 3 times per text (LAW-BC-9)
 BC_ROUNDS_PER_RUNG = 2               # a rung's text needs one review round + (when disputed) one adjudication round
 BC_LEVEL_SETTLE_RUNG = 2             # a level miss settles at its measured band after rung 2 (never rung 3)
+BC_LEVEL_ONLY_SETTLE_RUNG = 1        # R1 S-1: a level-only miss of a TOP-band slot measured ONE band below it settles
+#                                     after rung 1 (3 benches: REPLACE never raised such a text, 0 of 33); a Medium slot,
+#                                     a 2-band ladder, two bands short or any other open problem keep BC_LEVEL_SETTLE_RUNG
 BC_TERMINALS = ('adjudicated_disclosed', 'stop')
 BC_TERMINAL = 'adjudicated_disclosed'   # OD-2026-11-14 R9 (owner 2026-11-14, Open question 2)
 BC_FINDING_MIN = 2                   # a checklist finding (leak, distractor, consistency) counts when >= 2 of 3 name it
@@ -31589,11 +31789,53 @@ def bc_rounds_needed(rung):
     return BC_ROUNDS_PER_RUNG
 
 
-def bc_next_rung(rung, problems, rounds_left, figure_intrinsic=False, family_engine=False):
+def bc_level_settle_rung(problems, slot, measured, labels, stimulus_member=False):
+    """R1 S-1 — the rung after which a level miss settles at its measured band: BC_LEVEL_ONLY_SETTLE_RUNG when the open
+    problems are exactly {'level'}, the slot is the TOP band of a ladder of three or more bands, the measured band is the
+    band directly below it and the text is not a stimulus-group member; otherwise BC_LEVEL_SETTLE_RUNG. Pure; never
+    raises."""
+    try:
+        labs = [str(x) for x in (labels or [])]
+        if set(problems or []) != {'level'} or stimulus_member or len(labs) < 3:
+            return BC_LEVEL_SETTLE_RUNG
+        if str(slot) != labs[-1] or str(measured) not in labs:
+            return BC_LEVEL_SETTLE_RUNG
+        return BC_LEVEL_ONLY_SETTLE_RUNG if labs.index(str(measured)) == len(labs) - 2 else BC_LEVEL_SETTLE_RUNG
+    except Exception:                                   # noqa: BLE001
+        return BC_LEVEL_SETTLE_RUNG
+
+
+R1_SHALLOW_FIX = True                # R1 R1-1 switch: False = today's path, byte-identical
+R1_SHALLOW_PREFIXES = ('PRECHECK (top band)', 'D-GIVEAWAY (computed)')
+
+
+def bc_shallow_fix_ok(e, bvs, rung, problems, findings, slot, labels, rounds_left):
+    """R1 R1-1 — True when a text gets the one rung-free FIX: the switch is on; ladder mode only (counted / legacy:
+    never); rung 0; the slot is the top band; no key or figure problem; a finding is open and EVERY finding line is a
+    computed shallowness line (R1_SHALLOW_PREFIXES); the question never had one (shallow_fix_used); not a stimulus-group
+    member; not a restored text; the rounds left fit a rung (R11). Pure; never raises."""
+    try:
+        labs = [str(x) for x in (labels or [])]
+        ee = e if isinstance(e, dict) else {}
+        bb = bvs if isinstance(bvs, dict) else {}
+        fl = [str(x) for x in (findings or [])]
+        ps = set(problems or [])
+        return bool(R1_SHALLOW_FIX and r3_entry_mode(ee) == R3_MODE_LADDER and _qf_int(rung, 0) == 0
+                    and labs and str(slot) == labs[-1] and not ({'key', 'figure'} & ps) and 'finding' in ps
+                    and fl and all(x.startswith(R1_SHALLOW_PREFIXES) for x in fl)
+                    and not bb.get('shallow_fix_used') and not bb.get('restored')
+                    and ee.get('stimulus_group_id') in (None, '')
+                    and _qf_int(rounds_left, 0) >= bc_rounds_needed(1))
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
+def bc_next_rung(rung, problems, rounds_left, figure_intrinsic=False, family_engine=False, settle_rung=None):
     """THE ladder step (LAW-BC-2, R10, R11). rung: the current rung (0..3); problems: the kinds still open on the
     current text ('key', 'figure', 'finding', 'level', 'repeat'); rounds_left: job rounds the batch may still
     issue. Returns {'next': 1..3 | None, 'terminal': bool, 'settle_level': bool, 'why'}:
-      - a level miss alone settles at its measured band once rung >= BC_LEVEL_SETTLE_RUNG (never rung 3);
+      - a level miss alone settles at its measured band once rung >= settle_rung (default BC_LEVEL_SETTLE_RUNG; R1
+        S-1: the caller passes bc_level_settle_rung — 1 for a top-band slot one band short) (never rung 3);
       - a within-paper repeat / key leak alone is disclosed once rung >= 2;
       - a key / figure / checklist problem climbs to rung 3 (FALLBACK) after rung 2 — except a figure-intrinsic
         family with no answer engine (R10): from rung 2 straight to the terminal;
@@ -31604,14 +31846,16 @@ def bc_next_rung(rung, problems, rounds_left, figure_intrinsic=False, family_eng
     ps = set(problems or [])
     hard = ps & {'key', 'figure', 'finding'}
     need = bc_rounds_needed(r + 1)
+    _sr = BC_LEVEL_SETTLE_RUNG if settle_rung is None else _qf_int(settle_rung, BC_LEVEL_SETTLE_RUNG)   # R1 S-1
     left = _qf_int(rounds_left, 0)
     if not ps:
         return {'next': None, 'terminal': False, 'settle_level': False, 'why': 'nothing open'}
     if not hard:
         # only level and / or a within-paper repeat
-        if r >= BC_LEVEL_SETTLE_RUNG:
+        if r >= _sr:
             return {'next': None, 'terminal': False, 'settle_level': 'level' in ps,
-                    'why': 'level / repeat after rung 2: settle at the measured band, disclosed'}
+                    'why': (f'level / repeat after rung {_sr}: settle at the measured band, disclosed'
+                            + (' (R1 S-1: top band, one band short)' if _sr < BC_LEVEL_SETTLE_RUNG else ''))}
         if left < need:
             return {'next': None, 'terminal': False, 'settle_level': 'level' in ps,
                     'why': f'{left} round(s) left < {need}: settle at the measured band, disclosed (R11)'}
@@ -31660,6 +31904,97 @@ def bc_adjudicator_job(q, entry, author_key, solvers, labels=None, claims=None):
     if _cl:                                             # release 2026.11.24 (C1): single-report claims, verified here
         pk['claims'] = _cl
     return {'q': str(q), 'role': 'adjudicator', 'packet': pk, 'sha256': _bv_sha(pk), 'brief': BV_BRIEF_ADJUDICATOR}
+
+
+BC_ADJ_PER_JOB = 4                   # R1 S-2 (P1b of 2026.11.17): questions per adjudicator job when 2+ are disputed
+BV_BRIEF_ADJUDICATOR_GROUP = (
+    "You are a FRESH ADJUDICATOR for SEVERAL exam questions. You did not write them. Judge EACH question ON ITS OWN, as "
+    "if it were the only one: never let one question's facts, answers or reasons decide another. Read ONLY "
+    "<JOB_DIR>/packet.json: 'items', one per question, each with 'q', 'packet_sha256' (copy it back unchanged), 'item' (the "
+    "question as a candidate sees it; open and look at every file listed in its figure_files — they are inside "
+    "<JOB_DIR>; 'proven_structures' gives, for a structure figure, the SMILES that figure was machine-proven to depict), "
+    "'author' (the author's answer and solution) and 'solvers' (three independent solutions, Solver A/B/C: answer, "
+    "moves, assumptions). For each item solve the question yourself, then decide who is right. Do not open any other "
+    "file. Write <JOB_DIR>/result.json as {\"results\": [one row per item, each {\"q\": <the item's q>, "
+    "\"packet_sha256\": <the item's packet_sha256>, \"verdict\": \"author_correct\" | \"solver_correct\" | "
+    "\"question_defective\", \"correct_answer\": <option number 1-based, a list for multiple-select, or the value>, "
+    "\"single_answer\": \"yes\" | \"no: <which other option is also defensible and why>\", \"missing_condition\": <the "
+    "condition the stem must state for one answer to hold, or empty>, \"reason\": <one or two sentences>, "
+    "\"confidence\": <high|medium|low>}]}. A solver row may carry its doubt (single_answer, selectivity_basis, "
+    "rule_scope, defects) and 'author' a deciding_rule: judge them." + R1B_RATIO_SENTENCE + " "
+    "'question_defective' = no option is right, two are defensible, or the stem cannot be solved as written. When an "
+    "item has 'claims' (defects ONE reviewer reported: code, where, evidence), check each against THAT question and add "
+    "to its row \"claims\": [{\"code\": <the code>, \"confirmed\": true | false, \"reason\": <one sentence>}] — "
+    "confirm only a defect you can see yourself. Reply with ONE line: \"ADJUDICATE DONE\" or \"ADJUDICATE FAILED "
+    "<reason>\".")
+
+
+def bc_adjudicator_groups(qs, per_job=None):
+    """R1 S-2 — the disputed questions of one round split into adjudicator jobs: [] for none; [[q]] for ONE (today's
+    single job, unchanged); otherwise ceil(n / per_job) jobs (per_job = BC_ADJ_PER_JOB) of balanced size — every group
+    then holds 2 or more questions (5 -> 3 + 2, never 4 + 1). Order kept. Pure; never raises."""
+    try:
+        ql = [str(q) for q in (qs or [])]
+        k = max(2, _qf_int(per_job if per_job is not None else BC_ADJ_PER_JOB, BC_ADJ_PER_JOB))
+        if len(ql) <= 1:
+            return [ql] if ql else []
+        nj = -(-len(ql) // k)
+        base, extra = divmod(len(ql), nj)
+        out, i = [], 0
+        for g in range(nj):
+            sz = base + (1 if g < extra else 0)
+            out.append(ql[i:i + sz])
+            i += sz
+        return out
+    except Exception:                                   # noqa: BLE001
+        return [[str(q)] for q in (qs or [])]
+
+
+def bc_adjudicator_group_job(jobs, name=None):
+    """R1 S-2 — ONE adjudicator job over several single jobs (bc_adjudicator_job): {'q': the first q, 'qs', 'role':
+    'adjudicator', 'name', 'group': True, 'item_sha': {q: that question's own packet sha}, 'packet': {'items': [{'q',
+    'packet_sha256', **its own packet}]}, 'sha256', 'brief': BV_BRIEF_ADJUDICATOR_GROUP}. Each question keeps its own
+    packet and sha, so its verdict is bound to the text it judged. None when no job is given. Never raises."""
+    js = [j for j in (jobs or []) if isinstance(j, dict) and isinstance(j.get('packet'), dict) and j.get('q') is not None]
+    if not js:
+        return None
+    items = [dict({'q': str(j['q']), 'packet_sha256': j.get('sha256')}, **j['packet']) for j in js]
+    pk = {'items': items}
+    return {'q': str(js[0]['q']), 'qs': [str(j['q']) for j in js], 'role': 'adjudicator', 'name': name, 'group': True,
+            'item_sha': {str(j['q']): j.get('sha256') for j in js}, 'packet': pk, 'sha256': _bv_sha(pk),
+            'brief': BV_BRIEF_ADJUDICATOR_GROUP}
+
+
+def bc_split_group_adjudication(result, item_sha):
+    """R1 S-2 — a group adjudicator's result.json split per question: ({q: row}, [note]). A row counts only when its
+    q is one of the job's questions, its packet_sha256 equals that question's own packet sha and bc_read_adjudication
+    accepts it; the FIRST valid row of a question wins, later ones are noted. A question without a valid row is simply
+    absent — the caller re-asks it ALONE next round (reason no_result). Pure; never raises."""
+    out, notes = {}, []
+    try:
+        exp = {str(k): v for k, v in (item_sha or {}).items()}
+        rows = (result or {}).get('results') if isinstance(result, dict) else None
+        for r in (rows if isinstance(rows, list) else []):
+            if not isinstance(r, dict):
+                notes.append('row not an object')
+                continue
+            q = str(r.get('q') if r.get('q') is not None else '').strip().lstrip('Qq')
+            if q not in exp:
+                notes.append(f'row for unknown q {q!r}')
+                continue
+            if r.get('packet_sha256') != exp[q]:
+                notes.append(f'Q{q}: packet_sha256 does not match its packet')
+                continue
+            if bc_read_adjudication(r) is None:
+                notes.append(f'Q{q}: unreadable verdict')
+                continue
+            if q in out:
+                notes.append(f'Q{q}: duplicate row ignored')
+                continue
+            out[q] = {k: v for k, v in r.items() if k not in ('q', 'packet_sha256')}
+    except Exception as ex:                             # noqa: BLE001
+        notes.append(f'unreadable result ({type(ex).__name__})')
+    return out, notes
 
 
 def bc_proven_structures(entry):
@@ -32022,6 +32357,10 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
             bvs.update({'content_sha': sha, 'grades': {}, 'packets': {}, 'solvers': {}, 'meta': {}, 'vision': {},
                         'adj': None, 'key': None, 'recount': None, 'state': 'grading'})
             bvs.pop('recount_grades', None)
+            # R1 F-1 (GAP-2026-12-03-R1-PLAN rev 7): the replaced text's claim record goes with its adjudication — a new
+            # text's claims come only from its own reviews (before: they stayed and raised a false AMBER)
+            for _k1 in ('claims', 'claims_pending', 'adj_why'):
+                bvs.pop(_k1, None)
             # GAP-2026-11-20 F1: a NEW text is not an R5b delivery — the earlier restore marks go (restored_shas, the
             # F6 cycle guard, is kept: a version is still restored at most once)
             bvs.pop('restore', None)
@@ -32402,9 +32741,12 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
     # when one of them MEASURED a higher band, that version is delivered (the existing restore path — no new review,
     # never a climb; restored at most once, restored_shas). The delivered band can only go up. ──
     # (never for a member of a stimulus group: its set's shared stimulus may have changed since that version)
+    # R1 S-1: the rung after which a level-only miss settles (top band, one band short: rung 1; else rung 2)
+    _sr1 = (bc_level_settle_rung(problems, tgt, m, labs, stimulus_member=e.get('stimulus_group_id') not in (None, ''))
+            if r3_entry_mode(e) == R3_MODE_LADDER else BC_LEVEL_SETTLE_RUNG)     # measured on ladder benches only
     if problems and set(problems) <= {'level', 'repeat'} and tgt is not None and m in labs \
             and e.get('stimulus_group_id') in (None, ''):
-        _st2 = bc_next_rung(rung, problems, left, figure_intrinsic, family_engine)
+        _st2 = bc_next_rung(rung, problems, left, figure_intrinsic, family_engine, settle_rung=_sr1)
         if _st2.get('next') is None and not _st2.get('terminal') and _st2.get('settle_level'):
             _vers2 = [v for v in (bvs.get('versions') or []) if isinstance(v, dict)]
             _pf2 = any(v.get('has_figure') or (v.get('entry') or {}).get('figure_files')
@@ -32421,10 +32763,27 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
                             'answer': _bv2.get('confirmed_key')},
                         'why': f"R0.5b B-2: deliver the rung-{_bv2.get('rung')} version — it measured {_bb2}, this text "
                                f"{m} (key confirmed, {_bv2.get('support')} of 3 solvers; no new review)"}
+    # ── R1 R1-1 (GAP-2026-12-03-R1-PLAN rev 7): a SHALLOW first draft of a top-band slot — its only findings are the
+    # computed shallowness lines round 1 already reports (PRECHECK (top band) / D-GIVEAWAY (computed), 2+ of 3 solvers)
+    # — gets today's FIX brief once WITHOUT spending rung 1, so the rewritten text still has the whole ladder ahead.
+    # Once per question for life (shallow_fix_used is never cleared); then the finite ladder (never a loop). ──
+    if bc_shallow_fix_ok(e, bvs, rung, problems, chk, tgt, labs, left):
+        bvs['shallow_fix_used'] = {'content_sha': sha}
+        _sfx = _bc_climb(e, bvs, rung, problems, brief_parts, kd,
+                         {'next': 1, 'terminal': False, 'settle_level': False, 'why': 'R1-1 shallow-draft FIX'},
+                         qt, tgt, left, figure_intrinsic, family_engine, sha, author_key, tolerance, term, labs, ruler)
+        bvs['rung'], bvs['attempt'] = 0, 1               # the rung is NOT spent
+        if isinstance(bvs.get('climb_brief'), dict):
+            bvs['climb_brief']['shallow_fix'] = True
+        e['bv'] = bvs
+        _sfx['entry'] = e
+        _sfx['why'] = 'R1-1 shallow first draft: FIX at rung 0 (rung not spent) — ' + '; '.join(
+            str(x) for x in brief_parts)[:360]
+        return _sfx
     # ── the rungs (LAW-BC-2) ──
     hard = [p for p in problems if p in ('key', 'figure', 'finding')]
-    if hard or (problems and not (set(problems) <= {'level', 'repeat'} and rung >= BC_LEVEL_SETTLE_RUNG)):
-        step = bc_next_rung(rung, problems, left, figure_intrinsic, family_engine)
+    if hard or (problems and not (set(problems) <= {'level', 'repeat'} and rung >= _sr1)):
+        step = bc_next_rung(rung, problems, left, figure_intrinsic, family_engine, settle_rung=_sr1)
         if step['next'] is not None:
             return _bc_climb(e, bvs, rung, problems, brief_parts, kd, step, qt, tgt, left, figure_intrinsic,
                              family_engine, sha, author_key, tolerance, term, labs, ruler)
@@ -32473,6 +32832,11 @@ def _bc_climb(e, bvs, rung, problems, brief_parts, kd, step, qt, tgt, left, figu
                            (' (R10: this figure family has an answer engine — build the rung-3 item with it)'
                             if family_engine else '')}[nxt] if _kind3 not in BC_RUNG3_REBUILD else BC_RUNG3_CONSTRAINTS[_kind3],
         'why': st.get('why')}
+    # R1 R1-3: the shortcuts the solvers reported, in words, and the one way an ambiguity may never be fixed
+    _sn = bc_shortcut_notes(sv)
+    if _sn:
+        bvs['climb_brief']['shortcuts'] = _sn
+    bvs['climb_brief']['never'] = R1_NEVER_STATE_STEP
     if nxt == 3:
         bvs['rung3_kind'] = _kind3
         if _kind3 == 'fallback':
@@ -32526,7 +32890,7 @@ def _bc_climb(e, bvs, rung, problems, brief_parts, kd, step, qt, tgt, left, figu
 
 
 def _bc_label(e, bvs, labs, ruler, tgt, dlv, disclosed_note=None):
-    """Write the level label at `dlv` (the slot, or the measured band after rung 2). B-02: when the recipe fails at
+    """Write the level label at `dlv` (the slot, or the measured band after its settle rung). B-02: when the recipe fails at
     the delivered band the label is still written, with recipe_note (disclosed) — never 'unlabelled'."""
     g = bvs['grades']
     rok, _rs = bv_recipe_verdict(e, ruler, dlv, labs)
@@ -32696,7 +33060,9 @@ def _bc_terminal(e, bvs, sha, author_key, qt, tolerance, term, labs, ruler, tgt,
                 'why': f"R5b: restore the rung-{pick.get('rung')} version (key confirmed, {pick.get('support')} of 3 "
                        f"solvers) — {why}"}
     if pick is not None:
-        bvs['key'] = {'state': 'settled', 'certified_by': 'disclosed', 'decided_key': pick.get('confirmed_key'),
+        # R1 F-2: "keep this version" keeps the version's OWN certification, by the same rule as an R5b restore
+        # (bc_restore_cert — before: always 'disclosed', so a unanimous or adjudicated key was reported as disclosed)
+        bvs['key'] = {'state': 'settled', 'certified_by': bc_restore_cert(pick), 'decided_key': pick.get('confirmed_key'),
                       'why': 'R5b: this version — key confirmed, >= 2 of 3 solvers', 'r5b': True}
         return _bc_settle(e, bvs, sha, bvs['key'], author_key, qt, tolerance, labs, ruler, tgt,
                           _bc_m(bvs, labs, tgt), True, ['key'], [])
@@ -33888,6 +34254,33 @@ def ld_band_from_placement(placement, task, labels):
 
 
 # ── writer packet (r3 / r2.1) ───────────────────────────────────────────────────────────────────────────────────
+R1_CHAIN_FIRST = ('Write it chain first: set out the chain of dependent decisions a candidate must make, then write the '
+                  'stem that needs that whole chain, then make each wrong option the answer reached by missing or '
+                  'mis-making one of those decisions.')
+R1_NEVER_STATE_STEP = ('Resolve an ambiguity by changing the substrate or the options, never by stating the deciding '
+                       'fact or step in the stem.')
+R1_SHORTCUT_WORDS = {
+    'settled_by_one_fact': 'a solver settled the key from a single fact read from the options — make that fact '
+                           'insufficient on its own',
+    'stem_gives_step': 'a solver found the stem states the deciding step — let the candidate reach it',
+    'eliminated_at_sight': 'a solver dropped options at sight — make each wrong option plausible until the chain is '
+                           'worked'}
+
+
+def bc_shortcut_notes(solvers):
+    """R1 R1-3 — the shortcuts ANY solver of the current text reported (also below the 2-of-3 quorum, which only
+    turns them into findings), in words: [sentence], in R1_SHORTCUT_WORDS order; never a count, score or target. Pure;
+    never raises."""
+    try:
+        fx = [r3_solver_fields(x) for x in (solvers or []) if isinstance(x, dict)]
+        got = {'settled_by_one_fact': any(f.get('settled_by_one_fact') is True for f in fx),
+               'stem_gives_step': any(f.get('stem_gives_step') is True for f in fx),
+               'eliminated_at_sight': any(len(f.get('eliminated_at_sight') or []) > 1 for f in fx)}
+        return [R1_SHORTCUT_WORDS[k] for k in R1_SHORTCUT_WORDS if got[k]]
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
 def r3_author_packet(slot, ladder=None, labels=None, mode=None, examples=None, floors=None, used_in_subtopic=None,
                      menu=None, notation=None):
     """The writer's packet under modes 'ladder' and 'counted' (§6.7): the slot band IN WORDS, the archetype cards of
@@ -33914,6 +34307,7 @@ def r3_author_packet(slot, ladder=None, labels=None, mode=None, examples=None, f
     if top:
         lines.append('Make it hard with at least one real lever below (never by adding rows, statements, species or '
                      'named principles that do not feed one another; length and arithmetic are not difficulty).')
+        lines.append(R1_CHAIN_FIRST)                 # R1 R1-2 (GAP-2026-12-03-R1-PLAN rev 7): chain-first writing
     ex = list(examples or []) if examples is not None else (ld_examples_for(lad, sc, sid, band, 3) if sc and band else [])
     mn = list(menu or []) if menu is not None else (ld_content_menu(lad, sc) if (top and sc) else [])
     used = [x for x in (used_in_subtopic or []) if isinstance(x, dict) and x.get('skill')][:RP_PRIOR_MAX]

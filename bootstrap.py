@@ -1683,6 +1683,254 @@ def worker_totals_stale(events):
             f"(Orchestrate O2-3)"]
 
 
+# ── R1-9 (release 2026.12.12, GAP-2026-12-03-R1-PLAN rev 7): WORKER ROOM — Orchestrate O2-5 / O2-10 decided by the
+# logged numbers. The R0.5c bench started two fresh workers (~345,000 tokens each) where O2-5 said reuse (07:45:
+# 378,745 + 220,000 = 598,745; 08:18: 478,805 + 60,000 = 538,805, both <= 660,000). This prints the O2-5 answer; it
+# decides nothing itself (the orchestrator follows the line) and it never under-counts: W is the newest TRUSTED total of
+# the current worker life plus one work unit for every later worker return logged without a trusted total.
+ROOM_MESSAGES = ("continue", "last-continue", "user-message", "final-assembly", "review-returned", "grade-returned",
+                 "standby")
+ROOM_UNKNOWN_READ = 440000      # read_cap_tokens 365,000 + context_baseline_tokens 75,000: a worker after its read
+
+
+def _room_life(events):
+    """The events of the CURRENT worker life: after the last run_start, standby_used or worker_start of a worker
+    (a standby's own worker_start starts no life — it reads in the background). Pure."""
+    evs = [e for e in (events or []) if isinstance(e, dict)]
+    cut = 0
+    for i, e in enumerate(evs):
+        ev = str(e.get("event") or "")
+        if ev in ("run_start", "standby_used") or (ev == "worker_start" and str(e.get("agent") or "worker") != "standby"):
+            cut = i + 1
+    return evs[cut:]
+
+
+def _room_worker_total(e):
+    try:
+        return next((int(n) for k, n in (e.get("agents") or []) if k == "worker"), None)
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def worker_room_estimate(events, w_given=None):
+    """R1-9 — (W_t, k, W_est, basis) for the current worker life. W_t: the newest trusted worker total (a total equal to
+    the previous one after sub-agents returned in between is stale — R0.5c D-3 — and skipped); k: the worker returns
+    logged after it (jobs_start / delivered) without a trusted total, each bounded by work_unit_tokens. w_given (the
+    total the tool just reported) counts as the newest when it is not stale. No trusted total in this life: W_t =
+    ROOM_UNKNOWN_READ and k = every worker return of the life. Pure; never raises."""
+    unit = int(_session_budget().get("work_unit_tokens", 220000) or 220000)
+    life = _room_life(events)
+    trusted, prev = [], None
+    for i, e in enumerate(life):
+        w = _room_worker_total(e)
+        if w is None:
+            continue
+        # a worker's total only grows: the same number on a LATER logged return is stale (R0.5c D-3), never trusted
+        if prev is None or w != prev:
+            trusted.append((i, w))
+        prev = w
+    if w_given is not None:
+        try:
+            wg = int(str(w_given).replace(",", "").replace("_", ""))
+            # a new number is the total just reported; the number already logged adds nothing to the log's estimate
+            if wg != prev:
+                return wg, 0, wg, "reported now"
+        except ValueError:
+            pass
+    returns = [i for i, e in enumerate(life) if str(e.get("event") or "") in ("jobs_start", "delivered")]
+    if trusted:
+        i0, w0 = trusted[-1]
+        k = sum(1 for i in returns if i > i0)
+        return w0, k, w0 + k * unit, "logged"
+    return ROOM_UNKNOWN_READ, len(returns), ROOM_UNKNOWN_READ + len(returns) * unit, "no total in this worker life"
+
+
+def worker_room_decide(events, message, last_state=None, w_given=None, standby_ready=False, next_message=None):
+    """R1-9 — the O2-5 (or, for message 'standby', the O2-10 start) decision as a dict {'decision', 'line', ...}.
+    decision: REUSE / STANDBY / FRESH for a message; START / NOT NEEDED for 'standby'. Pure; never raises."""
+    b = _session_budget()
+    unit = int(b.get("work_unit_tokens", 220000) or 220000)
+    fa = int(b.get("fa_work_unit_tokens", 60000) or 60000)
+    rot = int(b.get("rotate_tokens", 660000) or 660000)
+    room_r = {"continue": unit, "user-message": unit, "last-continue": unit + fa, "final-assembly": fa,
+              "review-returned": fa, "grade-returned": 0}
+    msg = str(message or "").strip().lower()
+    evs = [e for e in (events or []) if isinstance(e, dict)]
+    any_total = any(_room_worker_total(e) is not None for e in evs) or w_given is not None
+    if msg not in ROOM_MESSAGES:
+        return {"decision": "FRESH", "line": f"ROOM: FRESH — unknown message {message!r} (one of {', '.join(ROOM_MESSAGES)})"}
+    if msg == "standby":
+        nm = str(next_message or "continue").strip().lower()
+        r = room_r.get(nm, unit)
+        wt, k, we, basis = worker_room_estimate(evs, w_given)
+        life = _room_life(evs)
+        reading = any(str(e.get("event")) == "worker_start" and str(e.get("agent")) == "standby" for e in life)
+        if standby_ready or reading:
+            return {"decision": "NOT NEEDED", "line": "ROOM standby: NOT NEEDED — a standby of this run is already "
+                                                      + ("READY" if standby_ready else "reading")}
+        if not any_total:
+            return {"decision": "NOT NEEDED", "line": "ROOM standby: NOT NEEDED — the platform reports no totals "
+                                                      "(O2-5 no-count rule decides at the next message)"}
+        need = we + r > rot
+        return {"decision": "START" if need else "NOT NEEDED", "W_t": wt, "k": k, "W_est": we, "R": r,
+                "line": f"ROOM standby: {'START' if need else 'NOT NEEDED'} — W {we:,} ({basis}: {wt:,} + {k} x "
+                        f"{unit:,}) + R {r:,} ({nm}) {'>' if need else '<='} rotate {rot:,}"}
+    if str(last_state or "").upper() in ("RETENTION_FAIL", "HARD_STOP"):
+        return {"decision": "FRESH", "line": f"ROOM: FRESH — the worker's last report is {str(last_state).upper()} "
+                                             "(O2-5 condition 4)"}
+    r = room_r[msg]
+    if not any_total:
+        done = sum(1 for e in _room_life(evs) if str(e.get("event")) == "delivered")
+        ok = done <= 1
+        dec = "REUSE" if ok else ("STANDBY" if (standby_ready and msg in ("continue", "last-continue", "user-message"))
+                                  else "FRESH")
+        return {"decision": dec, "line": f"ROOM: {dec} — no token totals reported in this run: O2-5 no-count rule "
+                                         f"({done} batch(es) completed since this worker started; reuse allows 1)"}
+    wt, k, we, basis = worker_room_estimate(evs, w_given)
+    if we + r <= rot:
+        dec = "REUSE"
+    elif standby_ready and msg in ("continue", "last-continue", "user-message"):
+        dec = "STANDBY"
+    else:
+        dec = "FRESH"
+    return {"decision": dec, "W_t": wt, "k": k, "W_est": we, "R": r,
+            "line": f"ROOM: {dec} — W {we:,} ({basis}: {wt:,} + {k} x {unit:,}) + R {r:,} ({msg}) "
+                    f"{'<=' if we + r <= rot else '>'} rotate {rot:,}; O2-5 condition 1 (the tool can still resume "
+                    f"this worker) is yours to check — if it cannot, start a fresh worker"}
+
+
+def _room_last_state(exam=None, paper=None):
+    try:
+        if exam and paper:
+            rep = _load_json(_report_path(exam, str(paper).lstrip("Mm")))
+        else:
+            import glob as _gl
+            fs = sorted(_gl.glob(os.path.join(home_dir(), "*_worker_report.json")), key=os.path.getmtime)
+            rep = _load_json(fs[-1]) if fs else None
+        return (rep or {}).get("state")
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def worker_room(message, w_given=None, next_message=None, exam=None, paper=None, out=print):
+    """--worker-room <message> [--w N] [--next <message>]: prints ONE line (R1-9) and logs a room_check event.
+    Always returns 0 — it never stops anything; a missing or unreadable timing file is today's no-count rule."""
+    try:
+        log = _load_json(_timing_path()) or {"events": []}
+        evs = list(log.get("events") or [])
+        last = max([i for i, e in enumerate(evs) if isinstance(e, dict) and e.get("event") == "run_start"], default=0)
+        evs = evs[last:]
+    except Exception:                                   # noqa: BLE001
+        evs = []
+    rec = _load_json(os.path.join(READ_STATE_DIR, STANDBY_FILE))
+    st = _load_read("standby", False, None)
+    ready = bool(rec and st and st.get("read_id") == rec.get("read_id"))
+    d = worker_room_decide(evs, message, _room_last_state(exam, paper), w_given, ready, next_message)
+    out(d["line"])
+    try:
+        _timing_append({"event": "room_check", "message": str(message), "decision": d["decision"]})
+    except Exception:                                   # noqa: BLE001
+        pass
+    return 0
+
+
+def rotate_check(events):
+    """R1-9 — [line]: fresh workers started for room (worker_start reason room) and standbys started, set against the
+    newest room_check before each: started where the helper said REUSE / NOT NEEDED, or with no check at all. A report
+    line; never blocks. Pure."""
+    fresh_bad = stand_bad = unchecked = 0
+    last = {}
+    for e in events or []:
+        if not isinstance(e, dict):
+            continue
+        ev = str(e.get("event") or "")
+        if ev == "room_check":
+            last["standby" if str(e.get("message")) == "standby" else "msg"] = str(e.get("decision"))
+            continue
+        if ev == "worker_start" and str(e.get("agent") or "worker") == "standby":
+            if last.get("standby") is None:
+                unchecked += 1
+            elif last.get("standby") == "NOT NEEDED":
+                stand_bad += 1
+            last.pop("standby", None)
+        elif ev == "worker_start" and str(e.get("reason") or "") == "room":
+            if last.get("msg") is None:
+                unchecked += 1
+            elif last.get("msg") == "REUSE":
+                fresh_bad += 1
+            last.pop("msg", None)
+    if not (fresh_bad or stand_bad or unchecked) and not any(isinstance(e, dict) and e.get("event") == "room_check"
+                                                             for e in events or []):
+        return []
+    return [f"ROTATE CHECK: {fresh_bad} fresh start(s) and {stand_bad} standby start(s) where the room line said "
+            f"REUSE / NOT NEEDED; {unchecked} start(s) with no room line (Orchestrate O2-5 / O2-10)"]
+
+
+def tokens_logged(bs, events):
+    """R1 F-4 — [line]: jobs issued per kind (batch_state jobs_log + current jobs, every batch) against the job totals
+    logged on jobs_return (Orchestrate O2-3). A group adjudicator job counts once. A report line; never blocks."""
+    try:
+        bs = bs if isinstance(bs, dict) else {}
+        snaps = [v for _, v in sorted((bs.get("bv_history") or {}).items(), key=lambda kv: str(kv[0]))
+                 if isinstance(v, dict)] + ([bs["bv"]] if isinstance(bs.get("bv"), dict) else [])
+        dirs = {}
+        for sn in snaps:
+            for j in list(sn.get("jobs_log") or []) + list(sn.get("jobs") or []):
+                if isinstance(j, dict) and j.get("dir"):
+                    dirs[str(j["dir"])] = j
+        issued = {"reviewer": 0, "adjudicator": 0, "switch": 0}
+        for dname in dirs:
+            base = dname.rstrip("/").rsplit("/", 1)[-1]
+            kind = "switch" if base.endswith("_switch") else ("adjudicator" if base.endswith("_adj") else "reviewer")
+            issued[kind] += 1
+        logged = {"reviewer": 0, "adjudicator": 0, "switch": 0}
+        for e in events or []:
+            if isinstance(e, dict) and e.get("event") == "jobs_return":
+                for k, _n in e.get("agents") or []:
+                    if k in logged:
+                        logged[k] += 1
+        if not any(issued.values()):
+            return []
+        return ["TOKENS LOGGED: " + ", ".join(f"{k} {logged[k]} of {issued[k]} job(s)" for k in issued)
+                + " (Orchestrate O2-3: every returned job's total on jobs_return)"]
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def shallow_report(bs):
+    """R1 R1-1 / R1-4 — [line]: questions given the rung-free shallow-draft FIX, and (shadow, no action) texts of a
+    lower-band slot whose round-1 solvers showed the same shallow signals. Pure; never raises."""
+    try:
+        bs = bs if isinstance(bs, dict) else {}
+        labs = [str(x) for x in (bs.get("difficulty_labels") or [])]
+        tgt = bs.get("difficulty_plan_target") if isinstance(bs.get("difficulty_plan_target"), dict) else {}
+        snaps = [v for _, v in sorted((bs.get("bv_history") or {}).items(), key=lambda kv: str(kv[0]))
+                 if isinstance(v, dict)] + ([bs["bv"]] if isinstance(bs.get("bv"), dict) else [])
+        fixed, shadow = set(), set()
+        for sn in snaps:
+            for q, it in (sn.get("items") or {}).items():
+                if not isinstance(it, dict):
+                    continue
+                if it.get("shallow_fix_used"):
+                    fixed.add(str(q))
+                if not labs or str(tgt.get(str(q))) == labs[-1]:
+                    continue
+                sv = [x for x in (it.get("solvers") or {}).values() if isinstance(x, dict)]
+                one = sum(1 for x in sv if x.get("settled_by_one_fact") is True) >= 2
+                ds = sorted(x["depth"] for x in sv if isinstance(x.get("depth"), int))
+                shallow = one or (len(ds) >= 2 and ds[len(ds) // 2] < 2) \
+                    or sum(1 for x in sv if x.get("stem_gives_step") is True) >= 2
+                if shallow:
+                    shadow.add(str(q))
+        if not fixed and not shadow:
+            return []
+        return [f"RUN REPORT shallow drafts: rung-free FIX given to {len(fixed)} top-band question(s)"
+                + (f" ({', '.join('Q' + x for x in sorted(fixed, key=lambda v: int(v) if v.isdigit() else 0))})" if fixed else "")
+                + f"; shadow (no action): {len(shadow)} lower-band text(s) with the same signals"]
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
 RR_T5_KEYS = ("timing", "ask_reasons", "jobs_log", "prereview_log", "floor_advice", "render_missing")
 
 
@@ -1836,6 +2084,9 @@ def run_report(exam, paper, home=None, out=print):
     lines.extend(u or ["USAGE: nothing logged for this run."])
     lines.extend(worker_totals_by_event(evs[last:]))
     lines.extend(worker_totals_stale(evs[last:]))          # R0.5c D-3
+    lines.extend(rotate_check(evs[last:]))                 # R1-9
+    lines.extend(tokens_logged(bs, evs[last:]))            # R1 F-4
+    lines.extend(shallow_report(bs))                       # R1 R1-1 / R1-4
     for x in lines:
         out(x)
     try:
@@ -2552,6 +2803,12 @@ def main():
     ap.add_argument("--agent-tokens", default=None, metavar='"worker=N reviewer=N ..."',
                     help="with --timing-log: token totals the sub-agent tool reported (Phase 1A)")
     ap.add_argument("--run-report", action="store_true", help="quality + usage report of a paper (Phase 1A)")
+    ap.add_argument("--worker-room", default=None, metavar="MESSAGE",
+                    help="R1-9: the O2-5 / O2-10 room decision for continue | last-continue | user-message | "
+                         "final-assembly | review-returned | grade-returned | standby")
+    ap.add_argument("--w", default=None, metavar="TOKENS", help="with --worker-room: the worker total just reported")
+    ap.add_argument("--next", dest="next_message", default=None, metavar="MESSAGE",
+                    help="with --worker-room standby: the next batch's message (continue | last-continue)")
     ap.add_argument("--read-id", default=None)
     ap.add_argument("--escalate", action="store_true",
                     help="read / check the sections the NON-FINAL read skipped")
@@ -2681,6 +2938,8 @@ def main():
         sys.exit(promote_standby(args))
     if args.run_report:
         sys.exit(run_report(args.exam, args.paper))
+    if args.worker_room is not None:
+        sys.exit(worker_room(args.worker_room, args.w, args.next_message, args.exam, args.paper))
     if args.timing_log:
         sys.exit(timing_log(args))
     if args.timing_show:
@@ -3660,6 +3919,112 @@ def self_test():
                                    {"event": "jobs_start", "agents": [["worker", 5]]}]) == []
           and worker_totals_stale(["junk", {"event": "jobs_start", "agents": [["worker", "x"]]}, None]) == []
           and worker_totals_stale(None) == [])
+    # R1-9 (release 2026.12.12): the worker-room line — O2-5 / O2-10 by the numbers, never an under-count
+    _w0 = [{"event": "run_start"}, {"event": "worker_start", "agent": "worker", "reason": "first"}]
+    _c4a = _w0 + [{"event": "jobs_start", "agents": [["worker", 300000]]}, {"event": "jobs_return"},
+                  {"event": "delivered", "agents": [["worker", 378745]]}]
+    _c4b = _w0 + [{"event": "delivered", "agents": [["worker", 478805]]}]
+    check("worker room (R1-9): the R0.5c bench's two needless fresh starts say REUSE",
+          worker_room_decide(_c4a, "continue")["decision"] == "REUSE"
+          and worker_room_decide(_c4a, "continue")["W_est"] == 378745
+          and worker_room_decide(_c4b, "final-assembly")["decision"] == "REUSE"
+          and worker_room_decide(_c4a, "last-continue")["decision"] == "REUSE"
+          and worker_room_decide(_c4b, "last-continue")["decision"] == "FRESH")
+    _over = _w0 + [{"event": "delivered", "agents": [["worker", 520000]]}]
+    check("worker room (R1-9): over the room -> STANDBY when one is ready for a continue, else FRESH; GRADE RETURNED R=0",
+          worker_room_decide(_over, "continue")["decision"] == "FRESH"
+          and worker_room_decide(_over, "continue", standby_ready=True)["decision"] == "STANDBY"
+          and worker_room_decide(_over, "user-message", standby_ready=True)["decision"] == "STANDBY"
+          and worker_room_decide(_over, "final-assembly", standby_ready=True)["decision"] == "REUSE"
+          and worker_room_decide(_w0 + [{"event": "jobs_start", "agents": [["worker", 700000]]}],
+                                 "grade-returned", standby_ready=True)["decision"] == "FRESH"
+          and worker_room_decide(_over, "grade-returned")["decision"] == "REUSE")
+    _stale = _w0 + [{"event": "jobs_start", "agents": [["worker", 381032]]}, {"event": "jobs_return"},
+                    {"event": "jobs_start", "agents": [["worker", 381032]]}, {"event": "jobs_return"},
+                    {"event": "delivered", "agents": [["worker", 381032]]}]
+    _ws = worker_room_estimate(_stale)
+    _rep = _w0 + [{"event": "delivered", "agents": [["worker", 378745]]}, {"event": "room_check"},
+                  {"event": "delivered", "agents": [["worker", 378745]]}]
+    check("worker room (R1-9): the same total on a later delivered is stale — one work unit added, never trusted",
+          worker_room_estimate(_rep) == (378745, 1, 598745, "logged")
+          and worker_room_decide(_rep, "last-continue")["decision"] == "FRESH"
+          and worker_room_estimate(_rep, w_given=378745) == (378745, 1, 598745, "logged")
+          and worker_room_estimate(_rep, w_given=401000)[2] == 401000)
+    check("worker room (R1-9): a stale total is skipped and every later return adds a work unit (never an under-count)",
+          _ws[0] == 381032 and _ws[1] == 2 and _ws[2] == 381032 + 2 * 220000
+          and worker_room_decide(_stale, "continue")["decision"] == "FRESH"
+          and worker_room_decide(_stale, "grade-returned")["decision"] == "FRESH"
+          and worker_room_estimate(_stale, w_given=381032)[2] == 381032 + 2 * 220000
+          and worker_room_estimate(_stale, w_given=455000) == (455000, 0, 455000, "reported now")
+          and worker_room_estimate(_w0 + [{"event": "jobs_start"}])[2] == ROOM_UNKNOWN_READ + 220000)
+    _life = [{"event": "run_start"}, {"event": "delivered", "agents": [["worker", 900000]]},
+             {"event": "worker_start", "agent": "standby"}, {"event": "jobs_start", "agents": [["worker", 950000]]},
+             {"event": "standby_used"}, {"event": "delivered", "agents": [["worker", 420000]]}]
+    check("worker room (R1-9): only the current worker life counts; a standby's own start begins no life",
+          worker_room_estimate(_life)[0] == 420000
+          and worker_room_estimate(_life[:4])[0] == 950000
+          and worker_room_decide(_life, "continue")["decision"] == "REUSE"
+          and worker_room_estimate([{"event": "delivered", "agents": [["worker", 300000]]},
+                                    {"event": "worker_start", "agent": "worker", "reason": "room"},
+                                    {"event": "jobs_start"}]) == (ROOM_UNKNOWN_READ, 1, ROOM_UNKNOWN_READ + 220000,
+                                                                  "no total in this worker life")
+          and worker_room_estimate([{"event": "delivered", "agents": [["worker", 300000]]},
+                                    {"event": "worker_start", "agent": "standby"},
+                                    {"event": "jobs_start"}]) == (300000, 1, 520000, "logged")
+          and worker_room_decide(_w0 + [{"event": "delivered", "agents": [["worker", 440000]]}], "continue")["decision"]
+          == "REUSE"
+          and worker_room_decide(_w0 + [{"event": "delivered", "agents": [["worker", 440001]]}], "continue")["decision"]
+          == "FRESH")
+    check("worker room (R1-9): RETENTION_FAIL / HARD_STOP -> FRESH; no totals in the run -> O2-5 no-count rule",
+          worker_room_decide(_c4a, "continue", last_state="RETENTION_FAIL")["decision"] == "FRESH"
+          and worker_room_decide(_c4a, "grade-returned", last_state="hard_stop")["decision"] == "FRESH"
+          and worker_room_decide(_w0 + [{"event": "delivered"}], "continue")["decision"] == "REUSE"
+          and worker_room_decide(_w0 + [{"event": "delivered"}] * 2, "continue")["decision"] == "FRESH"
+          and worker_room_decide(_w0 + [{"event": "delivered"}] * 2, "continue", standby_ready=True)["decision"]
+          == "STANDBY"
+          and worker_room_decide([], "continue")["decision"] == "REUSE"
+          and worker_room_decide(None, "bogus")["decision"] == "FRESH"
+          and worker_room_decide(["junk", None, {"agents": 5}], "continue")["decision"] in ("REUSE", "FRESH"))
+    check("worker room (R1-9): O2-10 standby start test",
+          worker_room_decide(_over, "standby")["decision"] == "START"
+          and worker_room_decide(_c4a, "standby")["decision"] == "NOT NEEDED"
+          and worker_room_decide(_c4a, "standby", next_message="last-continue")["decision"] == "NOT NEEDED"
+          and worker_room_decide(_c4b, "standby", next_message="last-continue")["decision"] == "START"
+          and worker_room_decide(_over, "standby", standby_ready=True)["decision"] == "NOT NEEDED"
+          and worker_room_decide(_over + [{"event": "worker_start", "agent": "standby"}], "standby")["decision"]
+          == "NOT NEEDED"
+          and worker_room_decide(_w0, "standby")["decision"] == "NOT NEEDED")
+    _rc = [{"event": "room_check", "message": "continue", "decision": "REUSE"},
+           {"event": "worker_start", "agent": "worker", "reason": "room"},
+           {"event": "room_check", "message": "continue", "decision": "FRESH"},
+           {"event": "worker_start", "agent": "worker", "reason": "room"},
+           {"event": "room_check", "message": "standby", "decision": "NOT NEEDED"},
+           {"event": "worker_start", "agent": "standby"},
+           {"event": "worker_start", "agent": "worker", "reason": "room"},
+           {"event": "worker_start", "agent": "worker", "reason": "rotate"}]
+    check("rotate check (R1-9): starts against the room line before them",
+          rotate_check(_rc) == ["ROTATE CHECK: 1 fresh start(s) and 1 standby start(s) where the room line said "
+                                "REUSE / NOT NEEDED; 1 start(s) with no room line (Orchestrate O2-5 / O2-10)"]
+          and rotate_check([{"event": "worker_start", "agent": "worker", "reason": "first"}]) == []
+          and rotate_check(None) == [] and rotate_check(["junk"]) == [])
+    _tbs = {"bv_history": {"1": {"jobs_log": [{"dir": "/h/b1/r1/reviewer_1"}, {"dir": "/h/b1/r1/reviewer_2"},
+                                              {"dir": "/h/b1/r2/g1_adj"}, {"dir": "/h/b1/r3/q2_adj_switch"}]}},
+            "bv": {"jobs": [{"dir": "/h/b2/r1/q4_adj"}, {"dir": "/h/b2/r1/reviewer_1"}],
+                   "jobs_log": [{"dir": "/h/b2/r1/reviewer_1"}]}}
+    _tev = [{"event": "jobs_return", "agents": [["reviewer", 9], ["reviewer", 8], ["adjudicator", 7]]},
+            {"event": "jobs_return", "agents": [["switch", 5], ["worker", 1]]}]
+    check("tokens logged (R1 F-4): jobs issued per kind vs totals logged; a report line only",
+          tokens_logged(_tbs, _tev) == ["TOKENS LOGGED: reviewer 2 of 3 job(s), adjudicator 1 of 2 job(s), switch 1 of "
+                                        "1 job(s) (Orchestrate O2-3: every returned job's total on jobs_return)"]
+          and tokens_logged({}, _tev) == [] and tokens_logged(None, None) == [])
+    _sbs = {"difficulty_labels": ["Easy", "Medium", "Hard"], "difficulty_plan_target": {"1": "Hard", "2": "Medium", "3": "Medium"},
+            "bv": {"items": {"1": {"shallow_fix_used": {"content_sha": "x"}},
+                             "2": {"solvers": {"solver_1": {"settled_by_one_fact": True}, "solver_2": {"settled_by_one_fact": True}}},
+                             "3": {"solvers": {"solver_1": {"depth": 3}, "solver_2": {"depth": 2}}}}}}
+    check("shallow report (R1 R1-1 / R1-4): rung-free FIXes and the lower-band shadow count",
+          shallow_report(_sbs) == ["RUN REPORT shallow drafts: rung-free FIX given to 1 top-band question(s) (Q1); "
+                                   "shadow (no action): 1 lower-band text(s) with the same signals"]
+          and shallow_report({}) == [] and shallow_report(None) == [])
     _bs5 = {"bv_history": {"1": {"prereview_log": {"1": {"0": [{"try": 1, "gaps": ["G-FIG-MISSING: q1", "G-X y"]}]}},
                                  "ask_reasons": {"first": 6, "no_result": 1}, "packet_missing": [{"q": "1"}]}},
             "bv": {"timing": {"2": {"0": {"seen": "t"}}}, "ask_reasons": {"first": 3, "reread": 1},

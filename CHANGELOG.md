@@ -1,5 +1,80 @@
 # Changelog
 
+## 2026.12.12 — GAP-2026-12-03-R1-PLAN rev 7 (R1): harder top-band questions, grouped adjudication, worker reuse by the numbers, no carried-over claims — every exam
+
+(over release 2026.12.11. Owner approval 2026-12-03 (rev 7 §8: R1-1 as a rung-free FIX, S-1 top band only, R1-4 shadow,
+Stage-2 token bars, S-6 off). blueprint_core v2.19; final_assembly v1.34.0; bootstrap (--worker-room, ROTATE CHECK,
+TOKENS LOGGED, shallow-draft report); Framework_MockTestCreate v8.17; Framework_MockTestOrchestrate v1.17.0. No new hard
+stop, job type, review round or loop; no change to a gate, the key rule (3 solvers + adjudicator), quorum, the B-1
+measurement, BV_MAX_ROUNDS, R11, LEAN_AGENT_DEFS (no plugin rebuild) or SESSION_BUDGET.json. Not in this release: R1-5
+(renderer — needs the R0.5c bench figure files to reproduce the 7 G-FIG-SCALE send-backs) and S-6 (parallel writers —
+needs its own measured trial); R1-6, R1-7, R1-8 as rev 7 says.)
+
+**Root causes (benches R0.5a / R0.5b / R0.5c, CSIR NET Chemical Sciences, Organic Chemistry 01).**
+- (F-1) A new text kept the replaced text's `claims` / `claims_pending` / `adj_why` (only `adj` was cleared), so a
+  question could be disclosed `claim_unverified` for a claim made about a text it no longer has.
+- (F-2) R5b "keep this version" (the current text is the pick) wrote `certified_by: 'disclosed'` even for a unanimous or
+  adjudicated key (the restore branch already kept the version's own certification since 2026.12.11).
+- (S-1) A level-only miss of a Hard slot measured Medium at rung 1 always took REPLACE: across the three benches REPLACE
+  never raised such a text (0 of 33); the only gains were Easy -> Medium (R0.5a Q19, R0.5c Q20).
+- (R1-1) Round 1 already computes the top-band shallowness findings (PRECHECK (top band) / D-GIVEAWAY (computed), 2 of
+  3 solvers) and sends such a draft to FIX — spending rung 1, so the rewritten text had one rung fewer ahead of it.
+- (S-2) Each disputed question got its own adjudicator job; with 4+ disputes a round needed a second wave (P1b, deferred
+  in 2026.11.17 until a timed run).
+- (R1-9) The orchestrator started fresh workers where O2-5 said reuse (R0.5c 07:45: 378,745 + 220,000 = 598,745; 08:18:
+  478,805 + 60,000 = 538,805; both <= 660,000): two needless spec reads, ~345,000 tokens and ~2 min each.
+
+**Fix.**
+- F-1: the new-text branch of bc_apply also drops `claims`, `claims_pending`, `adj_why`. Restore and R12 permute unchanged.
+- F-2: `_bc_terminal` keep path: `certified_by = bc_restore_cert(pick)`.
+- S-1: NEW `BC_LEVEL_ONLY_SETTLE_RUNG = 1`, `bc_level_settle_rung`: open problems exactly {level}, slot = the TOP band of a
+  ladder of 3+ bands, measured band = the band directly below, ladder mode, not a stimulus-group member -> the level
+  settles after rung 1 (B-2 still compares versions first); otherwise rung 2 as before. `bc_next_rung(settle_rung=)`
+  defaults to today. Set the constant to 2 to switch S-1 off.
+- R1-1: NEW `bc_shallow_fix_ok` / `R1_SHALLOW_FIX`: a ladder-mode, top-band, rung-0 text whose only findings are those
+  computed shallowness lines (no key / figure problem, rounds left for a rung, not restored, not a stimulus member) gets
+  today's FIX brief once with rung 0 kept (`shallow_fix_used`, never cleared). Then the normal ladder.
+- R1-2: `R1_CHAIN_FIRST` in the top-band author packet. R1-3: `climb_brief.shortcuts` (any solver's shortcut, in words —
+  `bc_shortcut_notes`) and `climb_brief.never` ("resolve an ambiguity by changing the substrate or options, never by
+  stating the deciding fact"). No count, score or target (self-test `r1_brief_new_text_no_numbers`).
+- S-2: ONE dispute -> today's `q<N>_adj` job, byte for byte. 2+ -> ceil(n / 4) balanced jobs `g<K>_adj` (2-4 questions;
+  the `_adj` suffix keeps O2-3's agent type), `BV_BRIEF_ADJUDICATOR_GROUP` ("judge each question on its own"), each item
+  with its own packet sha; a verdict row counts only under its own q and sha (`bc_split_group_adjudication`); a question
+  without a valid row, or every question of a failed job, is re-asked ALONE (`q<N>_adj_switch`, no_result; asks per
+  question, BC_ROLE_ASKS 3). The wave cap counts adjudicator jobs.
+- R1-9: NEW `bootstrap.py --worker-room <message> [--w N]` prints `ROOM: REUSE | STANDBY | FRESH` (and, for `standby`,
+  START / NOT NEEDED for O2-10): W = the newest trusted total of the current worker life (stale totals skipped, R0.5c D-3)
+  + work_unit_tokens for every later worker return logged without one — never an under-count; no totals in the run ->
+  the O2-5 no-count rule. It logs `room_check`; `--run-report` adds ROTATE CHECK (starts against the line before them),
+  TOKENS LOGGED (F-4: jobs issued vs totals logged) and the shallow-draft line (R1-1 count; R1-4 shadow count of
+  lower-band texts with the same signals — no action).
+- RB-1: TestCreate / MockCreate FINAL read 796,036 -> 796,081 B (+45, limit 796,637; the margin was 601 B): every rule
+  written once in the engine with one pointer line in the spec; Create v8.16 and Orchestrate v1.16.0 .. v1.16.4 entries
+  to SPEC_HISTORY.
+- Handshakes (pre-deploy review): Create STEP A2 REWRITE names climb_brief 'shortcuts' / 'never' (the writer reads only
+  the fields the spec lists); Orchestrate's ADJUDICATOR folder and O-ADJUDICATE lines name the shared `g<k>_adj`
+  folders; the bv_batch_step / bc_next_rung docstrings state the new rules. R1-9: a worker total repeated on a LATER
+  logged return is stale (totals only grow) — found by the review: before, a second `delivered` logged with the old
+  total was trusted and could say REUSE.
+
+**Verification.**
+- blueprint_core self-test 1844/1844 (+25: _r1_self_test), final_assembly 337/337 (+13: _r1_fa_self_test, S-2 end to
+  end through STEP A2 job folders: 1 / 2 / 3 / 5 disputes, wrong sha, duplicate row, failed group job), bootstrap 120/120
+  (+10). Targeted mutation testing of the new code: 32 mutants (blueprint_core 24, bootstrap 8), 30 killed, 2 equivalent
+  (the climb-test threshold — bc_next_rung settles the same text either way; a single dispute grouped by the balanced
+  split is the same one-question list).
+- Differential fuzz of bc_apply, production 7bce855 vs this release, 5,000 question lives (4,000 ladder, 1,000 counted;
+  random grades, solver fields, defects, adjudications; a worker that skips 15 % of rewrites, 20 % of restores and 15 %
+  of permutes): 0 raises; every life ends in both; every FIRST divergence is one of: R1-1 rung-free FIX 287, S-1 settle /
+  B-2 at rung 1 181, F-1 (production disclosed `claim_unverified` from a replaced text's claim) 354. Delivered bands in
+  this synthetic model (every rewrite an independent draw): F-1 alone none changed; R1-1 Hard +26; S-1 Hard -55 — the
+  model's REPLACE succeeds by chance, the benches' never did (0 of 33). Stage-2 measures it on a real run.
+- STEP A2 loop fuzz (bv_batch_step end to end: job folders, returned.txt, reviewer results, group / single adjudicator
+  results with missing rows, wrong sha, duplicate rows and failed jobs, worker rewrites / permutes / restores): this
+  release 1,300 batches and production 300 batches, every one DONE — 0 raises, 0 loops, 0 stops; production 4,388
+  adjudicator jobs vs this release 2,553 on the same 300 seeds (-42 %).
+- Full CI (validate.yml) PASS; SPEC-READ-GROWTH PASS with no baseline change.
+
 ## 2026.12.11 — GAP-2026-12-02-R05B-BENCH rev 1 (R0.5c): a restored question keeps its own adjudication and key certification; a version its own adjudicator found defective is never the best version; true R5b and paper-median lines; stale worker totals reported — every exam
 
 (over release 2026.12.10. blueprint_core v2.18; bootstrap (USAGE STALE line); Framework_MockTestCreate v8.16;

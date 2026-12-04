@@ -1,13 +1,6 @@
-# Framework_MockTestOrchestrate v1.16.4
-# v1.16.4 — 2026-12-02 — release 2026.12.11 R0.5c: `worker=<W>` never repeats an old total. Entry v1.16.3 moved to
-#   SPEC_HISTORY.md.
-# v1.16.1 — 2026-11-27 — release 2026.12.05 (GAP-2026-11-27-ATTACHMENT-INPUT-LANE): O3-1 wording — worker inputs are read from /tmp/fw_inputs. Wording only.
-# v1.16.0 — 2026-11-23 — GAP-2026-11-23-TOKEN-TELEMETRY, Phase 1C (release 2026.12.03) — LEAN SAFETY FALLBACK (O2-3):
-#   a job started as a lean type that ends without its result line for a reason that is not a usage / quota / rate
-#   limit is reported with `bootstrap.py --lean-failure`; at the second such failure of a run the lean types are
-#   DROPPED for that run (recorded `--lean-agents no`, a `lean_fallback` USAGE event) and every later job starts as the
-#   general-purpose type. A listed-but-broken mtc-agents plugin can no longer hold a paper at NO-MODEL. No gate, job
-#   count, round, ladder, model, read or deliverable changed. Entries v1.10.1 .. v1.15.0 moved to SPEC_HISTORY.md.
+# Framework_MockTestOrchestrate v1.17.0
+# v1.17.0 — 2026-12-03 — release 2026.12.12 R1-9: O2-5 / O2-10 follow `bootstrap.py --worker-room`. Entries v1.16.0 ..
+#   v1.16.4 moved to SPEC_HISTORY.md.
 
 ## O0-1 — Why this spec exists
 
@@ -241,6 +234,8 @@ of these hold (a fresh worker is never required by the message itself: it costs 
    has completed at most 1 batch since its start;
 3. (retired v1.7.0 — `max_batches_per_worker` no longer replaces a Step 7 worker: room decides, condition 2);
 4. its last report is not RETENTION_FAIL or HARD_STOP.
+v1.17.0: run `python3 bootstrap.py --worker-room <continue|last-continue|user-message|final-assembly|review-returned|
+grade-returned> --w <W>` and follow its line (REUSE / STANDBY / FRESH; condition 1 stays yours).
 Otherwise: for `continue — delivery confirmed` and `USER MESSAGE: ...`, the WARM STANDBY when
 `python3 bootstrap.py --standby-status` prints `STANDBY: READY` (O2-10); in every other case a fresh worker (O2-2)
 with the message: the paper's state is on disk and the worker resumes it (O3-7).
@@ -309,7 +304,8 @@ A fresh worker reads the whole route before it can work (O3-2). When that read i
 READS the batch just delivered, never inside a batch's time:
 1. v1.10.0: the standby is started as EARLY as the need is known — after the session start report and after every
    GRADE_REQUEST, as well as at BATCH_DELIVERED (whichever comes first), by the same test below — so its read runs
-   while the current batch is being reviewed, not only while the user reads. At each of those points: when the current worker will fail O2-5 condition 2 for the NEXT
+   while the current batch is being reviewed, not only while the user reads. At each of those points (v1.17.0: `bootstrap.py
+   --worker-room standby --next <continue|last-continue>` prints START / NOT NEEDED): when the current worker will fail O2-5 condition 2 for the NEXT
    batch (W + R > `rotate_tokens`, R as O2-5 says for that batch — with `fa_work_unit_tokens` added when it is the
    plan's last), and no standby of this run is waiting or reading, start ONE standby IN THE BACKGROUND (the tool's
    background option — never wait for it): prompt = the verbatim output of
@@ -522,7 +518,7 @@ one round, each with packet.json and JOB_BRIEF.txt:
   checklist (single answer, leak / paraphrase, distractors, consistency, selectivity) and transcribes the figures it
   is asked to read.
 - ADJUDICATOR folders (`.../q<n>_adj`; blueprint_core.bc_adjudicator_job, v1.8.0 — MTC LAW-BC-4): one per question
-  whose answer is disputed — the question as a candidate sees it with its proven structure text, the author's key and
+  whose answer is disputed (v1.17.0: 2+ in a round share `g<k>_adj` folders, bc.bc_adjudicator_groups) — the question as a candidate sees it with its proven structure text, the author's key and
   solution, and the three solvers' answers and moves (Solver A/B/C).
 The worker proves retention (`--when handover`), refreshes the CHECKPOINT (O3-3 PLANNED HANDOVER) and reports
 GRADE_REQUEST with `--review-parts` = those folders (bootstrap prints them as GRADE JOBS). On `GRADE RETURNED` the
@@ -617,7 +613,8 @@ A control that must be INDEPENDENT of the author is never run in the author's co
 in DIRECT MODE, a sub-agent the session starts) runs it in a FRESH context that receives ONLY the packet the
 engine builds, and returns ONLY the fields named here. Each result records context 'fresh' and the packet's
 sha256 (blueprint_core.dl_set_label_basis_strict refuses a grade without them).
-- (v1.8.0) O-ADJUDICATE — per disputed item, INSIDE ITS BATCH (requested with GRADE_REQUEST, O3-9; folder `<q>_adj`):
+- (v1.8.0) O-ADJUDICATE — per disputed item, INSIDE ITS BATCH (requested with GRADE_REQUEST, O3-9; folder `<q>_adj`,
+  or a shared `g<k>_adj`, v1.17.0):
   ONE fresh adjudicator, model as in O2-2 (packet = blueprint_core.bc_adjudicator_job) ->
   {verdict, correct_answer, single_answer, missing_condition, reason, confidence} (MTC LAW-BC-4).
 - O-GRADE — per item, INSIDE ITS BATCH (v1.3.0: requested with GRADE_REQUEST, O3-9; v1.8.0: three reviewers, each a
@@ -651,4 +648,4 @@ defect: the paper continues on the PREVIOUS verified production release (Step 0 
 framework incident naming the stop site is recorded in difficulty_state['incidents']. A worker report that is
 missing, stale or for the wrong part is answered with a fresh worker that resumes the saved state.
 
-# END OF Framework_MockTestOrchestrate v1.16.4
+# END OF Framework_MockTestOrchestrate v1.17.0
