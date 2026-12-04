@@ -2280,6 +2280,13 @@ Entry v2.60.0 moved at framework release 2026.11.08 (GAP-2026-11-07-ORGANIC-DIFF
 
 ## Framework_MockTestCreate.md
 
+Entry v8.17 moved at framework release 2026.12.13 R1.1 (GAP-2026-12-04-R1.1-PLAN; v8.18 supersedes).
+
+```
+# v8.17 — 2026-12-03 — release 2026.12.12 R1: S-1 settle rung, R1-1 shallow FIX, S-2 group adjudication. Entry v8.16
+#   moved to SPEC_HISTORY.md.
+```
+
 Entry v8.16 moved at framework release 2026.12.12 R1 (GAP-2026-12-03-R1-PLAN rev 7; v8.17 supersedes).
 
 ```
@@ -8339,6 +8346,13 @@ TRANSITION_DECLARATION_FIELDS = (
 ```
 
 ## Framework_MockTestOrchestrate.md
+
+Entry v1.17.0 moved at framework release 2026.12.13 R1.1 (GAP-2026-12-04-R1.1-PLAN; v1.18.0 supersedes).
+
+```
+# v1.17.0 — 2026-12-03 — release 2026.12.12 R1-9: O2-5 / O2-10 follow `bootstrap.py --worker-room`. Entries v1.16.0 ..
+#   v1.16.4 moved to SPEC_HISTORY.md.
+```
 
 Entries v1.16.0 .. v1.16.4 moved at framework release 2026.12.12 R1 (GAP-2026-12-03-R1-PLAN rev 7; v1.17.0 supersedes).
 

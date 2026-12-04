@@ -18,6 +18,13 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.35.0 — GAP-2026-12-04-R1.1-PLAN (release 2026.12.13 R1.1) fix 3: STEP A2 called while jobs of the current
+      round have no returned line hands THOSE folders out again (JOBS OUT; nothing collected, decided or asked, no new
+      round; bv.reprint), at most BV_REPRINT_MAX = 2 times per unreturned set, then today's no_result re-asks; a FAILED
+      line counts as returned; a question whose text or picture changed since its job was written makes the job moot
+      (no reprint). R1 bench: batch 2 round 1 was written, never run, and the next call re-asked all 10 questions.
+      _r11_fa_self_test. No new stop; bounded.
+
     v1.34.0 — GAP-2026-12-03-R1-PLAN rev 7 (release 2026.12.12 R1). S-2 (P1b of 2026.11.17): two or more disputed
       questions in one round share adjudicator jobs 'g<K>_adj' (bc.bc_adjudicator_groups: ceil(n / 4) jobs of 2-4
       questions; ONE dispute keeps today's 'q<N>_adj' job byte for byte; a no_result re-ask always goes alone as
@@ -2332,6 +2339,9 @@ def bv_r31_lines(batch_state, concept_map, ladder=None, labels=None):
         return [f'DIFFICULTY: release 2026.11.24 footer lines unavailable ({type(_e).__name__})']
 
 
+BV_REPRINT_MAX = 2                   # R1.1 fix 3: reprints of an unreturned round's jobs before no_result re-asks
+
+
 def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None, home='/home/claude', echo=True,
                   final=False, defer=False, terminal=None, ladder=None):
     """THE in-batch step of Create S4-7 STEP A2 (S0-BC, GAP-2026-11-14-BATCH-COMPLETE), for the CURRENT batch of paper
@@ -2489,6 +2499,38 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
         _vprf_bv = lambda _fd: _ci_bv.organic_figure_proof(bc_figure_with_layout(_fd))   # v1.24 D1: same rule as S13-2P
     except Exception:                                   # noqa: BLE001 — dormant: G-FIGRECORD / S3-17c cover it
         _vcmp_bv, _vprf_bv = None, None
+    # R1.1 fix 3 (GAP-2026-12-04-R1.1-PLAN): this round's jobs were handed out and some have NO returned line yet (the
+    # R1 bench lost a whole round: batch 2 round 1 was written, never run, and the next call re-asked every question as
+    # no_result). Print the SAME JOBS OUT for those folders only — nothing collected, decided or asked, no new round.
+    # Bounded: after BV_REPRINT_MAX reprints of the same set the call goes on as before (no_result re-asks) — never a
+    # wait loop. A FAILED line counts as returned. A question whose text or picture changed since its job was written
+    # makes the job moot, and so does a job folder no longer on disk: then nothing is reprinted (asked as before).
+    _out_jobs = [j for j in (_st_bv.get('jobs') or []) if isinstance(j, dict) and j.get('dir')
+                 and j['dir'] not in _ret_bv]
+
+    def _unchanged(_q):
+        # the question still has the text (and pictures) its job was written for — else the job is moot
+        _e = _cm_bv.get(str(_q))
+        _st = (((_st_bv.get('items') or {}).get(str(_q)) or {}).get('content_sha')
+               or ((_e or {}).get('bv') or {}).get('content_sha'))
+        return isinstance(_e, dict) and bc_binding_current(_st, _e, home)
+    if _out_jobs and all(os.path.isdir(j['dir']) for j in _out_jobs) \
+            and all(_unchanged(_q) for j in _out_jobs for _q in (j.get('qs') or [j.get('q')]) if _q is not None):
+        _rsig = [str(_st_bv.get('round')), sorted(j['dir'] for j in _out_jobs)]
+        _rp_bv = _st_bv.get('reprint') if isinstance(_st_bv.get('reprint'), dict) else {}
+        _rn = int(_rp_bv.get('n') or 0) if _rp_bv.get('sig') == _rsig else 0
+        if _rn < BV_REPRINT_MAX:
+            _st_bv['reprint'] = {'sig': _rsig, 'n': _rn + 1}
+            json.dump(_bs_bv, open(_bsp_bv, 'w', encoding='utf-8'), indent=2)
+            _say(f"STEP A2 (job round {_st_bv.get('round')}): {len(_out_jobs)} job(s) of this round have not returned "
+                 f"— handed out again (reprint {_rn + 1} of {BV_REPRINT_MAX}); nothing re-asked")
+            _say("STEP A2: JOBS OUT " + ','.join(j['dir'] for j in _out_jobs))
+            return {'status': 'jobs_out', 'jobs': [j['dir'] for j in _out_jobs], 'rewrite': [], 'permute': {},
+                    'restore': {}, 'settled': [], 'disclosed': [], 'no_model': {}, 'key_chain': [], 'open': [],
+                    'pending': [], 'lines': _lines, 'reprint': _rn + 1}
+        _say(f"STEP A2: {len(_out_jobs)} job(s) still without a returned line after {BV_REPRINT_MAX} reprints — "
+             f"asked again as no_result")
+    _st_bv.pop('reprint', None)
     # 1. COLLECT every outstanding job whose fresh sub-agent returned DONE
     _res_bv = {}
     for _j in _st_bv.get('jobs') or []:
@@ -4191,6 +4233,84 @@ def _rpar_fa_self_test(check):
         check('rpar_a3_compare_fail_closed', a3_compare({'paras': ['q.1 x']}, {'stem_text': 'x'})[0] is False)
     finally:
         globals()['a3_expected'] = _orig
+
+
+def _r11_fa_self_test(check):
+    """Release 2026.12.13 R1.1 fix 3 (GAP-2026-12-04-R1.1-PLAN) — STEP A2 never re-asks a round whose jobs have not
+    returned: it hands the same folders out again (only the unreturned ones), at most BV_REPRINT_MAX times; a FAILED
+    line counts as returned; a question changed since its job was written makes the job moot (no reprint)."""
+    import tempfile as _tf, os as _os, json as _js
+    L = ['Easy', 'Medium', 'Hard']
+
+    def _setup(_h, n=3):
+        _cm = {str(i): {'stem_text': f'Compute the yield of reaction number {i} in the scheme here',
+                        'option_texts': ['1', '2', '3', '4'], 'subtopic_id': f'A.b{i}', 'qtype': 'mcq'}
+               for i in range(1, n + 1)}
+        _js.dump({'concept_map': _cm, 'answers': {q: 1 for q in _cm}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': n}], 'current_batch': 1, 'difficulty_labels': L,
+                  'difficulty_plan_target': {q: 'Medium' for q in _cm}}, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+
+    def _bv(_h):
+        return _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']
+
+    def _done(_h, dirs, line='REVIEW DONE'):
+        for _d in dirs:
+            if line == 'REVIEW DONE':
+                _it = {x['q']: {'band': 'Medium', 'answer': 1, 'confidence': 'high', 'assumptions': [],
+                                'single_answer': 'yes', 'leak_or_paraphrase': 'none',
+                                'distractor_existence_and_class': 'ok', 'consistency_and_names': 'ok',
+                                'selectivity_basis': 'clean', 'moves': ['m'], 'decisions': 1, 'rationale': 'r'}
+                       for x in _js.load(open(_os.path.join(_d, 'packet.json')))['items']}
+                _js.dump({'items': _it}, open(_os.path.join(_d, 'result.json'), 'w'))
+        open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'a').write(''.join(f'{_d} {line}\n' for _d in dirs))
+    with _tf.TemporaryDirectory() as _h:
+        _setup(_h)
+        _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _b1 = _bv(_h)
+        _r2 = bv_batch_step('EX', 1, home=_h, echo=False)                 # nothing returned yet
+        _b2 = _bv(_h)
+        check('r11_f3_unreturned_round_handed_out_again', _r1['status'] == 'jobs_out' and _r2['status'] == 'jobs_out'
+              and sorted(_r2['jobs']) == sorted(_r1['jobs']) and _r2.get('reprint') == 1
+              and _b2['round'] == _b1['round'] and _b2.get('asked') == _b1.get('asked')
+              and _b2.get('ask_reasons') == _b1.get('ask_reasons') and _b2['jobs'] == _b1['jobs'])
+        _done(_h, _r1['jobs'][:1])                                       # one job returns
+        _r3 = bv_batch_step('EX', 1, home=_h, echo=False)
+        check('r11_f3_partial_return_only_missing_reprinted', _r3['status'] == 'jobs_out' and _r3.get('reprint') == 1
+              and sorted(_r3['jobs']) == sorted(_r1['jobs'][1:]))
+        _r4 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _r5 = bv_batch_step('EX', 1, home=_h, echo=False)                # bound reached: goes on as before
+        _b5 = _bv(_h)
+        check('r11_f3_bounded_then_todays_path', _r4.get('reprint') == 2 and _r5.get('reprint') is None
+              and _b5['round'] == _b1['round'] + 1 and 'reprint' not in _b5
+              and any(j['dir'].endswith('_switch') for j in _b5['jobs']))
+    with _tf.TemporaryDirectory() as _h:
+        _setup(_h)
+        _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _done(_h, _r1['jobs'], line='REVIEW FAILED tool error')          # FAILED counts as returned
+        _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        check('r11_f3_failed_line_counts_as_returned', _r2.get('reprint') is None and _bv(_h)['round'] == 2)
+    with _tf.TemporaryDirectory() as _h:
+        _setup(_h)
+        _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _kp = _os.path.join(_h, 'EX_M1_answer_key.json')
+        _kd = _js.load(open(_kp))
+        _kd['concept_map']['2']['stem_text'] = 'A different question about the yield of the second scheme now'
+        _js.dump(_kd, open(_kp, 'w'))
+        _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        check('r11_f3_changed_question_makes_the_job_moot', _r2.get('reprint') is None)
+    with _tf.TemporaryDirectory() as _h:
+        _setup(_h)
+        _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _done(_h, _r1['jobs'])
+        _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        check('r11_f3_all_returned_is_todays_step', _r2.get('reprint') is None and 'reprint' not in _bv(_h))
+    with _tf.TemporaryDirectory() as _h:
+        _setup(_h)
+        _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        import shutil as _sh
+        _sh.rmtree(_r1['jobs'][0])                                       # a job folder gone (restore): no reprint
+        _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        check('r11_f3_missing_job_folder_not_reprinted', _r2.get('reprint') is None and 'reprint' not in _bv(_h))
 
 
 def _r1_fa_self_test(check):
@@ -7091,6 +7211,7 @@ def self_test():
     _r05a_fa_self_test(check)                # release 2026.12.09 R0.5a (GAP-2026-11-30-R0-BASELINE rev 3.1)
     _r05b_fa_self_test(check)                # release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2)
     _r1_fa_self_test(check)                  # release 2026.12.12 R1 S-2 (GAP-2026-12-03-R1-PLAN rev 7)
+    _r11_fa_self_test(check)                 # release 2026.12.13 R1.1 fix 3 (GAP-2026-12-04-R1.1-PLAN)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))

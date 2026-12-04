@@ -3032,17 +3032,17 @@
       ]
     },
     "Framework_MockTestCreate.md": {
-      "sha256": "6b68fb64d365b8ffdc61639566275ea9b7f88a19f85f9719422c6ef316c81297",
+      "sha256": "248e7ed74dadbe7a42ad068d2fa5ac768aadc352959edffca59a469f82096211",
       "lines": 15812,
-      "bytes": 1117436,
-      "est_tokens": 485842,
+      "bytes": 1117565,
+      "est_tokens": 485898,
       "view_calls": 70,
       "bash_calls": 40,
       "has_read_set": true,
       "preamble_lines": 155,
-      "preamble_bytes": 10886,
-      "reduced_bytes": 608784,
-      "reduced_est_tokens": 264689,
+      "preamble_bytes": 10898,
+      "reduced_bytes": 608913,
+      "reduced_est_tokens": 264745,
       "reduced_bash_calls": 22,
       "final_only_ranges": [
         [
@@ -3552,7 +3552,7 @@
         ]
       },
       "role_ranges": {},
-      "final_read_bytes": 645892,
+      "final_read_bytes": 646021,
       "sections": [
         {
           "title": "## S0-OP — ORGANIC PARITY + DIFFICULTY INTEGRITY (v6.0 — GAP-2026-11-10-ORGANIC-QUESTION-PARITY + GAP-2026-11-10-DIFFICULTY-INTEGRITY; binding on EVERY paper of EVERY exam)",
@@ -4042,7 +4042,7 @@
           "start": 4922,
           "end": 5532,
           "lines": 611,
-          "bytes": 52778
+          "bytes": 52895
         },
         {
           "title": "## S4-8 — Cross-batch persistence",
@@ -5499,17 +5499,17 @@
       ]
     },
     "Framework_MockTestOrchestrate.md": {
-      "sha256": "6fe33db4d5328d68afd9342fd535745d75ecce00c2429e828d476054c85b9c3d",
-      "lines": 652,
-      "bytes": 56904,
-      "est_tokens": 24741,
+      "sha256": "8b226a4138b058d9ef124a96efdf988838f10ce2cf9ef1380fbbc0566be37f7e",
+      "lines": 654,
+      "bytes": 57184,
+      "est_tokens": 24863,
       "view_calls": 4,
       "bash_calls": 3,
       "has_read_set": false,
       "preamble_lines": 4,
-      "preamble_bytes": 202,
-      "reduced_bytes": 56904,
-      "reduced_est_tokens": 24741,
+      "preamble_bytes": 229,
+      "reduced_bytes": 57184,
+      "reduced_est_tokens": 24863,
       "reduced_bash_calls": 3,
       "final_only_ranges": [],
       "final_only_titles": [],
@@ -5525,17 +5525,17 @@
         "session": [
           [
             31,
-            351
+            353
           ]
         ],
         "standby": [
           [
             31,
-            351
+            353
           ]
         ]
       },
-      "final_read_bytes": 56904,
+      "final_read_bytes": 57184,
       "sections": [
         {
           "title": "## O0-1 — Why this spec exists",
@@ -5575,154 +5575,154 @@
         {
           "title": "## O2-3 — Acting on a worker report",
           "start": 101,
-          "end": 213,
-          "lines": 113,
-          "bytes": 11568
+          "end": 215,
+          "lines": 115,
+          "bytes": 11821
         },
         {
           "title": "## O2-4 — Delivery failure",
-          "start": 214,
-          "end": 221,
+          "start": 216,
+          "end": 223,
           "lines": 8,
           "bytes": 519
         },
         {
           "title": "## O2-5 — Reusing a worker or starting a fresh one (decided by numbers)",
-          "start": 222,
-          "end": 242,
+          "start": 224,
+          "end": 244,
           "lines": 21,
           "bytes": 1828
         },
         {
           "title": "## O2-6 — The user's messages",
-          "start": 243,
-          "end": 263,
+          "start": 245,
+          "end": 265,
           "lines": 21,
           "bytes": 1502
         },
         {
           "title": "## O2-7 — Working files removed by the platform",
-          "start": 264,
-          "end": 277,
+          "start": 266,
+          "end": 279,
           "lines": 14,
           "bytes": 1139
         },
         {
           "title": "## O2-8 — A run parked at a HARD STOP; a newer framework release (v1.1.0, OD-2026-11-09)",
-          "start": 278,
-          "end": 292,
+          "start": 280,
+          "end": 294,
           "lines": 15,
           "bytes": 1134
         },
         {
           "title": "## O2-9 — No framework question to the user during a run (v1.4.0)",
-          "start": 293,
-          "end": 300,
+          "start": 295,
+          "end": 302,
           "lines": 8,
           "bytes": 610
         },
         {
           "title": "## O2-10 — WARM STANDBY (v1.7.0 — GAP-2026-11-13-STEP7-SPEED)",
-          "start": 301,
-          "end": 329,
+          "start": 303,
+          "end": 331,
           "lines": 29,
           "bytes": 2756
         },
         {
           "title": "## O2-11 — Timing (v1.7.0 — GAP-2026-11-13-STEP7-SPEED G-14)",
-          "start": 330,
-          "end": 351,
+          "start": 332,
+          "end": 353,
           "lines": 22,
           "bytes": 2122
         },
         {
           "title": "## O3-1 — PART B: WORKER LAW — ground rules",
-          "start": 352,
-          "end": 367,
+          "start": 354,
+          "end": 369,
           "lines": 16,
           "bytes": 1276
         },
         {
           "title": "## O3-2 — Reading the route",
-          "start": 368,
-          "end": 374,
+          "start": 370,
+          "end": 376,
           "lines": 7,
           "bytes": 412
         },
         {
           "title": "## O3-3 — READ-RETENTION (binding in both modes)",
-          "start": 375,
-          "end": 416,
+          "start": 377,
+          "end": 418,
           "lines": 42,
           "bytes": 3588
         },
         {
           "title": "## O3-4 — DELIVERY PROXY (WORKER MODE)",
-          "start": 417,
-          "end": 460,
+          "start": 419,
+          "end": 462,
           "lines": 44,
           "bytes": 3360
         },
         {
           "title": "## O3-5 — One MTC response per turn; Final Assembly",
-          "start": 461,
-          "end": 483,
+          "start": 463,
+          "end": 485,
           "lines": 23,
           "bytes": 1972
         },
         {
           "title": "## O3-6 — Independent review hand-over (MTC S13-2G phase 2, WORKER MODE) — LEGACY (v1.8.0: migration only)",
-          "start": 484,
-          "end": 508,
+          "start": 486,
+          "end": 510,
           "lines": 25,
           "bytes": 2146
         },
         {
           "title": "## O3-9 — In-batch grading hand-over (MTC S4-7 STEP A2, WORKER MODE; v1.3.0, v1.4.0; v1.8.0 BATCH-COMPLETE)",
-          "start": 509,
-          "end": 538,
+          "start": 511,
+          "end": 540,
           "lines": 30,
           "bytes": 3076
         },
         {
           "title": "## O3-7 — A worker that starts from disk (`--continue`)",
-          "start": 539,
-          "end": 553,
+          "start": 541,
+          "end": 555,
           "lines": 15,
           "bytes": 1294
         },
         {
           "title": "## O3-8 — HARD STOP inside a worker; MANDATE 0 [HS:PROSE]",
-          "start": 554,
-          "end": 573,
+          "start": 556,
+          "end": 575,
           "lines": 20,
           "bytes": 1850
         },
         {
           "title": "## O4-1 — Budgets (SESSION_BUDGET.json; never copy a value into a run)",
-          "start": 574,
-          "end": 598,
+          "start": 576,
+          "end": 600,
           "lines": 25,
           "bytes": 2044
         },
         {
           "title": "## O5-1 — DIRECT MODE",
-          "start": 599,
-          "end": 609,
+          "start": 601,
+          "end": 611,
           "lines": 11,
           "bytes": 858
         },
         {
           "title": "## O6-1 — PART F (v1.2.0): FRESH-CONTEXT WORKERS (GAP-2026-11-10; Create S0-OP-5 / S0-OP-8 / S13-2R)",
-          "start": 610,
-          "end": 642,
+          "start": 612,
+          "end": 644,
           "lines": 33,
           "bytes": 3154
         },
         {
           "title": "## O6-2 — Faults that outlive their self-heals (v1.2.0, G-14 row 7)",
-          "start": 643,
-          "end": 652,
+          "start": 645,
+          "end": 654,
           "lines": 10,
           "bytes": 648
         }

@@ -42,6 +42,12 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.20 (2026-12-04) — GAP-2026-12-04-R1.1-PLAN (release 2026.12.13 R1.1) fix 4 (R1-5): NEW fig_scale_unfixable /
+      FIG_SCALE_COLUMN_IN — G-FIG-SCALE sends nothing back when the smaller image is a figure wider than the column,
+      placed at the column width with its labels at or above its own floor (no re-render can enlarge it, and the
+      option set keeps the paper's one token set per role — C8 / O1). R1 bench: 16 of 16 such send-backs came back
+      with identical numbers. Every other mismatch (the Q10 render defect, a picture shrunk below the column, below
+      the floor) is sent back as before. _r11_self_test. No new stop, round or loop.
     v2.19 (2026-12-03) — GAP-2026-12-03-R1-PLAN rev 7 (release 2026.12.12 R1). F-1: a new text drops the replaced
       text's claims / claims_pending / adj_why (they raised false AMBER lines). F-2: R5b 'keep this version' keeps the
       version's own certification (bc_restore_cert; was always 'disclosed'). S-1: NEW BC_LEVEL_ONLY_SETTLE_RUNG = 1 /
@@ -10524,6 +10530,39 @@ def _r05a_self_test(check):
 
 
 
+def _r11_self_test(check):
+    """Release 2026.12.13 R1.1 fix 4 (GAP-2026-12-04-R1.1-PLAN; R1-5) — G-FIG-SCALE sends nothing back when the
+    smaller image is column-capped at or above its floor (no re-render can change it); every other case as before."""
+    cap = {'font_pt_native': {'atom_label': 15.5, 'floor': 9.0}, 'placement_scale': 0.613, 'placed_in': 6.0,
+           'file': 'q1_problem.png'}
+    opt = {'font_pt_native': {'atom_label': 15.5, 'floor': 8.0}, 'placement_scale': 1.0, 'placed_in': 1.3,
+           'file': 'q1_opt4.png'}
+    check('r11_f4_bench_case_unfixable_sends_nothing', fig_scale_unfixable(cap) and fig_scale_check([cap, opt]) == []
+          and fig_scale_check([opt, cap, opt]) == [])
+    check('r11_f4_shrunk_below_column_is_fixable', not fig_scale_unfixable(dict(cap, placed_in=5.0, placement_scale=0.5))
+          and fig_scale_check([dict(cap, placed_in=5.0, placement_scale=0.62), opt])[0].startswith('G-FIG-SCALE'))
+    check('r11_f4_not_capped_still_sent_back', not fig_scale_unfixable(dict(cap, placed_in=3.0))
+          and fig_scale_check([dict(cap, placed_in=3.0), opt])[0].startswith('G-FIG-SCALE'))
+    check('r11_f4_below_floor_still_sent_back', not fig_scale_unfixable(dict(cap, placement_scale=0.5))
+          and fig_scale_check([dict(cap, placement_scale=0.5), opt])[0].startswith('G-FIG-SCALE'))
+    check('r11_f4_q10_defect_still_caught', fig_scale_check(
+        [dict(opt, placement_scale=0.5, file='o1'), dict(opt, file='o2')])[0].startswith('G-FIG-SCALE'))
+    check('r11_f4_natural_not_wider_than_column', not fig_scale_unfixable(dict(cap, placement_scale=0.999))
+          and not fig_scale_unfixable(dict(cap, placed_in=6.0, placement_scale=1.0)))
+    check('r11_f4_malformed_never_raises', not fig_scale_unfixable(None) and not fig_scale_unfixable({})
+          and not fig_scale_unfixable(dict(cap, font_pt_native={'atom_label': 15.5}))
+          and not fig_scale_unfixable(dict(cap, placement_scale=0)) and fig_scale_check([cap, None, 'x']) == [])
+    # FIG_SCALE_COLUMN_IN == figural_core.FIG_COLUMN_IN is pinned by figural_core's own self-test (the thin core
+    # imports nothing outside the standard library — AB-THINCORE)
+    check('r11_f4_column_constant', FIG_SCALE_COLUMN_IN == 6.0)
+    check('r11_f4_capped_smallest_others_still_compared',
+          (fig_scale_check([cap, opt, dict(opt, placement_scale=0.75, file='q1_opt2.png')]) or [''])[0]
+          .startswith('G-FIG-SCALE')
+          and 'q1_opt2.png' in (fig_scale_check([cap, opt, dict(opt, placement_scale=0.75, file='q1_opt2.png')]) or [''])[0]
+          and fig_scale_check([cap, opt, dict(opt, placement_scale=0.95, file='q1_opt2.png')]) == []
+          and fig_scale_check([cap, dict(cap, file='q1_s2.png')]) == [])
+
+
 def _r1_self_test(check):
     """Release 2026.12.12 R1 (GAP-2026-12-03-R1-PLAN rev 7) — F-1 claims reset, F-2 keep-this-version certification,
     S-1 level-only settle rung, R1-1 rung-free FIX of a shallow first draft, R1-2 / R1-3 brief text."""
@@ -16360,6 +16399,7 @@ PYQ_IMAGE_ANALYSIS:
     _r05b_self_test(check)                   # release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2)
     _r05c_self_test(check)                   # release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1, D-1 / D-2)
     _r1_self_test(check)                     # release 2026.12.12 R1 (GAP-2026-12-03-R1-PLAN rev 7)
+    _r11_self_test(check)                    # release 2026.12.13 R1.1 fix 4 (GAP-2026-12-04-R1.1-PLAN)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -35692,11 +35732,34 @@ def fig_stereo_check(entry):
     return out
 
 
+FIG_SCALE_COLUMN_IN = 6.0                     # R1.1 fix 4: the text column (figural_core.FIG_COLUMN_IN; self-test pins it)
+
+
+def fig_scale_unfixable(spec):
+    """R1.1 fix 4 (GAP-2026-12-04-R1.1-PLAN; R1-5) — True when the SMALLER image of a question is one that no re-render
+    can enlarge: it is placed at the full column width (FIG_SCALE_COLUMN_IN) because its natural width is wider (a
+    reaction scheme scaled to fit, Create S10 C8 overflow order), and its labels still land at or above their own
+    recorded floor (font_pt_native.floor; below the floor the blocking G-FIGLABEL decides). The option set cannot be
+    drawn smaller either: one token set per role per paper (C8, owner decision O1). G-FIG-SCALE then sends nothing back
+    — on the R1 bench every such send-back came back with identical numbers (16 of 16). Pure; never raises."""
+    try:
+        sp = spec if isinstance(spec, dict) else {}
+        k = float(sp.get('placement_scale'))
+        placed = float(sp.get('placed_in'))
+        fp = sp.get('font_pt_native') if isinstance(sp.get('font_pt_native'), dict) else {}
+        a, floor = float(fp.get('atom_label')), float(fp.get('floor'))
+        return bool(0 < k < 1.0 - 1e-3 and abs(placed - FIG_SCALE_COLUMN_IN) <= 0.02
+                    and placed / k > FIG_SCALE_COLUMN_IN + 0.02 and a * k >= floor - 1e-6)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return False
+
+
 def fig_scale_check(specs):
     """F4 G-FIG-SCALE — the stem and option images of ONE question are read side by side: their on-page atom-label
     size (font_pt_native.atom_label x placement_scale, recorded by the native renderer in each FigureSpec) must agree
     within FIG_SCALE_TOL, or one structure reads smaller and thinner than the rest (the Q10 render defect). Dormant
-    with fewer than two native records. [finding]. Pure."""
+    with fewer than two native records. An image column-capped at or above its floor (fig_scale_unfixable — R1.1
+    fix 4: no re-render can change it) is left out when it is the smaller; the rest are still compared. [finding]. Pure."""
     vals = []
     for sp in (specs or []) if isinstance(specs, (list, tuple)) else []:
         if not isinstance(sp, dict):
@@ -35707,10 +35770,16 @@ def fig_scale_check(specs):
         except (TypeError, ValueError):
             continue
         if a > 0 and k > 0:
-            vals.append((a * k, str(sp.get('file') or sp.get('role') or '?')))
+            vals.append((a * k, str(sp.get('file') or sp.get('role') or '?'), sp))
     if len(vals) < 2:
         return []
-    lo, hi = min(vals), max(vals)
+    lo, hi = min(vals, key=lambda v: v[0]), max(vals, key=lambda v: v[0])
+    if fig_scale_unfixable(lo[2]):
+        # R1.1: the capped image cannot change; the remaining images must still agree with each other
+        vals = [v for v in vals if not fig_scale_unfixable(v[2])]
+        if len(vals) < 2:
+            return []
+        lo, hi = min(vals, key=lambda v: v[0]), max(vals, key=lambda v: v[0])
     if hi[0] > lo[0] * (1 + FIG_SCALE_TOL):
         return [f"G-FIG-SCALE: on-page label size {lo[0]:.1f} pt ({lo[1]}) vs {hi[0]:.1f} pt ({hi[1]}) — the images of "
                 f"one question must be drawn at one scale (re-render the smaller one at the shared bond length / font)"]

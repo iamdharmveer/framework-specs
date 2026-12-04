@@ -1,5 +1,53 @@
 # Changelog
 
+## 2026.12.13 — GAP-2026-12-04-R1.1-PLAN rev 1 (R1.1): no needless workers, no lost rounds, no futile figure send-backs — every exam
+
+(over release 2026.12.12. Owner go-ahead 2026-12-04. bootstrap (worker room turn sizes; --after-rotate);
+final_assembly v1.35.0; blueprint_core v2.20; figural_core v6.00 (self-test only); Framework_MockTestCreate v8.18;
+Framework_MockTestOrchestrate v1.18.0. No new hard stop, job type, review round or loop; no change to a hard gate, the
+key rule, quorum, the B-1 measurement, BV_MAX_ROUNDS, rendering, LEAN_AGENT_DEFS or SESSION_BUDGET.json.)
+
+**Root causes (R1 Stage-2 bench, 2026-12-04, Organic Chemistry 01 — GAP-2026-12-04-R1-STAGE2-BENCH: 63 min and ~2.77 M
+tokens per batch, 8 worker reads).**
+- (fix 1, R1 defect) `--worker-room` added a whole work unit (220,000) for every worker return logged without a total.
+  The three FRESH lines (06:32, 07:42, 08:10) estimated 816,913 / 717,618 / 696,885 against true totals of ~0.40-0.53 M
+  (a reused worker's mid-batch turn: +22,622). Each needless fresh worker: ~345k read + ~90k reload + ~8-11 min.
+- (fix 2) Every worker started mid-batch reported ROTATE at its next check (06:47, 07:04, 07:55) with room by O2-5.
+- (fix 3, pre-existing) Batch 2 round 1 (6 jobs) was written and never run; the next STEP A2 call re-asked all 10
+  questions as no_result in `_switch` jobs (asks no_result 121, ~277k tokens, one round).
+- (fix 4, pre-existing; R1-5) Every figural first draft failed G-FIG-SCALE twice with identical numbers (problem 9.5 pt
+  vs options 15.5 pt): a reaction scheme wider than the 6.0 in column is placed at ~0.61 while options sit at 1.0. The
+  remedy ("re-render the smaller one") is impossible — the scheme cannot be enlarged, G-FIGSCALE forbids shrinking an
+  option's placement, and C8 (owner decision O1) keeps one token set per role per paper. 16 futile send-backs.
+
+**Fix.**
+- Fix 1: an unlogged worker return adds ROOM_TURN_TOKENS (60,000) — or ROOM_AUTHORING_TOKENS (130,000) for the first
+  return after a continue / batch start / standby use, or a life's first with no total — and one batch never adds more
+  than work_unit_tokens. Replay of the bench log: the three FRESH lines say REUSE (566,913 / 557,618 / 536,885); no other
+  decision changes; every logged total, hidden, stays covered by the estimate (never an under-count).
+- Fix 2: Orchestrate O2-3 ROTATE: `bootstrap.py --worker-room <its message> [--w <its total>] --after-rotate` — RESEND
+  (room by the numbers, the ROTATE turn itself counted when no total is given, first time in this worker life): the same message to the SAME worker, prefixed `ROOM CHECKED: RESEND`,
+  then `--timing-log rotate_resend`; otherwise a fresh worker as before. A second ROTATE after a RESEND starts a fresh worker, never
+  RETENTION_FAIL. The worker prompt says a ROOM CHECKED: RESEND message has room. ROTATE CHECK counts resends.
+- Fix 3: STEP A2 called while jobs of the current round have no returned line hands those folders out again (JOBS OUT;
+  nothing collected, decided or asked; no new round), at most BV_REPRINT_MAX = 2 times per unreturned set, then today's
+  no_result path. A FAILED line counts as returned; a question changed since its job was written, or a job folder no longer on
+  disk, makes the reprint moot.
+- Fix 4: NEW bc.fig_scale_unfixable: G-FIG-SCALE sends nothing back when the smaller image is placed at the column width
+  from a wider natural width with its labels at or above its own floor; that image is left out and the question's
+  other images are still compared with each other. Every other mismatch is sent back as before.
+
+**Verification.**
+- Self-tests: blueprint_core 1853/1853 (+9 R1.1), final_assembly 344/344 (+7), bootstrap 124/124 (+4, 3 updated to
+  the new turn sizes), figural_core 251/251 (+1).
+- Mutation testing of the new code: 24 mutants (bootstrap 10, final_assembly 8, blueprint_core 6), all killed (one
+  survivor on the first pass — a picture shrunk below the column — got its missing test). Final line-by-line review
+  added: other images still compared when the capped one is smallest; ROTATE turn counted; missing job folder.
+- STEP A2 loop fuzz with the bench's failure injected (12 % of rounds: STEP A2 called again before the jobs run; 3 % of
+  job lines never written), 400 batches each: this release and 2026.12.12 both DONE 400/400 (0 raises, 0 loops, 0
+  stops); asks exhausted (no_model) 1 vs 19; 835 rounds handed out again instead of re-asked.
+- Full CI (validate.yml, 23 steps) PASS; SPEC-READ-GROWTH PASS (FINAL read 796,490 B, limit 796,637).
+
 ## 2026.12.12 — GAP-2026-12-03-R1-PLAN rev 7 (R1): harder top-band questions, grouped adjudication, worker reuse by the numbers, no carried-over claims — every exam
 
 (over release 2026.12.11. Owner approval 2026-12-03 (rev 7 §8: R1-1 as a rung-free FIX, S-1 top band only, R1-4 shadow,

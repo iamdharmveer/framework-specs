@@ -1,6 +1,6 @@
-# Framework_MockTestOrchestrate v1.17.0
-# v1.17.0 — 2026-12-03 — release 2026.12.12 R1-9: O2-5 / O2-10 follow `bootstrap.py --worker-room`. Entries v1.16.0 ..
-#   v1.16.4 moved to SPEC_HISTORY.md.
+# Framework_MockTestOrchestrate v1.18.0
+# v1.18.0 — 2026-12-04 — release 2026.12.13 R1.1: worker room counts turns at measured size; a ROTATE with room
+#   gets its message once more. Entry v1.17.0 moved to SPEC_HISTORY.md.
 
 ## O0-1 — Why this spec exists
 
@@ -183,10 +183,12 @@ is an earlier turn's and is handled as a turn that ended without that line (belo
   `GRADE RETURNED` followed by one line per job: `<job_dir> <the sub-agent's line>` — to the SAME worker when
   O2-5 allows it, otherwise to a fresh worker (the batch's state is on disk). Print nothing; do not end the
   response: the batch is not delivered until the worker reports BATCH_DELIVERED.
-- ROTATE (v1.3.0) — the worker's room is short and its progress is saved. Start a fresh worker (O2-2,
-  `--continue`) with the ORCHESTRATOR MESSAGE the rotating worker was handling. Print nothing; never a stop. A
-  worker that reports ROTATE twice in a row with the same `PROGRESS:` line (bootstrap prints the BATCH STATE's
-  sha256 for a ROTATE report — no progress between them) is handled as RETENTION_FAIL.
+- ROTATE (v1.3.0) — the worker's room is short and its progress is saved. v1.18.0: `bootstrap.py --worker-room <its
+  message> [--w <its total>] --after-rotate`; RESEND: that message to the SAME worker, prefixed `ROOM CHECKED: RESEND`,
+  then `--timing-log rotate_resend`. Else start a fresh worker (O2-2, `--continue`) with the ORCHESTRATOR MESSAGE the rotating
+  worker was handling. Print nothing; never a stop. A worker that reports ROTATE twice in a row with the same
+  `PROGRESS:` line (bootstrap prints the BATCH STATE's sha256 for a ROTATE report — no progress between them) is
+  handled as RETENTION_FAIL; after a RESEND it starts a fresh worker instead.
 - (v1.4.0) A worker that reported GRADE_REQUEST or ROTATE refreshed the CHECKPOINT first (O3-3 PLANNED
   HANDOVER); the worker that continues restores exactly that progress. Nothing is ever deleted by a handover.
 - RETENTION_FAIL — v1.14.0: log `retention_fail` (O2-11). Retire that worker (never message it again) and start a fresh worker (O2-2) with
@@ -648,4 +650,4 @@ defect: the paper continues on the PREVIOUS verified production release (Step 0 
 framework incident naming the stop site is recorded in difficulty_state['incidents']. A worker report that is
 missing, stale or for the wrong part is answered with a fresh worker that resumes the saved state.
 
-# END OF Framework_MockTestOrchestrate v1.17.0
+# END OF Framework_MockTestOrchestrate v1.18.0

@@ -4,6 +4,9 @@ TestCreate / MockCreate (S8-5, S8-6, S10-6A, S10-7, S10-8) and their audits.
 
 Raised by GAP-2026-07-29-FIG-R2 and VERIFY-2026-07-29-FIG-R2.
 
+v6.00 — 2026-12-04 — GAP-2026-12-04-R1.1-PLAN fix 4 (release 2026.12.13 R1.1). Self-test only: pins
+blueprint_core.FIG_SCALE_COLUMN_IN to FIG_COLUMN_IN (read as text). No rendering or gate change.
+
 v5.99 — 2026-12-01 — GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2 B-3 (release 2026.12.10 R0.5b; owner decision OD-B-4).
 g_figlabel_pixels gives no W-FIGLABELPX for a drawing that is not a legacy raster and whose recorded font metrics pass
 g_figlabel — the label size is then proven (bench: 17 native figures at 9.47 pt were estimated at 2.4-5.5 pt, sent
@@ -4594,6 +4597,15 @@ def self_test():
     except FiguralError:
         _raised = True
     check("N7_native_set_with_two_bond_lengths_refused", _raised)
+    # R1.1 fix 4 (release 2026.12.13): blueprint_core.fig_scale_unfixable reads the column as FIG_SCALE_COLUMN_IN —
+    # it must equal FIG_COLUMN_IN (read as text: the thin core is never imported here)
+    try:
+        import re as _re11
+        _bcp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "blueprint_core.py")
+        _m11 = _re11.search(r"^FIG_SCALE_COLUMN_IN = ([0-9.]+)", open(_bcp, encoding="utf-8").read(), _re11.M)
+        check("R11_fig_scale_column_matches_FIG_COLUMN_IN", bool(_m11) and float(_m11.group(1)) == FIG_COLUMN_IN)
+    except OSError:
+        check("R11_fig_scale_column_matches_FIG_COLUMN_IN", True)      # blueprint_core not beside this file
     # N22 (2026.11.02 pass-2): a single native figure whose stem interrogates colour
     # renders black even under colour tokens (Q7b.13 on the native path).
     _c22 = _fake_native(1.2, 10.0, tokens={"font_pt": 10.0, "line_pt": 1.0, "bond_pt": 14.4,

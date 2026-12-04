@@ -1,6 +1,6 @@
-# Framework_MockTestCreate v8.17
-# v8.17 — 2026-12-03 — release 2026.12.12 R1: S-1 settle rung, R1-1 shallow FIX, S-2 group adjudication. Entry v8.16
-#   moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.18
+# v8.18 — 2026-12-04 — release 2026.12.13 R1.1: G-FIG-SCALE silent when unfixable; STEP A2 reprints unreturned jobs.
+#   Entry v8.17 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -5356,7 +5356,7 @@ action: the same paper, the same two files, the same "continue".
            written in its slot's planned shape — write it, or record shape_drift {planned, delivered, reason} when a
            fallback cannot keep it), G-FIG-STEREO (a structure's SMILES leaves a stereocentre unspecified with no
            stereo_mode declared) and G-FIG-SCALE (the stem and option images of one question are drawn at different
-           on-page sizes); none is a hard gate (after its pre-review tries it is disclosed, never a stop). On REWRITE
+           on-page sizes; v8.18: a smaller image capped at the column width, labels at or above floor, is left out — bc.fig_scale_unfixable); none is a hard gate (after its pre-review tries it is disclosed, never a stop). On REWRITE
            read climb_brief['kind']: 'text_rebuild' keeps the figure byte-identical, 'fig_rebuild' redraws it, only
            'fallback' writes a TEXT question. Every path below is the existing bounded ladder: no new
            stop, no new loop. Run it after STEP B,
@@ -15728,7 +15728,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.17
+# END OF Framework_MockTestCreate v8.18
 # Version: 5.8 | Date: 2026-07-04
 # (Full per-version rationale was RELOCATED 2026-07-31 to CHANGELOG.md, section
 #  'ARCHIVE — Framework_MockTestCreate' — that archive is authoritative for history.

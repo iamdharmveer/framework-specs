@@ -451,9 +451,9 @@ END EVERY TURN (O3-4): write MTC's chat prints of this turn to the CHAT BLOCK FI
 lines `python3 bootstrap.py --timing-show --notes-once` prints, directly above the footer), then run
   python3 bootstrap.py --worker-report write --exam <E> --paper <N> --state <STATE> --batch <K> --of <M> --files "<paths>" --chat-file {home}/<E>_M<N>_chat_block.md
 adding --review-parts "<dir1>,<dir2>" for REVIEW_REQUEST and GRADE_REQUEST (the job folders); --files ""
-when the turn has no present_files call. STATE is one of BATCH_DELIVERED, FINAL_BATCH_BUILT,
-REVIEW_REQUEST, GRADE_REQUEST, ROTATE, PAPER_DELIVERED, RETENTION_FAIL, HARD_STOP. When your remaining
-room is short, save state and report ROTATE — never a HARD STOP for room. Your final message is the one line:
+when the turn has no present_files call. STATE is one of BATCH_DELIVERED, FINAL_BATCH_BUILT, REVIEW_REQUEST,
+GRADE_REQUEST, ROTATE, PAPER_DELIVERED, RETENTION_FAIL, HARD_STOP. Room short: save state, report ROTATE (never a
+HARD STOP; a message starting ROOM CHECKED: RESEND has room — carry it out). Final message, one line:
   WORKER DONE <STATE> batch K of M"""
 
 WORKER_FIRST = """THIS TURN (first worker of the run): read (O3-2), prove (a), then execute MTC for ONE
@@ -1712,12 +1712,21 @@ def _room_worker_total(e):
         return None
 
 
+ROOM_TURN_TOKENS = 60000        # R1.1 fix 1: one unlogged mid-batch worker turn (R1 bench: +22,622 measured; 2.6x margin)
+ROOM_AUTHORING_TOKENS = 130000  # R1.1 fix 1: the first turn after a continue / batch start / standby use, or the first
+#                                 turn of a worker life with no total (SESSION_BUDGET _work_unit: authoring ~129,000)
+ROOM_AUTHORING_AFTER = ("continue", "batch_start", "standby_used", "user_message", "run_start")
+
+
 def worker_room_estimate(events, w_given=None):
-    """R1-9 — (W_t, k, W_est, basis) for the current worker life. W_t: the newest trusted worker total (a total equal to
-    the previous one after sub-agents returned in between is stale — R0.5c D-3 — and skipped); k: the worker returns
-    logged after it (jobs_start / delivered) without a trusted total, each bounded by work_unit_tokens. w_given (the
-    total the tool just reported) counts as the newest when it is not stale. No trusted total in this life: W_t =
-    ROOM_UNKNOWN_READ and k = every worker return of the life. Pure; never raises."""
+    """R1-9 (R1.1 fix 1) — (W_t, k, W_est, basis) for the current worker life. W_t: the newest trusted worker total (a
+    total equal to the previous one is stale — totals only grow — and skipped); k: the worker returns logged after it
+    (jobs_start / delivered) without a trusted total. Each adds ROOM_AUTHORING_TOKENS when it is the first return after a
+    continue / batch start / standby use (or the life's first, with no total yet), else ROOM_TURN_TOKENS; what is added
+    between two `delivered` events never exceeds work_unit_tokens (one batch). Before release 2026.12.13 every such
+    return added a whole work unit — the R1 bench started three needless fresh workers on it (816,913 / 717,618 /
+    696,885 estimated against true totals of ~0.40-0.53 M). w_given (the total the tool just reported) counts as the
+    newest when it is a new number. No trusted total in this life: W_t = ROOM_UNKNOWN_READ. Pure; never raises."""
     unit = int(_session_budget().get("work_unit_tokens", 220000) or 220000)
     life = _room_life(events)
     trusted, prev = [], None
@@ -1737,15 +1746,33 @@ def worker_room_estimate(events, w_given=None):
                 return wg, 0, wg, "reported now"
         except ValueError:
             pass
-    returns = [i for i, e in enumerate(life) if str(e.get("event") or "") in ("jobs_start", "delivered")]
-    if trusted:
-        i0, w0 = trusted[-1]
-        k = sum(1 for i in returns if i > i0)
-        return w0, k, w0 + k * unit, "logged"
-    return ROOM_UNKNOWN_READ, len(returns), ROOM_UNKNOWN_READ + len(returns) * unit, "no total in this worker life"
+    i0, w0 = trusted[-1] if trusted else (-1, ROOM_UNKNOWN_READ)
+    k, add, in_batch, auth_next = 0, 0, 0, not trusted
+    for i, e in enumerate(life):
+        ev = str(e.get("event") or "")
+        if i <= i0:
+            if ev in ROOM_AUTHORING_AFTER:
+                auth_next = True
+            elif ev in ("jobs_start", "delivered") or _room_worker_total(e) is not None:
+                auth_next = False                       # any logged worker total marks a worker return
+            continue
+        if ev in ROOM_AUTHORING_AFTER:
+            auth_next = True
+            continue
+        if ev not in ("jobs_start", "delivered"):
+            continue
+        if _room_worker_total(e) is None or (i, _room_worker_total(e)) not in trusted:
+            step = ROOM_AUTHORING_TOKENS if auth_next else ROOM_TURN_TOKENS
+            step = max(0, min(step, unit - in_batch))
+            k, add, in_batch = k + 1, add + step, in_batch + step
+        auth_next = False
+        if ev == "delivered":
+            in_batch = 0
+    return w0, k, w0 + add, ("logged" if trusted else "no total in this worker life")
 
 
-def worker_room_decide(events, message, last_state=None, w_given=None, standby_ready=False, next_message=None):
+def worker_room_decide(events, message, last_state=None, w_given=None, standby_ready=False, next_message=None,
+                       after_rotate=False):
     """R1-9 — the O2-5 (or, for message 'standby', the O2-10 start) decision as a dict {'decision', 'line', ...}.
     decision: REUSE / STANDBY / FRESH for a message; START / NOT NEEDED for 'standby'. Pure; never raises."""
     b = _session_budget()
@@ -1779,6 +1806,22 @@ def worker_room_decide(events, message, last_state=None, w_given=None, standby_r
         return {"decision": "FRESH", "line": f"ROOM: FRESH — the worker's last report is {str(last_state).upper()} "
                                              "(O2-5 condition 4)"}
     r = room_r[msg]
+    if after_rotate:
+        # R1.1 fix 2: the worker reported ROTATE. With room by the numbers it gets the same message ONCE more
+        # (RESEND); a second ROTATE of the same worker life — or no room — starts a fresh worker as before.
+        if any(str(e.get("event")) == "rotate_resend" for e in _room_life(evs)):
+            return {"decision": "FRESH", "line": "ROOM after ROTATE: FRESH — this worker was already given its message "
+                                                 "once more after a ROTATE (Orchestrate O2-3)"}
+        if not any_total:
+            return {"decision": "FRESH", "line": "ROOM after ROTATE: FRESH — no token totals reported in this run"}
+        wt, k, we, basis = worker_room_estimate(evs, w_given)
+        if basis != "reported now":
+            k, we = k + 1, we + ROOM_TURN_TOKENS        # the ROTATE turn itself is never logged with a total
+        ok = we + r <= int(b.get("rotate_tokens", 660000) or 660000)
+        return {"decision": "RESEND" if ok else "FRESH", "W_t": wt, "k": k, "W_est": we, "R": r,
+                "line": f"ROOM after ROTATE: {'RESEND' if ok else 'FRESH'} — W {we:,} ({basis}: {wt:,} + {k} return(s)) "
+                        f"+ R {r:,} ({msg}) {'<=' if ok else '>'} rotate {int(b.get('rotate_tokens', 660000) or 660000):,}"
+                        + ("; send the same message to the SAME worker once, then log rotate_resend" if ok else "")}
     if not any_total:
         done = sum(1 for e in _room_life(evs) if str(e.get("event")) == "delivered")
         ok = done <= 1
@@ -1812,7 +1855,7 @@ def _room_last_state(exam=None, paper=None):
         return None
 
 
-def worker_room(message, w_given=None, next_message=None, exam=None, paper=None, out=print):
+def worker_room(message, w_given=None, next_message=None, exam=None, paper=None, out=print, after_rotate=False):
     """--worker-room <message> [--w N] [--next <message>]: prints ONE line (R1-9) and logs a room_check event.
     Always returns 0 — it never stops anything; a missing or unreadable timing file is today's no-count rule."""
     try:
@@ -1825,7 +1868,8 @@ def worker_room(message, w_given=None, next_message=None, exam=None, paper=None,
     rec = _load_json(os.path.join(READ_STATE_DIR, STANDBY_FILE))
     st = _load_read("standby", False, None)
     ready = bool(rec and st and st.get("read_id") == rec.get("read_id"))
-    d = worker_room_decide(evs, message, _room_last_state(exam, paper), w_given, ready, next_message)
+    d = worker_room_decide(evs, message, None if after_rotate else _room_last_state(exam, paper), w_given, ready,
+                           next_message, after_rotate=after_rotate)
     out(d["line"])
     try:
         _timing_append({"event": "room_check", "message": str(message), "decision": d["decision"]})
@@ -1862,8 +1906,10 @@ def rotate_check(events):
     if not (fresh_bad or stand_bad or unchecked) and not any(isinstance(e, dict) and e.get("event") == "room_check"
                                                              for e in events or []):
         return []
+    resent = sum(1 for e in events or [] if isinstance(e, dict) and e.get("event") == "rotate_resend")
     return [f"ROTATE CHECK: {fresh_bad} fresh start(s) and {stand_bad} standby start(s) where the room line said "
-            f"REUSE / NOT NEEDED; {unchecked} start(s) with no room line (Orchestrate O2-5 / O2-10)"]
+            f"REUSE / NOT NEEDED; {unchecked} start(s) with no room line (Orchestrate O2-5 / O2-10)"
+            + (f"; {resent} ROTATE(s) given the message once more (R1.1)" if resent else "")]
 
 
 def tokens_logged(bs, events):
@@ -2807,6 +2853,8 @@ def main():
                     help="R1-9: the O2-5 / O2-10 room decision for continue | last-continue | user-message | "
                          "final-assembly | review-returned | grade-returned | standby")
     ap.add_argument("--w", default=None, metavar="TOKENS", help="with --worker-room: the worker total just reported")
+    ap.add_argument("--after-rotate", action="store_true",
+                    help="with --worker-room: the worker just reported ROTATE (R1.1 fix 2) — prints RESEND or FRESH")
     ap.add_argument("--next", dest="next_message", default=None, metavar="MESSAGE",
                     help="with --worker-room standby: the next batch's message (continue | last-continue)")
     ap.add_argument("--read-id", default=None)
@@ -2939,7 +2987,8 @@ def main():
     if args.run_report:
         sys.exit(run_report(args.exam, args.paper))
     if args.worker_room is not None:
-        sys.exit(worker_room(args.worker_room, args.w, args.next_message, args.exam, args.paper))
+        sys.exit(worker_room(args.worker_room, args.w, args.next_message, args.exam, args.paper,
+                             after_rotate=bool(args.after_rotate)))
     if args.timing_log:
         sys.exit(timing_log(args))
     if args.timing_show:
@@ -3945,18 +3994,18 @@ def self_test():
     _ws = worker_room_estimate(_stale)
     _rep = _w0 + [{"event": "delivered", "agents": [["worker", 378745]]}, {"event": "room_check"},
                   {"event": "delivered", "agents": [["worker", 378745]]}]
-    check("worker room (R1-9): the same total on a later delivered is stale — one work unit added, never trusted",
-          worker_room_estimate(_rep) == (378745, 1, 598745, "logged")
+    check("worker room (R1-9): the same total on a later delivered is stale — one turn added, never trusted",
+          worker_room_estimate(_rep) == (378745, 1, 378745 + ROOM_TURN_TOKENS, "logged")
           and worker_room_decide(_rep, "last-continue")["decision"] == "FRESH"
-          and worker_room_estimate(_rep, w_given=378745) == (378745, 1, 598745, "logged")
+          and worker_room_estimate(_rep, w_given=378745) == (378745, 1, 378745 + ROOM_TURN_TOKENS, "logged")
           and worker_room_estimate(_rep, w_given=401000)[2] == 401000)
-    check("worker room (R1-9): a stale total is skipped and every later return adds a work unit (never an under-count)",
-          _ws[0] == 381032 and _ws[1] == 2 and _ws[2] == 381032 + 2 * 220000
+    check("worker room (R1-9, R1.1 fix 1): a stale total is skipped and every later return adds a turn",
+          _ws[0] == 381032 and _ws[1] == 2 and _ws[2] == 381032 + 2 * ROOM_TURN_TOKENS
           and worker_room_decide(_stale, "continue")["decision"] == "FRESH"
-          and worker_room_decide(_stale, "grade-returned")["decision"] == "FRESH"
-          and worker_room_estimate(_stale, w_given=381032)[2] == 381032 + 2 * 220000
+          and worker_room_decide(_stale, "grade-returned")["decision"] == "REUSE"
+          and worker_room_estimate(_stale, w_given=381032)[2] == 381032 + 2 * ROOM_TURN_TOKENS
           and worker_room_estimate(_stale, w_given=455000) == (455000, 0, 455000, "reported now")
-          and worker_room_estimate(_w0 + [{"event": "jobs_start"}])[2] == ROOM_UNKNOWN_READ + 220000)
+          and worker_room_estimate(_w0 + [{"event": "jobs_start"}])[2] == ROOM_UNKNOWN_READ + ROOM_AUTHORING_TOKENS)
     _life = [{"event": "run_start"}, {"event": "delivered", "agents": [["worker", 900000]]},
              {"event": "worker_start", "agent": "standby"}, {"event": "jobs_start", "agents": [["worker", 950000]]},
              {"event": "standby_used"}, {"event": "delivered", "agents": [["worker", 420000]]}]
@@ -3966,11 +4015,12 @@ def self_test():
           and worker_room_decide(_life, "continue")["decision"] == "REUSE"
           and worker_room_estimate([{"event": "delivered", "agents": [["worker", 300000]]},
                                     {"event": "worker_start", "agent": "worker", "reason": "room"},
-                                    {"event": "jobs_start"}]) == (ROOM_UNKNOWN_READ, 1, ROOM_UNKNOWN_READ + 220000,
+                                    {"event": "jobs_start"}]) == (ROOM_UNKNOWN_READ, 1,
+                                                                  ROOM_UNKNOWN_READ + ROOM_AUTHORING_TOKENS,
                                                                   "no total in this worker life")
           and worker_room_estimate([{"event": "delivered", "agents": [["worker", 300000]]},
                                     {"event": "worker_start", "agent": "standby"},
-                                    {"event": "jobs_start"}]) == (300000, 1, 520000, "logged")
+                                    {"event": "jobs_start"}]) == (300000, 1, 300000 + ROOM_TURN_TOKENS, "logged")
           and worker_room_decide(_w0 + [{"event": "delivered", "agents": [["worker", 440000]]}], "continue")["decision"]
           == "REUSE"
           and worker_room_decide(_w0 + [{"event": "delivered", "agents": [["worker", 440001]]}], "continue")["decision"]
@@ -3994,6 +4044,57 @@ def self_test():
           and worker_room_decide(_over + [{"event": "worker_start", "agent": "standby"}], "standby")["decision"]
           == "NOT NEEDED"
           and worker_room_decide(_w0, "standby")["decision"] == "NOT NEEDED")
+    # R1.1 fix 1: the R1 bench (2026-12-04, Organic Chemistry 01) — its three FRESH lines become REUSE; the batch's
+    # first turn counts as authoring, later turns as one turn each, never more than a work unit per batch
+    _b1 = [{"event": "run_start"}, {"event": "worker_start", "agent": "worker", "reason": "first"},
+           {"event": "delivered", "agents": [["worker", 376913]]}, {"event": "continue", "batch": "1"},
+           {"event": "jobs_start"}, {"event": "worker_start", "agent": "standby"},
+           {"event": "jobs_return", "agents": [["reviewer", 54191]]}, {"event": "jobs_start"},
+           {"event": "jobs_return", "agents": [["adjudicator", 25454]]}]
+    _b2 = [{"event": "run_start"}, {"event": "standby_used"}, {"event": "batch_start"},
+           {"event": "jobs_return", "agents": [["worker", 474996]]}, {"event": "jobs_start"},
+           {"event": "jobs_return", "agents": [["worker", 497618]]}, {"event": "jobs_start"},
+           {"event": "jobs_return", "agents": [["reviewer", 60068]]}]
+    _b3 = [{"event": "run_start"}, {"event": "worker_start", "agent": "worker", "reason": "rotate"},
+           {"event": "jobs_start", "agents": [["worker", 476885]]}, {"event": "jobs_return"}, {"event": "jobs_start"},
+           {"event": "jobs_return"}]
+    check("worker room (R1.1 fix 1): the R1 bench's three needless FRESH lines say REUSE, with the measured turn sizes",
+          worker_room_estimate(_b1) == (376913, 2, 376913 + ROOM_AUTHORING_TOKENS + ROOM_TURN_TOKENS, "logged")
+          and worker_room_decide(_b1, "grade-returned")["decision"] == "REUSE"
+          and worker_room_estimate(_b2)[2] == 497618 + ROOM_TURN_TOKENS
+          and worker_room_decide(_b2, "grade-returned")["decision"] == "REUSE"
+          and worker_room_estimate(_b3)[2] == 476885 + ROOM_TURN_TOKENS
+          and worker_room_decide(_b3, "grade-returned")["decision"] == "REUSE"
+          and worker_room_decide(_b1, "continue")["decision"] == "FRESH")
+    _cap = [{"event": "run_start"}, {"event": "worker_start", "agent": "worker"},
+            {"event": "delivered", "agents": [["worker", 300000]]}, {"event": "continue"}]
+    _cap += [{"event": "jobs_start"}] * 6
+    _cap2 = _cap + [{"event": "delivered"}, {"event": "continue"}, {"event": "jobs_start"}]
+    _jr = [{"event": "run_start"}, {"event": "standby_used"}, {"event": "batch_start"},
+           {"event": "jobs_return", "agents": [["worker", 474996]]}, {"event": "jobs_start"}]
+    check("worker room (R1.1 fix 1): a total logged on jobs_return marks a return — the next turn is a turn, not authoring",
+          worker_room_estimate(_jr) == (474996, 1, 474996 + ROOM_TURN_TOKENS, "logged"))
+    check("worker room (R1.1 fix 1): what one batch adds is capped at a work unit; a new batch starts with authoring",
+          worker_room_estimate(_cap) == (300000, 6, 300000 + 220000, "logged")
+          and worker_room_estimate(_cap2) == (300000, 8, 300000 + 220000 + 0 + ROOM_AUTHORING_TOKENS, "logged"))
+    _ar = [{"event": "run_start"}, {"event": "worker_start", "agent": "worker"},
+           {"event": "jobs_start", "agents": [["worker", 436536]]}]
+    check("worker room (R1.1 fix 2): a ROTATE with room gets its message ONCE more; then, or without room, FRESH",
+          worker_room_decide(_ar, "grade-returned", after_rotate=True)["decision"] == "RESEND"
+          and worker_room_decide(_ar + [{"event": "rotate_resend"}], "grade-returned", after_rotate=True)["decision"]
+          == "FRESH"
+          and worker_room_decide(_ar + [{"event": "rotate_resend"}, {"event": "worker_start", "agent": "worker"},
+                                        {"event": "jobs_start", "agents": [["worker", 400000]]}],
+                                 "grade-returned", after_rotate=True)["decision"] == "RESEND"
+          and worker_room_decide(_ar, "continue", w_given=600000, after_rotate=True)["decision"] == "FRESH"
+          and worker_room_decide(_ar, "continue", w_given=440000, after_rotate=True)["decision"] == "RESEND"
+          and worker_room_decide([], "grade-returned", after_rotate=True)["decision"] == "FRESH"
+          and worker_room_decide(_ar, "bogus", after_rotate=True)["decision"] == "FRESH"
+          and worker_room_decide(_ar, "continue", after_rotate=True)["W_est"] == 436536 + ROOM_TURN_TOKENS
+          and worker_room_decide(_ar, "continue", after_rotate=True)["decision"] == "FRESH"
+          and worker_room_decide(_ar, "continue", w_given=430000, after_rotate=True)["decision"] == "RESEND"
+          and rotate_check([{"event": "room_check", "message": "grade-returned", "decision": "REUSE"},
+                            {"event": "rotate_resend"}])[0].endswith("; 1 ROTATE(s) given the message once more (R1.1)"))
     _rc = [{"event": "room_check", "message": "continue", "decision": "REUSE"},
            {"event": "worker_start", "agent": "worker", "reason": "room"},
            {"event": "room_check", "message": "continue", "decision": "FRESH"},
