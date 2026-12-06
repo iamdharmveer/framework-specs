@@ -42,6 +42,20 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.21 (2026-12-05) — GAP-2026-12-05-R1.2-PLAN rev 2 (release 2026.12.14 R1.2; owner rulings OD-1..OD-15). F-D3:
+      NEW BC_LEVEL_ONLY_SETTLE_SCOPE 'all' — bc_level_settle_rung settles a level-only miss of ANY band after rung 1
+      ('top_one_below' = R1 exactly). F-T1: NEW C_ASSUME_STATED_RULE, bc_assumption_stated, bc_assumption_item_text,
+      R12_ASSUME_FIELDS_TEXT — an assumption whose solver quote is found in the question is not decisive
+      (solver_assumption_check / bc_kpass / bc_key_decision item_text; None = today); the four briefs ask for
+      stated_in_item + quote; bv_read_result keeps them. F-D6: LD_LOWER_ANCHORS 1 -> 2, _ld_lower_cut_bracket: a
+      split cuts nothing (the reviewer's call decides); reviewer brief "five to nine". F-D8: NEW C_RANK_TAG_PARITY,
+      r3_item_text in the anchors' template, r3_item_parity_gap. F-D2: ld_examples_for(ask_format, slot) — same
+      format first, never fewer; r3_author_packet passes them. F-D1 / OD-13: NEW fmt_family, SHAPE_ASK_FAMILY,
+      fmt_band_table, fmt_band_prob, fmt_request_weight, request_weighted_shares, nf_request_weighted,
+      fmt_band_table_from_profile, request_mix_of, ld_fmt_band_table, pair_formats_to_bands (C_REQUEST_WEIGHTED_TARGETS,
+      C_PAIR_FORMATS_TO_BANDS, C_FMT_BAND_PRIOR). OD-10: NEW C_CHEM_AXIS2_NORMALIZED, nf_axis2_measurable,
+      nf_parity(only=). K-PAT: NEW kpat_cycle, kpat_creates_cycle, kpat_budget_pick (C_KPAT_CYCLE_RULE).
+      _r12_self_test. Every change behind a named constant; no new stop, round or loop.
     v2.20 (2026-12-04) — GAP-2026-12-04-R1.1-PLAN (release 2026.12.13 R1.1) fix 4 (R1-5): NEW fig_scale_unfixable /
       FIG_SCALE_COLUMN_IN — G-FIG-SCALE sends nothing back when the smaller image is a figure wider than the column,
       placed at the column width with its labels at or above its own floor (no re-render can enlarge it, and the
@@ -10563,6 +10577,363 @@ def _r11_self_test(check):
           and fig_scale_check([cap, dict(cap, file='q1_s2.png')]) == [])
 
 
+def _r12_self_test(check):
+    """Release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2) — F-T1 stated assumptions, F-D6 two lower anchors,
+    F-D8 anchor-template rendering, F-D2 same-format examples, F-D1 request-weighted targets (OD-13) and format-to-band
+    pairing, OD-10 chemistry axis-2 vocabulary, K-PAT key cycles. (F-D3 is pinned inside _r1_self_test.)"""
+    import copy as _cp12
+    import random as _rnd12
+    L3, C3 = ['Easy', 'Medium', 'Hard'], [0.4, 0.75]
+    global C_ASSUME_STATED_RULE, C_RANK_TAG_PARITY, C_REQUEST_WEIGHTED_TARGETS, C_PAIR_FORMATS_TO_BANDS, \
+        C_KPAT_CYCLE_RULE, BC_LEVEL_ONLY_SETTLE_SCOPE, pyq_target_pool
+    # ── F-D3: the settle-rung rule under the default scope 'all' ──
+    check('r12_fd3_default_scope_all', BC_LEVEL_ONLY_SETTLE_SCOPE == 'all'
+          and bc_level_settle_rung(['level'], 'Hard', 'Easy', L3) == 1
+          and bc_level_settle_rung(['level'], 'Medium', 'Easy', L3) == 1
+          and bc_level_settle_rung(['level'], 'Hard', 'Easy', ['Easy', 'Hard']) == 1
+          and bc_level_settle_rung(['level'], 'Hard', 'Medium', L3) == 1)
+    check('r12_fd3_other_problems_keep_rung2', bc_level_settle_rung(['level', 'figure'], 'Hard', 'Medium', L3) == 2
+          and bc_level_settle_rung(['level', 'key'], 'Medium', 'Easy', L3) == 2
+          and bc_level_settle_rung(['level', 'finding'], 'Hard', 'Easy', L3) == 2
+          and bc_level_settle_rung(['level', 'repeat'], 'Hard', 'Easy', L3) == 2
+          and bc_level_settle_rung(['level'], 'Hard', 'Medium', L3, stimulus_member=True) == 2)
+    check('r12_fd3_not_below_never_settles_early', bc_level_settle_rung(['level'], 'Medium', 'Medium', L3) == 2
+          and bc_level_settle_rung(['level'], 'Easy', 'Medium', L3) == 2
+          and bc_level_settle_rung(['level'], 'Hard', None, L3) == 2
+          and bc_level_settle_rung(['level'], 'X', 'Easy', L3) == 2
+          and bc_level_settle_rung(['level'], 'Hard', 'Easy', ['Hard']) == 2
+          and bc_level_settle_rung(['level'], 'Hard', 'Easy', L3, scope='nonsense') == 2      # unknown scope -> R1
+          and bc_level_settle_rung(None, None, None, None) == 2)
+    # ── F-T1: stated assumptions (quote found in the question) ──
+    _item = {'stem_text': 'Compound A is treated with KH / THF and then Me3SiCl at reflux. The major product is',
+             'option_texts': ['a', 'b', 'c', 'd'], 'reagents': ['KH, THF', 'Me3SiCl, reflux'],
+             'figure_dicts': [{'file': 'q1_problem.png', 'smiles': 'CC(O)C', 'role': 'stem',
+                               'description': 'scheme with KH/THF over the arrow'}]}
+    _txt = bc_assumption_item_text(_item)
+    _st = {'about': 'conditions', 'text': 'KH in THF read as basic Peterson conditions', 'changes_answer': True,
+           'stated_in_item': True, 'quote': 'KH/THF'}
+    check('r12_ft1_quote_found_is_stated', bc_assumption_stated(_st, _txt)
+          and bc_assumption_stated(dict(_st, quote='  kh   /  thf '), _txt)
+          and bc_assumption_stated(dict(_st, quote='at reflux', text='reflux read as thermodynamic control'), _txt))
+    check('r12_ft1_planted_fake_quote_not_stated', not bc_assumption_stated(dict(_st, quote='LDA, -78 C'), _txt)
+          and not bc_assumption_stated(dict(_st, stated_in_item=False), _txt)
+          and not bc_assumption_stated({k: v for k, v in _st.items() if k != 'stated_in_item'}, _txt)
+          and not bc_assumption_stated(dict(_st, quote=''), _txt)
+          and not bc_assumption_stated(dict(_st, quote='a'), _txt)
+          and not bc_assumption_stated(dict(_st, quote='(2)'), 'the answer is (2) or (3)')
+          and not bc_assumption_stated(dict(_st, quote='option 2'), 'pick option 2')
+          and not bc_assumption_stated(_st, '') and not bc_assumption_stated(_st, None)
+          and not bc_assumption_stated(None, _txt))
+    check('r12_ft1_file_names_never_quotable', 'q1_problem.png' not in _txt and 'CC(O)C' in _txt)
+    check('r12_ft1_generic_quote_never_enough', not bc_assumption_stated(dict(_st, quote='the'), _txt)
+          and not bc_assumption_stated(dict(_st, quote='is treated with'), _txt)
+          and not bc_assumption_stated(dict(_st, quote='at reflux'), _txt)            # found, but names another thing
+          and not bc_assumption_stated(dict(_st, quote='the', text='the conditions of the question'), _txt)  # stopword
+          and bc_assumption_stated(dict(_st, quote='Me3SiCl', text='Me3SiCl traps the alkoxide'), _txt))
+    check('r12_ft1_one_character_quote_never_enough', not bc_assumption_stated(dict(_st, quote='K'), _txt)
+          and not bc_assumption_stated(dict(_st, quote=' T '), _txt) and bc_assumption_stated(dict(_st, quote='KH'), _txt))
+    _sv = [{'answer': 2, 'confidence': 'high', 'single_answer': 'yes', 'selectivity_basis': 'clean',
+            'assumptions': [_st]}, {'answer': 2, 'confidence': 'high', 'assumptions': []},
+           {'answer': 2, 'confidence': 'high', 'assumptions': []}]
+    check('r12_ft1_stated_assumption_passes_kpass', bc_kpass(2, _sv, 'mcq', item_text=_txt)[0]
+          and solver_assumption_check(_sv, _txt)['status'] == 'PASS'
+          and len(solver_assumption_check(_sv, _txt).get('stated') or []) == 1)
+    check('r12_ft1_no_item_text_is_todays_rule', not bc_kpass(2, _sv, 'mcq')[0]
+          and solver_assumption_check(_sv)['status'] == 'FAIL')
+    _svf = _cp12.deepcopy(_sv)
+    _svf[0]['assumptions'][0]['quote'] = 'kinetic enolate at -78 C'
+    check('r12_ft1_unstated_assumption_still_adjudicated', not bc_kpass(2, _svf, 'mcq', item_text=_txt)[0])
+    # every other trigger is untouched: disagreement, a second option, low confidence, contested selectivity
+    check('r12_ft1_other_triggers_kept',
+          not bc_kpass(2, [dict(_sv[0]), dict(_sv[1], answer=3), dict(_sv[2])], 'mcq', item_text=_txt)[0]
+          and not bc_kpass(1, _sv, 'mcq', item_text=_txt)[0]                     # all three against the author
+          and not bc_kpass(2, [dict(_sv[0], single_answer='no: (3) also'), _sv[1], _sv[2]], 'mcq', item_text=_txt)[0]
+          and not bc_kpass(2, [dict(_sv[0], confidence='low'), _sv[1], _sv[2]], 'mcq', item_text=_txt)[0]
+          and not bc_kpass(2, [dict(_sv[0], selectivity_basis='contested: E1'), _sv[1], _sv[2]], 'mcq',
+                           item_text=_txt)[0])
+    _keep = C_ASSUME_STATED_RULE
+    C_ASSUME_STATED_RULE = False
+    try:
+        check('r12_ft1_switch_off_is_today', not bc_kpass(2, _sv, 'mcq', item_text=_txt)[0])
+    finally:
+        C_ASSUME_STATED_RULE = _keep
+    _kd = bc_key_decision(2, _sv, None, item_text=_txt)
+    _kd0 = bc_key_decision(2, _sv, None)
+    check('r12_ft1_key_decision', _kd['state'] == 'settled' and _kd['certified_by'] == 'unanimous'
+          and _kd0['state'] == 'need_adjudicator')
+    _rr = bv_read_result('solver_1', {'answer': 2, 'assumptions': [_st, {'about': 'x', 'text': 't',
+                                                                           'changes_answer': True}]})
+    check('r12_ft1_read_keeps_fields', _rr['assumptions'][0].get('stated_in_item') is True
+          and _rr['assumptions'][0].get('quote') == 'KH/THF' and 'quote' not in _rr['assumptions'][1]
+          and 'stated_in_item' not in _rr['assumptions'][1])
+    check('r12_ft1_briefs_ask_for_the_fields', all('stated_in_item' in x and '"quote"' in x for x in (
+        BV_BRIEF_REVIEWER, BV_BRIEF_SOLVER, BV_BRIEF_REVIEWER_R3, BV_BRIEF_REVIEWER_R3_FIG)))
+    # ── F-D6: two lower anchors; a split decides nothing ──
+    def _P(lw, ln=2):
+        return {'valid': True, 'bracket': [0.05, 0.74], 'p_new': 0.395, 'lower_wins': lw, 'lower_n': ln,
+                'lower_cut': 0.4}
+    check('r12_fd6_two_drawn', LD_LOWER_ANCHORS == 2)
+    check('r12_fd6_beat_both_above', ld_band_of(ld_label_point(_P(2), C3, L3, 'Easy'), C3, L3) == 'Medium'
+          and ld_label_basis(_P(2), C3, L3, 'Easy') == 'lower')
+    check('r12_fd6_lose_both_below', ld_band_of(ld_label_point(_P(0), C3, L3, 'Medium'), C3, L3) == 'Easy'
+          and ld_label_basis(_P(0), C3, L3, 'Medium') == 'lower')
+    check('r12_fd6_split_reviewer_call_decides', ld_band_of(ld_label_point(_P(1), C3, L3, 'Medium'), C3, L3) == 'Medium'
+          and ld_band_of(ld_label_point(_P(1), C3, L3, 'Easy'), C3, L3) == 'Easy'
+          and ld_label_basis(_P(1), C3, L3, 'Medium') == 'call')
+    check('r12_fd6_one_anchor_is_r05b', ld_band_of(ld_label_point(_P(1, 1), C3, L3, 'Easy'), C3, L3) == 'Medium'
+          and ld_band_of(ld_label_point(_P(0, 1), C3, L3, 'Medium'), C3, L3) == 'Easy')
+    _lad = {'labels': L3, 'cuts': C3, 'status': 'ok', 'scopes': {'s': {'grading': [f'g{i}' for i in range(40)]}},
+            'anchors': {f'g{i}': {'p': round(0.02 + i * 0.024, 3), 'text': f'q{i}\n(1) a (2) b (3) c (4) d',
+                                   'text_complete': True, 'subtopic_id': 's.t1.u1', 'scope': 's'} for i in range(40)}}
+    _as = ld_anchor_set(_lad, 's', 'Hard', L3, 's.t1.u1', salt='x')
+    _low = [a for a in (_as or {}).get('anchors', []) if a['group'] == 'lower']
+    check('r12_fd6_anchor_set_draws_two', _as is not None and len(_low) == 2 and _as.get('lower_cut') == 0.4
+          and len(_as['anchors']) <= 9)
+    _thin = _cp12.deepcopy(_lad)
+    for _k in [k for k, a in _thin['anchors'].items() if 0.30 <= a['p'] <= 0.52 and k != 'g16']:
+        _thin['anchors'].pop(_k)
+        _thin['scopes']['s']['grading'].remove(_k)
+    _ast = ld_anchor_set(_thin, 's', 'Hard', L3, 's.t1.u1', salt='x')
+    _bare = _cp12.deepcopy(_lad)                        # only ONE past question anywhere near the 0.40 cut
+    for _k in [k for k, a in _bare['anchors'].items() if 0.12 <= a['p'] <= 0.70 and k != 'g16']:
+        _bare['anchors'].pop(_k)
+        _bare['scopes']['s']['grading'].remove(_k)
+    _asb = ld_anchor_set(_bare, 's', 'Hard', L3, 's.t1.u1', salt='x')
+    check('r12_fd6_thin_ladder_draws_what_exists', _ast is not None
+          and len([a for a in _ast['anchors'] if a['group'] == 'lower']) <= LD_LOWER_ANCHORS
+          and _asb is not None and len([a for a in _asb['anchors'] if a['group'] == 'lower']) == 1
+          and _asb.get('lower_cut') == 0.4)
+    # ── F-D8: the anchors' template ──
+    _e8 = {'stem_text': 'Identify P in the scheme.', 'option_texts': [None, None, None, None],
+           'reagents': ['NaOEt, EtOH'], 'tables': ['T | 1 | 2'],
+           'figure_dicts': [{'role': 'stem', 'smiles': 'CC=O', 'description': 'acetaldehyde'},
+                            {'role': 'option', 'smiles': 'CCO'}, {'role': 'option', 'smiles': 'CC'},
+                            {'role': 'option', 'smiles': 'C=C'}, {'role': 'option', 'smiles': 'CO'}]}
+    _t8 = r3_item_text(_e8)
+    check('r12_fd8_structure_tags_like_anchors', '[figure:' not in _t8 and '[structure: CC=O]' in _t8
+          and '(1) [structure: CCO]' in _t8 and '(4) [structure: CO]' in _t8 and '[conditions: NaOEt, EtOH]' in _t8
+          and '[table: T | 1 | 2]' in _t8 and 'None' not in _t8 and r3_item_parity_gap(_e8) == [])
+    check('r12_fd8_complete_as_an_anchor_is', ld_text_complete(_t8, True))
+    _e8b = dict(_e8, figure_dicts=[{'role': 'stem', 'description': 'a titration curve'}])
+    check('r12_fd8_no_smiles_is_a_recorded_gap', '[figure: a titration curve]' in r3_item_text(_e8b)
+          and len(r3_item_parity_gap(_e8b)) == 1)
+    _keep = C_RANK_TAG_PARITY
+    C_RANK_TAG_PARITY = False
+    try:
+        _old = r3_item_text(_e8)
+        check('r12_fd8_switch_off_is_today', '[figure: acetaldehyde]' in _old and '(1) None' in _old)
+    finally:
+        C_RANK_TAG_PARITY = _keep
+    check('r12_fd8_text_only_item_unchanged_in_substance',
+          r3_item_text({'stem_text': 'S', 'option_texts': ['1', '2']}) == 'S\n(1) 1 (2) 2')
+    # ── F-D2: same-format examples first, never fewer, never an anchor ──
+    _ex = {'labels': L3, 'cuts': C3, 'examples': {
+        'w1': {'scope': 's', 'band': 'Hard', 'text': 'fp1', 'subtopic_id': 's.t1.u1', 'ask_format': 'forward_product'},
+        'w2': {'scope': 's', 'band': 'Hard', 'text': 'fp2', 'subtopic_id': 's.t1.u1', 'ask_format': 'identify_product'},
+        'w3': {'scope': 's', 'band': 'Hard', 'text': 'im1', 'subtopic_id': 's.t2.u1', 'ask_format': 'intermediate'},
+        'w4': {'scope': 's', 'band': 'Hard', 'text': 'rs1', 'subtopic_id': 's.t3.u1', 'ask_format': 'reagent_or_conditions'},
+        'w5': {'scope': 's', 'band': 'Medium', 'text': 'im2', 'subtopic_id': 's.t1.u1', 'ask_format': 'intermediate'}},
+        'anchors': {'g1': {'scope': 's', 'p': 0.9, 'text': 'anchor', 'ask_format': 'intermediate'}}}
+    _d0 = ld_examples_for(_ex, 's', 's.t1.u1', 'Hard', 3)
+    _d1 = ld_examples_for(_ex, 's', 's.t1.u1', 'Hard', 3, ask_format='intermediate_identification', slot=7)
+    check('r12_fd2_default_unchanged', [x['text'] for x in _d0][:2] == sorted([x['text'] for x in _d0][:2],
+                                                                            key=lambda t: t not in ('fp1', 'fp2'))
+          and {x['text'] for x in _d0[:2]} == {'fp1', 'fp2'})
+    check('r12_fd2_same_format_first', _d1[0]['text'] == 'im1' and len(_d1) == 3
+          and all(x['text'] != 'anchor' and x['text'] != 'im2' for x in _d1))
+    check('r12_fd2_never_fewer', len(ld_examples_for(_ex, 's', 's.t1.u1', 'Hard', 3, ask_format='count')) == 3)
+    _spread = {tuple(x['text'] for x in ld_examples_for(_ex, 's', 's.t9.u9', 'Hard', 1, slot=q)) for q in range(1, 13)}
+    check('r12_fd2_slot_spreads_examples', len(_spread) >= 2)
+    check('r12_fd2_family_vocabulary', fmt_family('product_prediction') == 'forward_product'
+          and fmt_family('identify_product') == 'forward_product' and fmt_family('reagent_sequence')
+          == 'reagent_or_conditions' and fmt_family('matching') == 'match_list' and fmt_family('statement')
+          == 'statement_combination' and fmt_family('direct') is None and fmt_family('nomenclature') is None
+          and fmt_family(None) is None and fmt_family('Intermediate_Identification|x') == 'intermediate')
+    # ── F-D1 Part A (OD-13): request-weighted targets ──
+    _rows = ([{'ask_format': 'forward_product', 'band': 'Easy'}] * 10 + [{'ask_format': 'forward_product', 'band': 'Medium'}] * 30
+             + [{'ask_format': 'forward_product', 'band': 'Hard'}] * 6 + [{'ask_format': 'intermediate', 'band': 'Hard'}] * 6
+             + [{'ask_format': 'intermediate', 'band': 'Medium'}] * 4 + [{'ask_format': 'statement', 'band': 'Hard'}] * 6
+             + [{'ask_format': 'direct', 'band': 'Medium'}] * 8)
+    _tb = fmt_band_table(_rows, L3)
+    _meas = {b: _tb['band_n'][b] / _tb['N'] for b in L3}
+    _sh = {'forward_product': 0.55, 'intermediate': 0.15, 'statement_combination': 0.10, 'direct': 0.20}
+    check('r12_od13_identity_at_measured_mix', request_weighted_shares(_sh, _tb, _meas) == _sh
+          and request_weighted_shares(_sh, _tb, {'Easy': 1, 'Medium': 2, 'Hard': 3}, same_as_measured=True) == _sh)
+    check('r12_od13_weights_are_one_at_measured', all(abs(fmt_request_weight(f, _tb, _meas) - 1.0) < 1e-9
+                                                      for f in ('forward_product', 'intermediate', None, 'count')))
+    _hw = request_weighted_shares(_sh, _tb, {'Easy': 0, 'Medium': 4, 'Hard': 16})
+    check('r12_od13_hard_request_moves_toward_hard_formats', _hw['forward_product'] < _sh['forward_product']
+          and _hw['intermediate'] > _sh['intermediate'] and _hw['statement_combination'] > _sh['statement_combination']
+          and abs(sum(_hw.values()) - 1.0) < 1e-3)
+    _sh_rest = {'forward_product': 0.5, 'intermediate': 0.2}                        # 0.3 implicit residual
+    _hr = request_weighted_shares(_sh_rest, _tb, {'Hard': 1})
+    _wf, _wi, _wn = (fmt_request_weight(f, _tb, {'Hard': 1}) for f in ('forward_product', 'intermediate', None))
+    check('r12_od13_implicit_residual_kept', set(_hr) == set(_sh_rest) and sum(_hr.values()) <= 1.0 + 1e-9
+          and abs(sum(_hr.values()) - (0.5 * _wf + 0.2 * _wi) / (0.5 * _wf + 0.2 * _wi + 0.3 * _wn)) < 2e-4)
+    _tbne = fmt_band_table([r for r in _rows if r['band'] != 'Easy'], L3)       # the exam shows no Easy question
+    _wf2, _wi2, _wn2 = (fmt_request_weight(f, _tbne, {'Easy': 1, 'Hard': 1}) for f in ('forward_product', 'intermediate', None))
+    _hr2 = request_weighted_shares(_sh_rest, _tbne, {'Easy': 1, 'Hard': 1})
+    check('r12_od13_residual_weight_when_a_band_is_unmeasured', abs(_wn2 - 0.5) < 1e-9
+          and abs(sum(_hr2.values()) - (0.5 * _wf2 + 0.2 * _wi2) / (0.5 * _wf2 + 0.2 * _wi2 + 0.3 * _wn2)) < 2e-4)
+    _fine = {'forward_product': 0.123456, 'intermediate': 0.654321, 'direct': 0.222223}
+    check('r12_od13_identity_is_byte_exact', request_weighted_shares(_fine, _tb, _meas) == _fine
+          and request_weighted_shares(_fine, _tb, {b: _tb['band_n'][b] for b in L3}) == _fine)
+    check('r12_od13_zero_stays_zero', request_weighted_shares(dict(_sh, count=0.0), _tb, {'Hard': 1})['count'] == 0.0)
+    check('r12_od13_thin_or_empty_unchanged', request_weighted_shares(_sh, fmt_band_table([], L3), {'Hard': 1}) == _sh
+          and request_weighted_shares(_sh, _tb, {}) == _sh and request_weighted_shares(_sh, _tb, None) == _sh
+          and request_weighted_shares({}, _tb, {'Hard': 1}) == {})
+    _one = fmt_band_table([{'ask_format': 'count', 'band': 'Hard'}] + _rows, L3)
+    check('r12_od13_one_record_shrinks_to_neutral', abs(fmt_request_weight('count', _one, {'Hard': 1})
+                                                       - fmt_request_weight(None, _one, {'Hard': 1}))
+          < abs(fmt_request_weight('intermediate', _one, {'Hard': 1}) - fmt_request_weight(None, _one, {'Hard': 1})))
+    check('r12_od13_unseen_band_requested_is_bounded', all(
+        v == v and v < 10 for v in request_weighted_shares(_sh, fmt_band_table([r for r in _rows if r['band'] != 'Easy'],
+                                                                                 L3), {'Easy': 5, 'Hard': 5}).values()))
+    _keep = C_REQUEST_WEIGHTED_TARGETS
+    C_REQUEST_WEIGHTED_TARGETS = False
+    try:
+        check('r12_od13_switch_off_is_today', request_weighted_shares(_sh, _tb, {'Hard': 1}) == _sh)
+    finally:
+        C_REQUEST_WEIGHTED_TARGETS = _keep
+    _nfs = {'Part B': {'Org': {'n': 10, 'shares': dict(_sh)}}}
+    _nfw = nf_request_weighted(_nfs, _tb, {'Part B': {'Hard': 16, 'Medium': 4}})
+    check('r12_od13_nf_cells', _nfw['Part B']['Org']['n'] == 10 and _nfw['Part B']['Org']['shares']['intermediate']
+          > _sh['intermediate'] and _nfs['Part B']['Org']['shares'] == _sh
+          and nf_request_weighted(_nfs, _tb, {}) == _nfs)
+    _sht = shape_targets({'identify_product': 0.6, 'intermediate_identification': 0.2, 'statements': 0.2}, 20, 0)
+    _shw = shape_targets(request_weighted_shares({'identify_product': 0.6, 'intermediate_identification': 0.2,
+                                                  'statements': 0.2}, _tb, {'Medium': 4, 'Hard': 16}), 20, 0)
+    check('r12_od13_feeds_shape_targets', _shw['identify_product']['target'] < _sht['identify_product']['target']
+          and sum(v['target'] for v in _shw.values()) == 20)
+    # ── F-D1 Part B: pairing formats to bands ──
+    _slots = [{'q': str(q), 'qtype': 'mcq', 'group': 'A'} for q in range(1, 11)]
+    _plan = {str(q): ('identify_product' if q <= 6 else ('intermediate_identification' if q <= 8 else 'statements'))
+             for q in range(1, 11)}
+    _plan['_infeasible'] = []
+    _band = {str(q): ('Hard' if q <= 6 else 'Medium') for q in range(1, 11)}      # Hard-typical formats on Medium slots
+    _pp = pair_formats_to_bands(_slots, _plan, _band, _tb)
+    _cnt = lambda pl: sorted((v for k, v in pl.items() if not k.startswith('_')))
+    _obj = lambda pl: sum(fmt_band_prob(fmt_family(pl[q]), _band[q], _tb) for q in _band)
+    check('r12_fd1b_counts_unchanged', _cnt(_pp['plan']) == _cnt(_plan) and _pp['plan']['_infeasible'] == [])
+    check('r12_fd1b_objective_rises', _obj(_pp['plan']) > _obj(_plan) and len(_pp['swaps']) >= 1
+          and all(_pp['plan'][q] == 'identify_product' for q in ('7', '8', '9', '10'))
+          and sorted(_pp['plan'][q] for q in map(str, range(1, 7))).count('identify_product') == 2)
+    check('r12_fd1b_idempotent', pair_formats_to_bands(_slots, _pp['plan'], _band, _tb)['swaps'] == [])
+    _lk = [dict(x, locked=(x['q'] in ('1', '2'))) for x in _slots]
+    _lk = [dict(x, locked=(x['q'] in ('7', '8'))) for x in _slots]
+    _pl2 = pair_formats_to_bands(_lk, _plan, _band, _tb)['plan']
+    check('r12_fd1b_locked_never_swapped', _pl2['7'] == _plan['7'] and _pl2['8'] == _plan['8'])
+    _qt = [dict(x, qtype=('msq' if x['q'] in ('7', '8') else 'mcq')) for x in _slots]
+    _pl3 = pair_formats_to_bands(_qt, _plan, _band, _tb)['plan']
+    check('r12_fd1b_qtype_never_crossed', _pl3['7'] == _plan['7'] and _pl3['8'] == _plan['8'])
+    _gr = [dict(x, group=('A' if int(x['q']) <= 6 else 'B')) for x in _slots]
+    _pl4 = pair_formats_to_bands(_gr, _plan, _band, _tb)['plan']
+    check('r12_fd1b_group_never_crossed', _pl4 == _plan)
+    _pl5 = pair_formats_to_bands(_slots, _plan, _band, _tb, can_take=lambda q, f: f != 'statements' or q in ('9', '10'))
+    check('r12_fd1b_capability_respected', all(_pl5['plan'][q] != 'statements' for q in map(str, range(1, 9)))
+          and len(_pl5['swaps']) >= 1)
+    _cap = pair_formats_to_bands(_slots, _plan, _band, _tb, max_swaps=1)
+    check('r12_fd1b_cap_bounds_it', len(_cap['swaps']) == 1 and _cap['capped'] is True)
+    _R = _rnd12.Random(12)
+    _fmts = ['identify_product', 'intermediate_identification', 'statements', 'reagent_sequence', 'nomenclature', 'matching']
+    _ok_f = True
+    for _t in range(150):
+        _n = _R.randint(2, 30)
+        _ss = [{'q': str(q), 'qtype': _R.choice(['mcq', 'mcq', 'msq']), 'group': _R.choice('AB'),
+                'locked': _R.random() < 0.1} for q in range(1, _n + 1)]
+        _pl = {str(q): _R.choice(_fmts) for q in range(1, _n + 1)}
+        _bd = {str(q): _R.choice(L3) for q in range(1, _n + 1)}
+        _r = pair_formats_to_bands(_ss, _pl, _bd, _tb, can_take=lambda q, f: hash((q, f)) % 7 != 0)
+        _by = lambda pl: sorted((s['group'], s['qtype'], pl[s['q']]) for s in _ss)
+        if _by(_r['plan']) != _by(_pl) or len(_r['swaps']) > _n * _n \
+                or any(_r['plan'][s['q']] != _pl[s['q']] for s in _ss if s['locked']):
+            _ok_f = False
+    check('r12_fd1b_fuzz_counts_locks_bounds', _ok_f)
+    _keep = C_PAIR_FORMATS_TO_BANDS
+    C_PAIR_FORMATS_TO_BANDS = False
+    try:
+        check('r12_fd1b_switch_off_is_today', pair_formats_to_bands(_slots, _plan, _band, _tb)['plan'] == _plan
+              and pair_formats_to_bands(_slots, _plan, _band, fmt_band_table([], L3))['plan'] == _plan)
+    finally:
+        C_PAIR_FORMATS_TO_BANDS = _keep
+    _lt = ld_fmt_band_table({'labels': L3, 'cuts': C3, 'anchors': {'a': {'p': 0.9, 'ask_format': 'intermediate',
+                                                                          'scope': 's'}},
+                             'examples': {'b': {'band': 'Medium', 'ask_format': 'forward_product', 'scope': 's'},
+                                          'c': {'band': 'Hard', 'ask_format': 'forward_product', 'scope': 't'}}}, 's')
+    check('r12_fd1b_ladder_table', _lt['N'] == 2 and _lt['n']['intermediate']['Hard'] == 1
+          and _lt['n']['forward_product']['Medium'] == 1 and ld_fmt_band_table(None)['N'] == 0)
+    _prof = {'papers': {'P1': {'questions': {str(i): {'subtopic_id': 'oc.a.b' if i < 8 else 'oc.c.d',
+                                                      'ask_format': 'intermediate' if i < 4 else 'forward_product',
+                                                      'blind_grade_1': 'Hard' if i < 4 else 'Medium',
+                                                      'blind_grade_2': 'Hard' if i < 4 else 'Medium'}
+                                              for i in range(1, 11)}}}}
+    _ptp_keep = pyq_target_pool
+    pyq_target_pool = lambda prof: [dict(r, _paper='P1', _q=q) for q, r in prof['papers']['P1']['questions'].items()]
+    try:
+        _tp = fmt_band_table_from_profile(_prof, L3)
+        _tps = fmt_band_table_from_profile(_prof, L3, subtopic_ids=['oc.c.d'])
+    finally:
+        pyq_target_pool = _ptp_keep
+    check('r12_od13_profile_table', fmt_band_table_from_profile(None, L3)['N'] == 0
+          and _tp['N'] == 10 and _tp['n']['intermediate']['Hard'] == 3 and _tp['n']['forward_product']['Medium'] == 7
+          and _tps['N'] == 3 and set(_tps['n']) == {'forward_product'})
+    check('r12_od13_request_mix_of', request_mix_of({'simple': 0, 'medium': 4, 'hard': 16}, L3)
+          == {'Easy': 0, 'Medium': 4, 'Hard': 16}
+          and request_mix_of({'simple': 9, 'medium': 9, 'hard': 9, 'by_section': {'A': {'Easy': 1, 'Medium': 2, 'Hard': 3},
+                                                                                  'B': {'Easy': 0, 'Medium': 1, 'Hard': 1}}},
+                             L3) == {'Easy': 1, 'Medium': 3, 'Hard': 4}
+          and request_mix_of((2, 3, 5), L3) == {'Easy': 2, 'Medium': 3, 'Hard': 5}
+          and request_mix_of(None, L3) == {} and request_mix_of('x', L3) == {})
+    # ── OD-10: chemistry axis-2 in one vocabulary, measurable formats only ──
+    _m10 = nf_axis2_measurable()
+    check('r12_od10_measurable_set', set(_m10) == {'statement_combination', 'match_list', 'order_ranking',
+                                                   'assertion_reason'})
+    check('r12_od10_bench_noise_gone', nf_parity({'direct': 12, 'statement': 2}, {'forward_product': 12,
+                                                                                  'statement_combination': 2},
+                                                 normalize=True, only=_m10)['status'] == 'PASS'
+          and nf_parity({'direct': 12, 'statement': 2}, {'forward_product': 12, 'statement_combination': 2})['status']
+          == 'FAIL')
+    check('r12_od10_real_shortfall_still_found', nf_parity({'direct': 14}, {'forward_product': 12,
+                                                                           'statement_combination': 2},
+                                                           normalize=True, only=_m10)['short']
+          == {'statement_combination': 2} and nf_parity({'match': 1}, {'match': 2}, only=None)['status'] == 'FAIL')
+    # ── K-PAT: key cycles ──
+    check('r12_kpat_bench_cycle_found', kpat_cycle([2, 4, 1, 3, 2, 4, 1, 3, 2]) == (4, 0)
+          and kpat_cycle([1, 2, 1, 2, 1]) == (2, 0) and kpat_cycle([1, 1, 2, 1, 1, 2, 1]) == (3, 0))
+    check('r12_kpat_short_or_broken_not_a_cycle', kpat_cycle([2, 4, 1, 3, 2, 4, 1, 3]) is None
+          and kpat_cycle([1, 1, 1, 1, 1]) is None and kpat_cycle([1, 2, None, 1, 2]) is None
+          and kpat_cycle([]) is None and kpat_cycle(None) is None)
+    check('r12_kpat_creates', kpat_creates_cycle([2, 4, 1, 3, 2, 4, 1, 3], 2)
+          and not kpat_creates_cycle([2, 4, 1, 3, 2, 4, 1, 3], 1))
+    import math as _m12
+    _bad = _cyc = _runs = 0
+    for _t in range(400):
+        _R = _rnd12.Random(_t)
+        _n = _R.choice([16, 17, 20, 23, 30, 40, 60, 100])
+        _seq, _cn, _last = [], {o: 0 for o in (1, 2, 3, 4)}, []
+        for _ in range(_n):
+            _av = [1, 2, 3, 4]
+            if len(_last) == 2 and _last[0] == _last[1]:
+                _av = [x for x in _av if x != _last[0]]
+            _c = _R.choice(kpat_budget_pick(_seq, _cn, _av, _n))
+            _seq.append(_c)
+            _cn[_c] += 1
+            _last = (_last + [_c])[-2:]
+        _bad += any(not (20 <= v / _n * 100 <= 30) for v in _cn.values())
+        _cyc += kpat_cycle(_seq) is not None
+        _runs += any(_seq[i] == _seq[i + 1] == _seq[i + 2] for i in range(_n - 2))
+    check('r12_kpat_budget_keeps_kbal_and_runs', _bad == 0 and _runs == 0 and _cyc <= 4)
+    _keep = C_KPAT_CYCLE_RULE
+    C_KPAT_CYCLE_RULE = False
+    try:
+        check('r12_kpat_switch_off_is_today', kpat_budget_pick([2, 4, 1, 3, 2, 4, 1], {1: 2, 2: 2, 3: 1, 4: 2},
+                                                               [1, 2, 3, 4], 20) == [3])
+    finally:
+        C_KPAT_CYCLE_RULE = _keep
+    check('r12_kpat_pick_never_empty', kpat_budget_pick([], {}, [1, 2], 16) in ([1, 2],)
+          and kpat_budget_pick([1], {1: 1}, [], 16) == [])
+
+
 def _r1_self_test(check):
     """Release 2026.12.12 R1 (GAP-2026-12-03-R1-PLAN rev 7) — F-1 claims reset, F-2 keep-this-version certification,
     S-1 level-only settle rung, R1-1 rung-free FIX of a shallow first draft, R1-2 / R1-3 brief text."""
@@ -10597,19 +10968,20 @@ def _r1_self_test(check):
         r = _st(e, slot=slot)
         return _st(r['entry'], RR(kind, call, shallow), slot=slot)
     # ── S-1: the settle rung ──
-    check('r1_s1_settle_rung', bc_level_settle_rung(['level'], 'Hard', 'Medium', L3) == 1
-          and bc_level_settle_rung(['level'], 'Hard', 'Easy', L3) == 2
-          and bc_level_settle_rung(['level'], 'Medium', 'Medium', L3) == 2
-          and bc_level_settle_rung(['level'], 'Medium', 'Easy', L3) == 2
-          and bc_level_settle_rung(['level', 'repeat'], 'Hard', 'Medium', L3) == 2
-          and bc_level_settle_rung(['level', 'finding'], 'Hard', 'Medium', L3) == 2
-          and bc_level_settle_rung(['level'], 'Hard', 'Easy', ['Easy', 'Hard']) == 2
-          and bc_level_settle_rung(['level'], 'Hard', 'Medium', L3, stimulus_member=True) == 2
-          and bc_level_settle_rung(['level'], 'VeryHard', 'Hard', L3 + ['VeryHard']) == 1
-          and bc_level_settle_rung(['level'], 'VeryHard', 'Medium', L3 + ['VeryHard']) == 2
-          and bc_level_settle_rung(['level'], 'Hard', None, L3) == 2
-          and bc_level_settle_rung(['level'], 'Hard', 'Medium', None) == 2
-          and bc_level_settle_rung(None, None, None, None) == 2)
+    # R1.2 F-D3: this fixture pins the R1 rule under its switch value scope='top_one_below' (the default is now 'all')
+    check('r1_s1_settle_rung', bc_level_settle_rung(['level'], 'Hard', 'Medium', L3, scope='top_one_below') == 1
+          and bc_level_settle_rung(['level'], 'Hard', 'Easy', L3, scope='top_one_below') == 2
+          and bc_level_settle_rung(['level'], 'Medium', 'Medium', L3, scope='top_one_below') == 2
+          and bc_level_settle_rung(['level'], 'Medium', 'Easy', L3, scope='top_one_below') == 2
+          and bc_level_settle_rung(['level', 'repeat'], 'Hard', 'Medium', L3, scope='top_one_below') == 2
+          and bc_level_settle_rung(['level', 'finding'], 'Hard', 'Medium', L3, scope='top_one_below') == 2
+          and bc_level_settle_rung(['level'], 'Hard', 'Easy', ['Easy', 'Hard'], scope='top_one_below') == 2
+          and bc_level_settle_rung(['level'], 'Hard', 'Medium', L3, stimulus_member=True, scope='top_one_below') == 2
+          and bc_level_settle_rung(['level'], 'VeryHard', 'Hard', L3 + ['VeryHard'], scope='top_one_below') == 1
+          and bc_level_settle_rung(['level'], 'VeryHard', 'Medium', L3 + ['VeryHard'], scope='top_one_below') == 2
+          and bc_level_settle_rung(['level'], 'Hard', None, L3, scope='top_one_below') == 2
+          and bc_level_settle_rung(['level'], 'Hard', 'Medium', None, scope='top_one_below') == 2
+          and bc_level_settle_rung(None, None, None, None, scope='top_one_below') == 2)
     check('r1_s1_next_rung_default_unchanged', bc_next_rung(1, ['level'], 9)['next'] == 2
           and bc_next_rung(1, ['level'], 9, settle_rung=1)['settle_level'] is True
           and bc_next_rung(1, ['level'], 9, settle_rung=1)['next'] is None
@@ -10635,14 +11007,36 @@ def _r1_self_test(check):
     _rb = _st(_rb['entry'], RR('M', 'Medium'))
     check('r1_s1_b2_compares_versions_at_rung1', bc_version_band(_vh, 'Hard', L3) == 'Hard'
           and _rb['action'] == 'restore' and (_rb.get('restore') or {}).get('content_sha') == 'r1-hard-version')
-    _r2 = _st(dict(_r['entry'], stem_text='Which product? v1e'))
-    _r2 = _st(_r2['entry'], RR('E', 'Easy'))
+    # R1.2 F-D3 (OD-1): a level-only miss of ANY band settles after rung 1 (scope 'all', the default); the R1 scope
+    # ('top_one_below', the switch value) still sends these two cases to rung 2 — both pinned here
+    global BC_LEVEL_ONLY_SETTLE_SCOPE
+    _sc_keep = BC_LEVEL_ONLY_SETTLE_SCOPE
+    _snap_r2 = _cp7.deepcopy(_r['entry'])
+    _snap_m = _cp7.deepcopy(_it)
+    _out = {}
+    for _scv in ('all', 'top_one_below'):
+        BC_LEVEL_ONLY_SETTLE_SCOPE = _scv
+        try:
+            _r2 = _st(dict(_cp7.deepcopy(_snap_r2), stem_text='Which product? v1e'))
+            _r2 = _st(_r2['entry'], RR('E', 'Easy'))
+            _m = _first(dict(_cp7.deepcopy(_snap_m), q='6'), 'E', 'Easy', slot='Medium')
+            _m1 = _st(dict(_m['entry'], stem_text='Which product? m1'), slot='Medium')
+            _m1 = _st(_m1['entry'], RR('E', 'Easy'), slot='Medium')
+            _out[_scv] = (_r2, _m, _m1)
+        finally:
+            BC_LEVEL_ONLY_SETTLE_SCOPE = _sc_keep
+    _r2, _m, _m1 = _out['top_one_below']
     check('r1_s1_two_bands_short_still_replaces', _r2['action'] == 'rewrite' and _r2['entry']['bv']['rung'] == 2)
-    _m = _first(dict(_it, q='6'), 'E', 'Easy', slot='Medium')
-    _m1 = _st(dict(_m['entry'], stem_text='Which product? m1'), slot='Medium')
-    _m1 = _st(_m1['entry'], RR('E', 'Easy'), slot='Medium')
     check('r1_s1_medium_slot_one_band_short_still_replaces', _m['entry']['bv']['rung'] == 1
           and _m1['action'] == 'rewrite' and _m1['entry']['bv']['rung'] == 2)
+    _r2, _m, _m1 = _out['all']
+    # (the rung-0 text measured Medium, the rung-1 text Easy: settling now lets B-2 deliver the HIGHER rung-0 version —
+    # no rung 2, no new review; the delivered band can only go up)
+    check('r12_fd3_two_bands_short_settles_at_rung1', _r2['action'] == 'restore'
+          and _r2['entry']['bv']['rung'] == 1 and 'B-2' in str(_r2.get('why'))
+          and bc_version_band((_r2.get('restore') or {}), 'Hard', L3) in (None, 'Medium'))
+    check('r12_fd3_medium_slot_settles_at_rung1', _m['entry']['bv']['rung'] == 1
+          and _m1['action'] in ('settled', 'disclosed') and _m1['entry']['bv']['rung'] == 1)
     _c = _first(dict(_it, q='8', difficulty_mode='counted'), 'M', 'Medium')
     _c1 = _st(dict(_c['entry'], stem_text='Which product? c1'))
     _c1 = _st(_c1['entry'], RR('M', 'Medium'))
@@ -10980,8 +11374,9 @@ def _r05b_self_test(check):
             if {k: v for k, v in _q1.items() if not k.startswith('lower_')} != _q2:
                 _same = False
     check('r05b_b1_placement_fields_unchanged_by_the_lower_anchor', _same)
-    check('r05b_b1_lower_read', _pm['lower_n'] == 1 and _pm['lower_wins'] == 1 and _pe['lower_wins'] == 0
-          and _pm['lower_cut'] == 0.4)
+    # R1.2 F-D6: LD_LOWER_ANCHORS lower anchors are drawn (was 1) — the item above them beats every one
+    check('r05b_b1_lower_read', _pm['lower_n'] == LD_LOWER_ANCHORS and _pm['lower_wins'] == LD_LOWER_ANCHORS
+          and _pe['lower_wins'] == 0 and _pm['lower_cut'] == 0.4)
     check('r05b_b1_label_measured_not_called',
           ld_band_of(ld_label_point(_pm, C3, L3, 'Easy'), C3, L3) == 'Medium'
           and ld_band_of(ld_label_point(_pe, C3, L3, 'Medium'), C3, L3) == 'Easy'
@@ -11059,8 +11454,11 @@ def _r05b_self_test(check):
             _rg = _st(dict(_rg['entry'], stem_text=f'Which product? g{_j}'))
             _rg = _st(_rg['entry'], RR('E', 'Easy'))
     check('r05b_b2_never_for_a_stimulus_group_member', _rg['action'] == 'disclosed' and _rg['entry'].get('difficulty') == 'Easy')
-    check('r05b_b1_reviewer_brief_counts_six', 'five, six or seven real past questions' in BV_BRIEF_REVIEWER_R3
-          and 'five, six or seven real past questions' in BV_BRIEF_REVIEWER_R3_FIG)
+    # R1.2 F-D6: two lower anchors — a middle-band slot of a 4- / 5-band ladder can hold 2 below + 2 median + 1 far +
+    # LD_UPPER_ANCHORS upper + LD_LOWER_ANCHORS lower = 9 anchors (a 3-band ladder: at most 7); the brief says so
+    check('r05b_b1_reviewer_brief_counts_six', 'five to nine real past questions' in BV_BRIEF_REVIEWER_R3
+          and 'five to nine real past questions' in BV_BRIEF_REVIEWER_R3_FIG
+          and 2 + 2 + 1 + LD_UPPER_ANCHORS + LD_LOWER_ANCHORS == 9)
     # a version restored by B-2 is never restored twice: the worker changes the text again, it settles on its own
     _r = _ladder([('M', 'Medium'), ('E', 'Easy'), ('E', 'Easy')])
     _rs0 = _r.get('restore', {}).get('content_sha')
@@ -16400,6 +16798,7 @@ PYQ_IMAGE_ANALYSIS:
     _r05c_self_test(check)                   # release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1, D-1 / D-2)
     _r1_self_test(check)                     # release 2026.12.12 R1 (GAP-2026-12-03-R1-PLAN rev 7)
     _r11_self_test(check)                    # release 2026.12.13 R1.1 fix 4 (GAP-2026-12-04-R1.1-PLAN)
+    _r12_self_test(check)                    # release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -27140,16 +27539,205 @@ def stem_stereo_gate(item):
     return {'status': 'FAIL' if bad else 'PASS', 'undefined': bad, 'elements': n}
 
 
-def solver_assumption_check(reports):
+C_ASSUME_STATED_RULE = True     # R1.2 F-T1 (OD-2, GAP-2026-12-05-R1.2-PLAN rev 2): an assumption the solver marks
+#                                 changes_answer is NOT decisive when the question itself states it — proved by the
+#                                 solver's verbatim quote being found in the question's own text (bc_assumption_stated).
+#                                 False = today's rule (any changes_answer flag fails K-PASS). R1.1 bench: 25 of 35
+#                                 adjudications had author + 3 solvers agreeing and no claim, triggered only by such a flag.
+C_ASSUME_QUOTE_MIN = 2          # non-space characters a quote needs after normalising
+_ASSUME_STOPWORDS = frozenset(('the', 'an', 'of', 'in', 'on', 'at', 'to', 'and', 'or', 'is', 'are', 'was', 'be', 'by',
+                               'for', 'as', 'it', 'its', 'this', 'that', 'with', 'from', 'then', 'than', 'into', 'under',
+                               'which', 'what', 'given', 'shown', 'question', 'option', 'options', 'stem', 'compound'))
+_ASSUME_OPTION_NO = None
+
+
+def _assume_norm(text):
+    """The normalised form a quote and a question are compared in: NFKC, lower case, one space between words, and the
+    separators '/', ',', ';' spaced the same way. Pure."""
+    import unicodedata as _ud
+    t = _ud.normalize('NFKC', str(text if text is not None else '')).lower()
+    for sep in ('/', ',', ';'):
+        t = t.replace(sep, f' {sep} ')
+    return ' '.join(t.split())
+
+
+def bc_assumption_stated(assumption, item_text):
+    """R1.2 F-T1 — True when a solver's assumption is one the question STATES: the solver set stated_in_item true, its
+    'quote' has at least C_ASSUME_QUOTE_MIN non-space characters after normalising, is not just an option number such
+    as '(2)' / '2' / 'option 2', and is found verbatim (normalised, _assume_norm) inside `item_text` — the question as
+    the reviewers saw it (bc_assumption_item_text). Anything else — no field, no quote, a quote the question does not
+    contain, no item text — is False (unstated: today's rule). The quote must also share a word of 2+ characters (no
+    stopword) with the assumption's own text, so a generic quote ('the', 'is') never counts. Pure; never raises."""
+    global _ASSUME_OPTION_NO
+    try:
+        a = assumption if isinstance(assumption, dict) else {}
+        if a.get('stated_in_item') is not True or not isinstance(item_text, str) or not item_text.strip():
+            return False
+        q = _assume_norm(a.get('quote'))
+        if len(q.replace(' ', '')) < C_ASSUME_QUOTE_MIN:
+            return False
+        if _ASSUME_OPTION_NO is None:
+            import re as _re_an
+            _ASSUME_OPTION_NO = _re_an.compile(r'^(?:\(?\s*(?:option|opt\.?|choice)?\s*\(?\s*[0-9a-d]\s*\)?\s*\.?)$')
+        if _ASSUME_OPTION_NO.match(q):
+            return False
+        # the quote must name what the assumption is about: one word of 2+ characters (no stopword) shared with the
+        # solver's own assumption text — a generic quote ('the', 'is', 'and') proves nothing
+        import re as _re_aw
+        _qw = {w for w in _re_aw.findall(r'[a-z0-9]+', q) if len(w) >= 2 and w not in _ASSUME_STOPWORDS}
+        _tw = set(_re_aw.findall(r'[a-z0-9]+', _assume_norm(a.get('text'))))
+        if not (_qw & _tw):
+            return False
+        return q in _assume_norm(item_text)
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
+def _assume_strings(x, out, depth=0):
+    """Every string leaf of x (dicts / lists), file names and image paths left out. Pure."""
+    if depth > 6 or len(out) > 400:
+        return
+    if isinstance(x, str):
+        if x.strip():
+            out.append(x)
+    elif isinstance(x, dict):
+        for k, v in x.items():
+            if str(k) in ('file', 'files', 'path', 'png', 'sha', 'sha256', 'content_sha', 'image', 'vision_reads',
+                          'layout', 'projection_proof', 'geometry', 'proof'):
+                continue
+            _assume_strings(v, out, depth + 1)
+    elif isinstance(x, (list, tuple)):
+        for v in x:
+            _assume_strings(v, out, depth + 1)
+
+
+def bc_assumption_item_text(entry):
+    """R1.2 F-T1 — the text a stated assumption is looked up in: the question as the reviewers ranked it
+    (r3_item_text: stimulus, stem, lists, figures, options) plus the printed reagents / conditions, the problem labels,
+    the stated formula, the given structures and every text field of the figure records (reagent and condition labels
+    over arrows, descriptions, alt text) — never file names. '' for a non-dict. Pure; never raises."""
+    try:
+        e = entry if isinstance(entry, dict) else {}
+        if not e:
+            return ''
+        parts = [r3_item_text(e)]
+        extra = []
+        for k in ('reagents', 'conditions', 'problem_labels', 'stated_formula', 'given_smiles', 'scheme_grammar',
+                  'named_entities', 'stimulus_text', 'list_columns', 'tables', 'data_block_lines', 'stem_lines'):
+            _assume_strings(e.get(k), extra)
+        for fd in (e.get('figure_dicts') or []) if isinstance(e.get('figure_dicts'), list) else []:
+            _assume_strings(fd, extra)
+        parts += extra
+        return '\n'.join(p for p in parts if p)
+    except Exception:                                   # noqa: BLE001
+        return ''
+
+
+KPAT_CYCLE_MAX_PERIOD = 4       # R1.2 K-PAT (GAP-2026-12-05-R1.2-PLAN rev 2): an answer-key cycle of period <= 4 …
+KPAT_CYCLE_MIN_SPAN = 2         # … repeated over at least 2·p + 1 consecutive keys is a pattern (R1.1 Q1-Q9: 2,4,1,3,2,4,1,3,2)
+
+
+def kpat_cycle(seq, max_period=None):
+    """R1.2 K-PAT — the first repeating key cycle in seq: (period p, start index) when some window of
+    KPAT_CYCLE_MIN_SPAN·p + 1 consecutive keys repeats with period p (seq[i] == seq[i - p] across the window, p from 2
+    to max_period, default KPAT_CYCLE_MAX_PERIOD); None otherwise. None / blank keys (MSQ, NAT, fixed sets) break a
+    window. A run of one key (period 1) is the run-length rule's, not this one. Pure; never raises."""
+    try:
+        xs = list(seq or [])
+        mp = _qf_int(max_period, KPAT_CYCLE_MAX_PERIOD) if max_period is not None else KPAT_CYCLE_MAX_PERIOD
+        for p in range(2, max(2, mp) + 1):
+            need = KPAT_CYCLE_MIN_SPAN * p + 1
+            run = 0
+            for i in range(len(xs)):
+                if i >= p and xs[i] not in (None, '') and xs[i] == xs[i - p] \
+                        and len(set(xs[i - p:i])) > 1 and None not in xs[i - p:i] and '' not in xs[i - p:i]:
+                    run = run + 1 if run else p + 1
+                else:
+                    run = 0
+                if run >= need:
+                    return (p, i - need + 1)
+        return None
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def kpat_creates_cycle(seq, choice, max_period=None):
+    """R1.2 K-PAT — True when appending `choice` to seq completes a key cycle (kpat_cycle) that ends at the new key and
+    the sequence did not already hold. Used by the answer-budget builder (Create S3-13) to prefer another least-used
+    option; the builder never stops for it. Pure."""
+    try:
+        xs = list(seq or [])
+        before = kpat_cycle(xs, max_period)
+        after = kpat_cycle(xs + [choice], max_period)
+        if after is None:
+            return False
+        if before is None:
+            return True
+        return after != before
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
+C_KPAT_CYCLE_RULE = True        # R1.2 K-PAT: the answer budget avoids key cycles (False = the run-only builder, today)
+
+
+def kpat_budget_pick(seq, counts, available, n_total, kbal_lo=0.20, kbal_hi=0.30):
+    """R1.2 K-PAT — the options the answer-budget builder (Create S3-13) may draw the next key from. Today's rule
+    first: the least-used of `available` (available already excludes a third identical key). Among those, the ones that
+    do not complete a key cycle (kpat_creates_cycle). When every least-used option would, an option used ONE more
+    time that does not complete a cycle and keeps the K-BAL band reachable (its count stays <= floor(kbal_hi·n) and
+    the picks left can still lift every option to ceil(kbal_lo·n)); when none, today's least-used set (the cycle is
+    then accepted — never a stop). With C_KPAT_CYCLE_RULE off: today's least-used set exactly. [option]. Pure."""
+    import math as _m
+    try:
+        av = list(available or [])
+        cnt = {o: _qf_int((counts or {}).get(o), 0) for o in av}
+        for o, v in (counts or {}).items():
+            cnt.setdefault(o, _qf_int(v, 0))
+        if not av:
+            return []
+        mc = min(cnt[o] for o in av)
+        pref = [o for o in av if cnt[o] == mc]
+        if not C_KPAT_CYCLE_RULE:
+            return pref
+        xs = list(seq or [])
+        nc = [o for o in pref if not kpat_creates_cycle(xs, o)]
+        if nc:
+            return nc
+        n = _qf_int(n_total, 0)
+        lo, hi = _m.ceil(kbal_lo * n - 1e-9), _m.floor(kbal_hi * n + 1e-9)
+        left = n - len(xs) - 1
+
+        def _feasible(o):
+            c = dict(cnt)
+            c[o] = c.get(o, 0) + 1
+            return c[o] <= hi and sum(max(0, lo - v) for v in c.values()) <= left
+        nc2 = [o for o in av if cnt[o] == mc + 1 and not kpat_creates_cycle(xs, o) and _feasible(o)]
+        return nc2 or pref
+    except Exception:                                   # noqa: BLE001
+        return list(available or [])
+
+
+def solver_assumption_check(reports, item_text=None):
     """F-03.3 — {'status': 'PASS'|'FAIL', 'decisive': [...]}: a blind solver report {'answer', 'confidence',
     'assumptions': [{'about': 'stereo'|'conditions'|'workup'|..., 'text', 'changes_answer': bool}]} with
-    any assumption that changes the answer fails the item. Never raises."""
-    bad = []
+    any assumption that changes the answer fails the item. R1.2 F-T1: with C_ASSUME_STATED_RULE and the question's text
+    (item_text, bc_assumption_item_text), an assumption the question STATES (bc_assumption_stated — the solver's quote
+    is found in the question) is not decisive and is listed in 'stated'. item_text None = today's rule exactly. Never
+    raises."""
+    bad, stated = [], []
     for i, r in enumerate(reports if isinstance(reports, list) else []):
         for a in (r.get('assumptions') if isinstance(r, dict) and isinstance(r.get('assumptions'), list) else []):
             if isinstance(a, dict) and a.get('changes_answer') is True:
-                bad.append(f"solver {i + 1}: {a.get('about', '?')}: {str(a.get('text', ''))[:80]}")
-    return {'status': 'FAIL' if bad else 'PASS', 'decisive': bad}
+                line = f"solver {i + 1}: {a.get('about', '?')}: {str(a.get('text', ''))[:80]}"
+                if C_ASSUME_STATED_RULE and item_text is not None and bc_assumption_stated(a, item_text):
+                    stated.append(line)
+                else:
+                    bad.append(line)
+    out = {'status': 'FAIL' if bad else 'PASS', 'decisive': bad}
+    if stated:
+        out['stated'] = stated
+    return out
 
 
 # ── G-04 — CONVENTIONS, SCAFFOLD RULE, CROSS-EXAM LIBRARY ─────────────────────────────────
@@ -29168,12 +29756,27 @@ def format_plan_slots(slots, targets, manifest):
     return {'plan': plan, 'infeasible': infeas}
 
 
-def nf_parity(measured, targets, residual=NF_RESIDUAL_FORMAT, normalize=False):
+C_CHEM_AXIS2_NORMALIZED = True   # R1.2 OD-10 (GAP-2026-12-05-R1.2-PLAN rev 2): chemistry joins the one format vocabulary
+#                                  in A-AXIS2 (11.29 left it on the old comparison "until the owner opts in": R1.1 read
+#                                  every chemistry format short by its full target). False = today.
+
+
+def nf_axis2_measurable():
+    """OD-10 — the ask formats the axis-2 TEXT measure can detect (figure_types.ASK_FORMATS through normalize_ask_format:
+    statement_combination, match_list, order_ranking, assertion_reason). A target outside this set (forward_product,
+    intermediate, …) is planned by the shape plan and checked by A-SHAPEMIX; A-AXIS2 cannot see it in the text, so it
+    never reads it as 'short'. Pure."""
+    return tuple(sorted({normalize_ask_format(x) for x in ('statement', 'match', 'sequence', 'assertion_reason',
+                                                            'combination')} - {None}))
+
+
+def nf_parity(measured, targets, residual=NF_RESIDUAL_FORMAT, normalize=False, only=None):
     """Per subject x Part parity — measured {value: n} vs targets {value: n} (the residual value is never a
     floor); returns {'status', 'short'}. release 2026.11.29 (G4): normalize=True maps BOTH sides through
     normalize_ask_format first (the planner writes statement_combination / match_list, the axis-2 measure writes
     statement / match — without it a perfect paper read 'short'). Default False = today's comparison (the
-    chemistry path keeps it until the owner opts in)."""
+    chemistry path keeps it until the owner opts in). R1.2 OD-10: only (an iterable of normalised formats) compares
+    those targets alone — the chemistry path passes nf_axis2_measurable(); None = every target (today)."""
     m = measured if isinstance(measured, dict) else {}
     _own = {}
     if normalize:
@@ -29186,8 +29789,10 @@ def nf_parity(measured, targets, residual=NF_RESIDUAL_FORMAT, normalize=False):
                     _own.setdefault(kk, k)
             return out
         m, targets = _nz(m), _nz(targets, keep=True)
+    _only = set(only) if only is not None else None
     short = {_own.get(k, k): _nf_i(n) - _nf_i(m.get(k)) for k, n in (targets or {}).items()
              if _own.get(k, k) not in (residual, 'DIRECT') and k not in (residual, 'DIRECT')
+             and (_only is None or k in _only)
              and _nf_i(m.get(k)) < _nf_i(n)}
     return {'status': 'FAIL' if short else 'PASS', 'short': short}
 
@@ -30260,6 +30865,11 @@ R1B_PAPER_MARKERS = ('⚠️', 'ℹ️', '\U0001f7e9', 'SHIP-WITH-DISCLOSURES', 
                      'G-RENDER-PARITY', 'LAW-BC-')
 R1B_VERDICT_QS_MAX = 20
 
+# R1.2 F-T1 (OD-2): every assumption a solver writes also says whether the question itself prints it, with the
+# question's exact words — the engine finds the quote in the question (bc_assumption_stated) before an adjudicator is paid
+R12_ASSUME_FIELDS_TEXT = ("\"stated_in_item\": <true only when the question itself prints this condition>, \"quote\": "
+                          "<the question's exact words that state it, copied character for character and including the word(s) your "
+                          "assumption names, or \"\">")
 BV_BRIEF_REVIEWER = (
     "You are a FRESH BLIND REVIEWER of exam questions. You did not write them and you are not told the level any of "
     "them was written for. Read ONLY <JOB_DIR>/packet.json. It holds 'items' (each: 'q', 'item' — the question as a "
@@ -30283,7 +30893,7 @@ BV_BRIEF_REVIEWER = (
     "other file. Write "
     "<JOB_DIR>/result.json as {\"items\": {\"<q>\": {\"answer\": <option number 1-based, a list for "
     "multiple-select, or the value>, \"confidence\": <high|medium|low>, \"assumptions\": [{\"about\": "
-    "<stereo|conditions|data|wording|other>, \"text\": <...>, \"changes_answer\": <true|false>}], \"facets\": "
+    "<stereo|conditions|data|wording|other>, \"text\": <...>, \"changes_answer\": <true|false>, " + R12_ASSUME_FIELDS_TEXT + "}], \"facets\": "
     "[<names from counting_rules.facets>], \"moves\": [<one line per inferential step>], \"principles\": "
     "[<distinct principles>], \"speed_hack\": <true|false>, \"shortcut\": <one sentence, or empty>, "
     "\"negative\": <true|false>, \"band\": <one "
@@ -30305,7 +30915,7 @@ BV_BRIEF_SOLVER = (
     "file. Write <JOB_DIR>/result.json as {\"answer\": <the option number 1-based, a list for multiple-select, or "
     "the value for a numerical answer>, \"confidence\": <high|medium|low>, \"assumptions\": [{\"about\": <stereo|"
     "conditions|data|wording|other>, \"text\": <the assumption the stem does not state>, \"changes_answer\": <true if "
-    "another reasonable reading gives another option>}]}. Reply with ONE line: \"SOLVE DONE\" or \"SOLVE FAILED "
+    "another reasonable reading gives another option>, " + R12_ASSUME_FIELDS_TEXT + "}]}. Reply with ONE line: \"SOLVE DONE\" or \"SOLVE FAILED "
     "<reason>\".")
 
 
@@ -30592,8 +31202,15 @@ def bv_read_result(role, result, labels=None):
         asm = []
         for x in (a if isinstance(a, list) else []):
             if isinstance(x, dict):
-                asm.append({'about': str(x.get('about') or 'other'), 'text': str(x.get('text') or '')[:300],
-                            'changes_answer': x.get('changes_answer') is True})
+                _a1 = {'about': str(x.get('about') or 'other'), 'text': str(x.get('text') or '')[:300],
+                       'changes_answer': x.get('changes_answer') is True}
+                # R1.2 F-T1: the solver's claim that the question states it, and its verbatim quote (absent = today's
+                # record, byte-identical; bc_assumption_stated checks the quote against the question)
+                if x.get('stated_in_item') is True:
+                    _a1['stated_in_item'] = True
+                if str(x.get('quote') or '').strip():
+                    _a1['quote'] = str(x.get('quote'))[:300]
+                asm.append(_a1)
             elif str(x).strip():
                 asm.append({'about': 'other', 'text': str(x)[:300], 'changes_answer': False})
         out = {'answer': r.get('answer'), 'confidence': str(r.get('confidence') or 'low'), 'assumptions': asm}
@@ -31732,9 +32349,11 @@ def bc_checklist_flags(rec):
             'low_confidence': str(r.get('confidence') or '').strip().lower() == 'low'}
 
 
-def bc_kpass(author_key, solvers, qtype='mcq', tolerance=None):
+def bc_kpass(author_key, solvers, qtype='mcq', tolerance=None, item_text=None):
     """K-PASS (GAP §6.4 2): three returned solver answers, every one = the author's key, no assumption that changes
-    the answer, every single_answer 'yes', no 'low' confidence, no 'contested' selectivity. (ok, why). Pure."""
+    the answer, every single_answer 'yes', no 'low' confidence, no 'contested' selectivity. (ok, why). R1.2 F-T1:
+    item_text (bc_assumption_item_text of the text) lets an assumption the question STATES pass
+    (solver_assumption_check); None = today's rule. Every other trigger is unchanged. Pure."""
     sv = [s for s in (solvers or []) if isinstance(s, dict) and s.get('answer') is not None]
     if len(sv) < 3:
         return False, f'{len(sv)} of 3 solver answers'
@@ -31743,7 +32362,7 @@ def bc_kpass(author_key, solvers, qtype='mcq', tolerance=None):
     for i, s in enumerate(sv, 1):
         if not bc_same_answer(author_key, s.get('answer'), qtype, tolerance):
             return False, f'solver {i} answer {s.get("answer")} != author {author_key}'
-    asm = solver_assumption_check(sv)
+    asm = solver_assumption_check(sv, item_text)
     if asm['status'] != 'PASS':
         return False, 'decisive assumption: ' + '; '.join(asm['decisive'])
     for i, s in enumerate(sv, 1):
@@ -31829,14 +32448,36 @@ def bc_rounds_needed(rung):
     return BC_ROUNDS_PER_RUNG
 
 
-def bc_level_settle_rung(problems, slot, measured, labels, stimulus_member=False):
-    """R1 S-1 — the rung after which a level miss settles at its measured band: BC_LEVEL_ONLY_SETTLE_RUNG when the open
-    problems are exactly {'level'}, the slot is the TOP band of a ladder of three or more bands, the measured band is the
-    band directly below it and the text is not a stimulus-group member; otherwise BC_LEVEL_SETTLE_RUNG. Pure; never
-    raises."""
+BC_LEVEL_ONLY_SETTLE_SCOPE = 'all'   # R1.2 F-D3 (OD-1, GAP-2026-12-05-R1.2-PLAN rev 2): 'all' = a level-only miss of
+#                                     ANY band (any distance below, any ladder of 2+ bands) settles after rung 1;
+#                                     'top_one_below' = the R1 S-1 rule exactly (release 2026.12.12 / 2026.12.13).
+#                                     Evidence: rung 2-3 rewrites raised no band in 21 of 21 (R1.1) and REPLACE 0 of 33
+#                                     (R0.5a-c). Key / figure / finding problems keep rungs 2-3 (any other open problem).
+BC_LEVEL_ONLY_SETTLE_SCOPES = ('all', 'top_one_below')
+
+
+def bc_level_settle_rung(problems, slot, measured, labels, stimulus_member=False, scope=None):
+    """R1 S-1 / R1.2 F-D3 — the rung after which a level miss settles at its measured band.
+    scope 'top_one_below' (R1): BC_LEVEL_ONLY_SETTLE_RUNG when the open problems are exactly {'level'}, the slot is the
+    TOP band of a ladder of three or more bands, the measured band is the band directly below it and the text is not a
+    stimulus-group member; otherwise BC_LEVEL_SETTLE_RUNG.
+    scope 'all' (R1.2, the default via BC_LEVEL_ONLY_SETTLE_SCOPE): BC_LEVEL_ONLY_SETTLE_RUNG when the open problems
+    are exactly {'level'}, the text is not a stimulus-group member, the ladder has two or more bands and the measured
+    band is BELOW the slot band (any slot band, any distance); otherwise BC_LEVEL_SETTLE_RUNG.
+    scope None reads BC_LEVEL_ONLY_SETTLE_SCOPE; an unknown scope reads as 'top_one_below' (never wider than asked).
+    Pure; never raises."""
     try:
+        sc = BC_LEVEL_ONLY_SETTLE_SCOPE if scope is None else scope
+        sc = sc if sc in BC_LEVEL_ONLY_SETTLE_SCOPES else 'top_one_below'
         labs = [str(x) for x in (labels or [])]
-        if set(problems or []) != {'level'} or stimulus_member or len(labs) < 3:
+        if set(problems or []) != {'level'} or stimulus_member:
+            return BC_LEVEL_SETTLE_RUNG
+        if sc == 'all':
+            if len(labs) < 2 or str(slot) not in labs or str(measured) not in labs:
+                return BC_LEVEL_SETTLE_RUNG
+            return BC_LEVEL_ONLY_SETTLE_RUNG if labs.index(str(measured)) < labs.index(str(slot)) \
+                else BC_LEVEL_SETTLE_RUNG
+        if len(labs) < 3:
             return BC_LEVEL_SETTLE_RUNG
         if str(slot) != labs[-1] or str(measured) not in labs:
             return BC_LEVEL_SETTLE_RUNG
@@ -32067,7 +32708,8 @@ def bc_read_adjudication(result):
                        for c in (r.get('claims') or []) if isinstance(c, dict) and c.get('code')]}
 
 
-def bc_key_decision(author_key, solvers, adjudication, qtype='mcq', tolerance=None, asks_exhausted=False):
+def bc_key_decision(author_key, solvers, adjudication, qtype='mcq', tolerance=None, asks_exhausted=False,
+                    item_text=None):
     """THE key decision of one text (GAP §6.4 2, R1, R2). solvers: the returned reviewer solver records (with
     their checklist fields); adjudication: bc_read_adjudication or None. Returns {'state', 'certified_by',
     'decided_key', 'why', 'two_reviewers'} with state:
@@ -32086,7 +32728,7 @@ def bc_key_decision(author_key, solvers, adjudication, qtype='mcq', tolerance=No
     if len(sv) < 2:
         return {'state': 'no_model', 'certified_by': None, 'decided_key': None, 'two_reviewers': False,
                 'why': f'{len(sv)} solver answer(s) after {BC_ROLE_ASKS} asks (LAW-BC-9)'}
-    ok, why = bc_kpass(author_key, sv, qtype, tolerance)
+    ok, why = bc_kpass(author_key, sv, qtype, tolerance, item_text=item_text)    # R1.2 F-T1
     if ok:
         return {'state': 'settled', 'certified_by': 'unanimous', 'decided_key': author_key, 'two_reviewers': False,
                 'why': 'author and three solvers agree'}
@@ -32609,7 +33251,8 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
             # (R0.5c D-1: a restored text is never re-measured — B-2 / R5b deliver it with no new review; B-8)
             _cl0 = r3_claims(solvers) if r3_entry_mode(e) != R3_MODE_LEGACY else []
             _kd0 = bc_key_decision(author_key, solvers, (bvs.get('adj') if isinstance(bvs.get('adj'), dict) else None),
-                                   qt, tolerance, asks_exhausted=solve_exhausted)
+                                   qt, tolerance, asks_exhausted=solve_exhausted,
+                                   item_text=bc_assumption_item_text(e))        # R1.2 F-T1
             _adj0 = (bvs.get('adj') is None and _can('adjudicator')
                      and (_kd0['state'] == 'need_adjudicator' or (bool(_cl0) and _kd0['state'] == 'settled')))
             bvs['recount'] = {'state': 'due', 'kind': 'placement',
@@ -32630,7 +33273,8 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
     kd = bvs.get('key') if isinstance(bvs.get('key'), dict) and bvs['key'].get('state') == 'settled' else None
     if kd is None:
         kd = bc_key_decision(author_key, solvers, (bvs.get('adj') if isinstance(bvs.get('adj'), dict) else None), qt,
-                             tolerance, asks_exhausted=solve_exhausted)
+                             tolerance, asks_exhausted=solve_exhausted,
+                             item_text=bc_assumption_item_text(e))              # R1.2 F-T1
         if kd['state'] == 'need_adjudicator':
             if _can('adjudicator') and left >= 1:
                 bvs['state'] = 'adjudicate'
@@ -33429,8 +34073,14 @@ LD_BELOW_WINDOW = 0.05             # 'below the cut' anchors sit in [cut - windo
 LD_FAR_BELOW = 0.20                # the sanity anchor sits below this position
 LD_WINDOW_WIDEN_STEP = 0.05        # a thin window is widened by this ...
 LD_WINDOW_WIDEN_MAX = 3            # ... at most this many times (bounded)
-LD_LOWER_ANCHORS = 1               # R0.5b B-1 (T7b, OD-R0-5): anchors near the NEXT LOWER cut, for a slot with two or
-                                   # more bands below it — they decide the label of a miss (never the slot win)
+LD_LOWER_ANCHORS = 2               # R0.5b B-1 (T7b, OD-R0-5): anchors near the NEXT LOWER cut, for a slot with two or
+                                   # more bands below it — they decide the label of a miss (never the slot win).
+                                   # R1.2 F-D6 (GAP-2026-12-05-R1.2-PLAN rev 2): 1 -> 2. With one anchor a single lost
+                                   # comparison forced the lower band (R1.1: Q3 / Q5 / Q19 called Medium by all three
+                                   # reviewers, delivered Easy). _ld_lower_cut_bracket: beat every lower anchor -> above
+                                   # its cut; lose to every one -> below; a split -> no cut (the bracket crosses it and the
+                                   # reviewer's own blind band call decides, the rule of every other crossed cut).
+                                   # A thin ladder draws what exists (lower_n records it); with lower_n 1: R0.5b exactly.
 LD_CALIBRATION_GAP = 0.10          # an anchor pair is tested only when its positions differ by at least this (GAP §10 AT-3 fallback: 0.15 left a random ranker undetected 40% of the time once the below-cut anchors sit at the cut)
 LD_MAX_DISCORDANT = 1              # wrongly ordered tested pairs allowed before a placement is void
 LD_FIT_ITERS = 500                 # Bradley-Terry MM iterations (hard cap)
@@ -34348,7 +34998,11 @@ def r3_author_packet(slot, ladder=None, labels=None, mode=None, examples=None, f
         lines.append('Make it hard with at least one real lever below (never by adding rows, statements, species or '
                      'named principles that do not feed one another; length and arithmetic are not difficulty).')
         lines.append(R1_CHAIN_FIRST)                 # R1 R1-2 (GAP-2026-12-03-R1-PLAN rev 7): chain-first writing
-    ex = list(examples or []) if examples is not None else (ld_examples_for(lad, sc, sid, band, 3) if sc and band else [])
+    # R1.2 F-D2: the slot's planned ask format (else its planned shape) ranks same-format examples first; the slot
+    # number spreads examples across the slots of one subtopic
+    ex = list(examples or []) if examples is not None else (
+        ld_examples_for(lad, sc, sid, band, 3, ask_format=s.get('ask_format') or s.get('shape'), slot=s.get('q'))
+        if sc and band else [])
     mn = list(menu or []) if menu is not None else (ld_content_menu(lad, sc) if (top and sc) else [])
     used = [x for x in (used_in_subtopic or []) if isinstance(x, dict) and x.get('skill')][:RP_PRIOR_MAX]
     if used:
@@ -35305,7 +35959,7 @@ BV_BRIEF_REVIEWER_R3 = (
     "sees it; its figure files are in <JOB_DIR>: open and look at each — 'proven_structures', 'figures_to_read', "
     "'task' and, when task is 'rank', 'rank_items'), 'labels', 'decision_rule' and, for items whose task is 'count', "
     "'counting_rules'. For EVERY item, on its own: (1) solve it fully as a candidate; (2) when task is 'rank': "
-    "rank_items holds this item and five, six or seven real past questions of this exam under labels A, B, C …; rank "
+    "rank_items holds this item and five to nine real past questions of this exam under labels A, B, C …; rank "
     "them all from EASIEST to HARDEST for a well-prepared candidate within the exam's time — judge what the "
     "candidate must know and decide, never length or arithmetic — and write the labels in 'ranking'; when task is "
     "'count': write 'facets', 'moves', 'principles', 'speed_hack', 'shortcut', 'negative' with counting_rules "
@@ -35313,7 +35967,7 @@ BV_BRIEF_REVIEWER_R3 = (
     "review the item: " + R3_DEFECTS_TEXT + R1B_RATIO_SENTENCE + " (5) the solver fields. Measure with " + "'decision_rule'" + ". Do not "
     "open any other file. Write <JOB_DIR>/result.json as {\"items\": {\"<q>\": {\"answer\": <option number 1-based, "
     "a list for multiple-select, or the value>, \"confidence\": <high|medium|low>, \"assumptions\": [{\"about\": "
-    "<stereo|conditions|data|wording|other>, \"text\": <...>, \"changes_answer\": <true|false>}], \"ranking\": "
+    "<stereo|conditions|data|wording|other>, \"text\": <...>, \"changes_answer\": <true|false>, " + R12_ASSUME_FIELDS_TEXT + "}], \"ranking\": "
     "[<labels easiest first> — task rank only], \"facets\"/\"moves\"/\"principles\"/\"speed_hack\"/\"shortcut\"/"
     "\"negative\": <task count only>, \"band\": <one of labels — the band you judge>, \"class\": <recall|conceptual|"
     "computation|derivational|figural|structural|other>, \"concept\": <short label>, \"figure_reads\": [{\"file\", "
@@ -35365,10 +36019,51 @@ def r3_counting_rules():
     return base
 
 
+C_RANK_TAG_PARITY = True        # R1.2 F-D8 (GAP-2026-12-05-R1.2-PLAN rev 2): the new question is rendered for a ranking
+#                                 list in the ANCHORS' template (analyse_engine.ladder_row): '[table: …]', the options line,
+#                                 each STRUCTURE option as '(n) [structure: SMILES]', each drawn structure as
+#                                 '[structure: SMILES]', the printed reagents as '[conditions: …]'. R1.1: in 177 of 198
+#                                 rank tasks the new question was the only item tagged '[figure: …]' — rankers could tell
+#                                 which one was new. False = the release-2026.11.21 rendering, byte-identical.
+
+
+def _r3_fig_option_no(fd, k):
+    """The option number a figure dict draws: its own 'option' / 'option_no' / 'option_index' (1-based) when it records
+    one, else k (its order among the option figures). Pure."""
+    for key in ('option', 'option_no', 'option_index'):
+        v = fd.get(key)
+        if isinstance(v, int) and not isinstance(v, bool) and v >= 1:
+            return v
+        if isinstance(v, str) and v.strip().isdigit() and int(v) >= 1:
+            return int(v)
+    return k
+
+
+def r3_item_parity_gap(entry):
+    """R1.2 F-D8 — [reason]: the parts of an item the anchors' template cannot render as a structure (a figure with no
+    SMILES — rendered '[figure: <description>]', which no anchor carries). [] = the item reads exactly like an anchor.
+    Pure; never raises."""
+    try:
+        e = entry if isinstance(entry, dict) else {}
+        out = []
+        for i, fd in enumerate((e.get('figure_dicts') or []) if isinstance(e.get('figure_dicts'), list) else [], 1):
+            if isinstance(fd, dict) and not str(fd.get('smiles') or '').strip() and fd.get('description'):
+                out.append(f"figure {i} has no SMILES — rendered as a description")
+        return out
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
 def r3_item_text(entry):
     """The plain-text rendering of an item for a ranking list (the same template as an anchor): stem, list columns,
-    options numbered (1)..(n), figure descriptions. Pure."""
+    options numbered (1)..(n), figure descriptions. Pure.
+    R1.2 F-D8 (C_RANK_TAG_PARITY): exactly the anchors' template — stimulus, stem, list columns, '[table: …]' per table,
+    the options line (a picture option's empty text prints empty, as an anchor's does), each structure OPTION as
+    '(n) [structure: SMILES]', each other drawn structure as '[structure: SMILES]', a figure with no SMILES as
+    '[figure: <description>]' (r3_item_parity_gap), the printed reagents as '[conditions: …]'."""
     e = entry if isinstance(entry, dict) else {}
+    if C_RANK_TAG_PARITY:
+        return _r3_item_text_parity(e)
     parts = [str(e.get('stimulus_text') or '').strip(), str(e.get('stem_text') or e.get('stem') or '').strip()]
     lc = e.get('list_columns')
     if isinstance(lc, list):
@@ -35381,6 +36076,46 @@ def r3_item_text(entry):
     ops = e.get('option_texts') or e.get('options') or []
     if isinstance(ops, list) and ops:
         parts.append(' '.join(f'({i}) {str(o)[:200]}' for i, o in enumerate(ops, 1)))
+    return '\n'.join(p for p in parts if p)
+
+
+def _r3_item_text_parity(e):
+    """R1.2 F-D8 — r3_item_text in the anchors' template (analyse_engine.ladder_row). Pure."""
+    parts = [str(e.get('stimulus_text') or '').strip(), str(e.get('stem_text') or e.get('stem') or '').strip()]
+    lc = e.get('list_columns')
+    if isinstance(lc, list):
+        for i, col in enumerate(lc):
+            if isinstance(col, list):
+                parts.append(f'List-{"I" * (i + 1)}: ' + '; '.join(str(x) for x in col))
+    tabs = e.get('tables')
+    for t in (tabs if isinstance(tabs, list) else []):
+        if str(t if t is not None else '').strip():
+            parts.append('[table: ' + str(t)[:900] + ']')
+    dbl = e.get('data_block_lines')
+    if not isinstance(tabs, list) and isinstance(dbl, list) and any(str(x or '').strip() for x in dbl):
+        parts.append('[table: ' + '; '.join(str(x) for x in dbl if str(x or '').strip())[:900] + ']')
+    ops = e.get('option_texts') or e.get('options') or []
+    if isinstance(ops, list) and ops:
+        parts.append(' '.join(f'({i}) {str(o if o is not None else "")[:200]}' for i, o in enumerate(ops, 1)))
+    figs = [fd for fd in ((e.get('figure_dicts') or []) if isinstance(e.get('figure_dicts'), list) else [])
+            if isinstance(fd, dict)]
+    k = 0
+    for fd in figs:                                     # structure OPTIONS first, numbered — as an anchor
+        if str(fd.get('role') or '').lower().startswith('option') and str(fd.get('smiles') or '').strip():
+            k += 1
+            parts.append(f'({_r3_fig_option_no(fd, k)}) [structure: ' + str(fd['smiles']).strip()[:200] + ']')
+    for fd in figs:                                     # then every other drawn structure
+        if str(fd.get('role') or '').lower().startswith('option') and str(fd.get('smiles') or '').strip():
+            continue
+        if str(fd.get('smiles') or '').strip():
+            parts.append('[structure: ' + str(fd['smiles']).strip()[:200] + ']')
+        elif fd.get('description'):
+            parts.append('[figure: ' + str(fd.get('description'))[:300] + ']')
+    rg = e.get('reagents')
+    rg = [str(x) for x in rg if str(x if x is not None else '').strip()] if isinstance(rg, list) else \
+        ([str(rg)] if isinstance(rg, str) and rg.strip() else [])
+    if rg:
+        parts.append('[conditions: ' + '; '.join(rg)[:300] + ']')
     return '\n'.join(p for p in parts if p)
 
 
@@ -35929,21 +36664,294 @@ def ld_packet_sha(ids, text_by_id):
     return _bv_sha(sorted([str(i), str(tx.get(str(i)) or '')] for i in (ids or [])))
 
 
-def ld_examples_for(ladder, scope, subtopic_id, band, k=3):
+def ld_examples_for(ladder, scope, subtopic_id, band, k=3, ask_format=None, slot=None):
     """F1 — up to k writing-pool examples (never a grading anchor) of `band` for a writer: the same subtopic first,
-    then its topic, then the scope; text only. [{'text', 'subtopic_id'}]. Pure."""
+    then its topic, then the scope; text only. [{'text', 'subtopic_id'}]. Pure.
+    R1.2 F-D2 (OD-5 / OD-12, GAP-2026-12-05-R1.2-PLAN rev 2): with `ask_format` (the slot's planned ask format or
+    shape) an example of the SAME format family (fmt_family) ranks first, then the subtopic order above; fewer
+    same-format examples than k are topped up by that order, so a slot never gets fewer examples than before. With
+    `slot` (the question number) the tie order within a level is hashed with the slot, so slots of one subtopic see
+    different examples. ask_format None and slot None = the earlier result exactly. No count, floor or gate."""
     lad = ladder if isinstance(ladder, dict) else {}
     ex = lad.get('examples') if isinstance(lad.get('examples'), dict) else {}
     pool = [(i, x) for i, x in ex.items() if isinstance(x, dict) and x.get('scope') == scope and x.get('band') == band
             and str(x.get('text') or '').strip()]
     lv = _ld_levels(subtopic_id)
+    fam = fmt_family(ask_format) if ask_format is not None else None
 
     def _rank(ix):
         i, x = ix
         sid = str(x.get('subtopic_id') or '')
         lvl = next((n for n, l in enumerate(lv) if l and (sid == l or sid.startswith(l + '.'))), len(lv))
-        return (lvl, _bv_sha([subtopic_id, i])[:12])
+        hs = _bv_sha([subtopic_id, i])[:12] if slot is None else _bv_sha([subtopic_id, str(slot), i])[:12]
+        if fam is None:
+            return (lvl, hs)
+        return (0 if fmt_family(x.get('ask_format')) == fam else 1, lvl, hs)
     return [{'text': x['text'], 'subtopic_id': x.get('subtopic_id')} for i, x in sorted(pool, key=_rank)[:max(0, _qf_int(k, 3))]]
+
+
+# ── R1.2 FORMATS BY BAND (GAP-2026-12-05-R1.2-PLAN rev 2: F-D1 Part A = OD-13, F-D1 Part B, F-D2) ───────────────────
+# The exam's own past questions say which ask formats each band uses (R1.1 scope: 6 of 18 real Hard questions were
+# 'identify the product', 12 of 16 Hard slots were). Part A weights the paper's format / shape targets by how the
+# requested difficulty mix differs from the measured one; Part B pairs the planned formats to the slots' bands. Both
+# keep every count the checkers read; both are pure; neither is a gate or a stop.
+C_REQUEST_WEIGHTED_TARGETS = True   # OD-13: format / shape targets weighted by the requested mix (False = today)
+C_PAIR_FORMATS_TO_BANDS = True      # F-D1 Part B: Create S3-12f pairs planned formats to bands (False = today)
+C_FMT_BAND_PRIOR = 5                # smoothing: P(band | format) is pulled toward the measured band mix with this weight
+# chemistry ask TYPES (figure_types.ASK_TYPES['chemistry'], the s1 shapes) that normalize_ask_format does not map,
+# mapped to their F-05.1 ask format; an unmapped shape (nomenclature, which_reaction_gives, …) has no family (neutral)
+SHAPE_ASK_FAMILY = {'starting_material_identification': 'starting_material',
+                    'reagent_identification': 'reagent_or_conditions', 'reagent_sequence': 'reagent_or_conditions',
+                    'intermediate_identification': 'intermediate', 'mechanism_identification': 'mechanism_step',
+                    'stereochemical_outcome': 'stereo_descriptor', 'stereoisomer_count': 'count',
+                    'property_order': 'order_ranking'}
+
+
+def fmt_family(value):
+    """The ONE format family of an ask format, an s1 / s2 shape or a measured axis-2 word: the F-05.1 ask format
+    (normalize_ask_format, after canonical_shape merges spelling aliases), else SHAPE_ASK_FAMILY, else None (no
+    family — 'direct', blank, an unmapped shape). Pure; never raises."""
+    try:
+        if not isinstance(value, str) or not value.strip():
+            return None
+        v = canonical_shape(value)
+        return normalize_ask_format(v) or normalize_ask_format(value) or SHAPE_ASK_FAMILY.get(v)
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def fmt_band_table(rows, labels):
+    """{'labels', 'band_n': {band: n}, 'N', 'n': {family: {band: n}}} over records that carry a band in `labels`: every
+    banded row counts in band_n (the measured band mix of THIS record set), and in n[family] when its 'ask_format' /
+    'format' / 'shape' has a family (fmt_family). Pure; never raises."""
+    labs = [str(x) for x in (labels or [])]
+    out = {'labels': labs, 'band_n': {b: 0 for b in labs}, 'N': 0, 'n': {}}
+    for r in (rows if isinstance(rows, (list, tuple)) else []):
+        if not isinstance(r, dict) or str(r.get('band')) not in labs:
+            continue
+        b = str(r.get('band'))
+        out['band_n'][b] += 1
+        out['N'] += 1
+        f = fmt_family(r.get('ask_format') or r.get('format') or r.get('shape'))
+        if f is not None:
+            c = out['n'].setdefault(f, {x: 0 for x in labs})
+            c[b] += 1
+    return out
+
+
+def fmt_band_prob(family, band, table, k=None):
+    """P(band | family) from fmt_band_table, smoothed toward the measured band mix: (n_fb + K·meas_b) / (n_f + K),
+    K = C_FMT_BAND_PRIOR. A family with no records (or None) gives meas_b. None when the table holds no banded record.
+    Pure."""
+    t = table if isinstance(table, dict) else {}
+    N = _qf_int(t.get('N'), 0)
+    if N <= 0:
+        return None
+    kk = float(C_FMT_BAND_PRIOR if k is None else k)
+    meas = _qf_int((t.get('band_n') or {}).get(band), 0) / N
+    c = (t.get('n') or {}).get(family) if family is not None else None
+    c = c if isinstance(c, dict) else {}
+    nf = sum(_qf_int(v, 0) for v in c.values())
+    return (_qf_int(c.get(band), 0) + kk * meas) / (nf + kk) if (nf + kk) > 0 else meas
+
+
+def fmt_request_weight(family, table, req):
+    """OD-13 — the weight of one format family: Σ_b (req_b / meas_b) · P(b | family) over the bands the records measured
+    (meas_b > 0; a band they never show adds 0). req: {band: share or count} (normalised here). 1.0 when the table or
+    the request is empty. At req = meas it is exactly Σ_b P(b | family) = 1. Pure."""
+    t = table if isinstance(table, dict) else {}
+    N = _qf_int(t.get('N'), 0)
+    rq = {str(b): float(v) for b, v in (req or {}).items() if isinstance(v, (int, float)) and not isinstance(v, bool)
+          and v > 0} if isinstance(req, dict) else {}
+    tot = sum(rq.values())
+    if N <= 0 or tot <= 0:
+        return 1.0
+    w = 0.0
+    for b in t.get('labels') or []:
+        mb = _qf_int((t.get('band_n') or {}).get(b), 0) / N
+        if mb <= 0:
+            continue
+        w += (rq.get(b, 0.0) / tot) / mb * (fmt_band_prob(family, b, t) or 0.0)
+    return w
+
+
+def request_weighted_shares(shares, table, req, same_as_measured=False):
+    """OD-13 (F-D1 Part A) — a {format or shape: share} dict re-weighted by the requested band mix:
+    new(f) ∝ share(f) × fmt_request_weight(fmt_family(f)), the share the dict does not list (an implicit residual)
+    weighted as a format with no family, then renormalised so listed + residual still sum as before. Returned
+    UNCHANGED (a copy) when C_REQUEST_WEIGHTED_TARGETS is off, same_as_measured is True (the operator chose the exam's
+    measured mix), the table holds no banded record, the request is empty, or the request equals the table's own band
+    mix. A share of 0 stays 0. Rounded to 4 places like nf_shares. Pure; never raises."""
+    try:
+        sh = {k: float(v) for k, v in (shares or {}).items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+        if not C_REQUEST_WEIGHTED_TARGETS or same_as_measured or not sh:
+            return dict(shares or {})
+        t = table if isinstance(table, dict) else {}
+        N = _qf_int(t.get('N'), 0)
+        rq = {str(b): float(v) for b, v in (req or {}).items() if isinstance(v, (int, float)) and not isinstance(v, bool)
+              and v >= 0} if isinstance(req, dict) else {}
+        tot = sum(rq.values())
+        if N <= 0 or tot <= 0:
+            return dict(shares or {})
+        meas = {b: _qf_int((t.get('band_n') or {}).get(b), 0) / N for b in (t.get('labels') or [])}
+        if all(abs(rq.get(b, 0.0) / tot - meas.get(b, 0.0)) < 1e-9 for b in set(meas) | set(rq)):
+            return dict(shares or {})
+        rest = max(0.0, 1.0 - sum(sh.values()))
+        new = {f: v * fmt_request_weight(fmt_family(f), t, rq) for f, v in sh.items()}
+        rest_new = rest * fmt_request_weight(None, t, rq)
+        den = sum(new.values()) + rest_new
+        if den <= 0:
+            return dict(shares or {})
+        scale = (sum(sh.values()) + rest) / den
+        return {f: round(v * scale, 4) for f, v in new.items()}
+    except Exception:                                   # noqa: BLE001
+        return dict(shares or {})
+
+
+def nf_request_weighted(nf_sh, table, req_by_part, same_as_measured=False):
+    """OD-13 — nf_shares output ({part: {subject: {'n', 'shares'}}}) with every cell's shares re-weighted by its Part's
+    requested band mix (req_by_part[part], else req_by_part['*']) — request_weighted_shares. Unchanged where no
+    request is known. Pure; never raises."""
+    out = {}
+    try:
+        rq = req_by_part if isinstance(req_by_part, dict) else {}
+        for p, subs in (nf_sh or {}).items():
+            for sj, cell in (subs or {}).items():
+                c = dict(cell) if isinstance(cell, dict) else cell
+                if isinstance(c, dict) and isinstance(c.get('shares'), dict):
+                    c['shares'] = request_weighted_shares(c['shares'], table, rq.get(p) or rq.get('*'),
+                                                          same_as_measured=same_as_measured)
+                out.setdefault(p, {})[sj] = c
+        return out
+    except Exception:                                   # noqa: BLE001
+        return dict(nf_sh or {})
+
+
+def fmt_band_table_from_profile(profile, labels, subtopic_ids=None):
+    """OD-13 (Blueprint §7-8 / §7-10, ScopedBlueprint S8-2d / §4-NF) — fmt_band_table over the exam's difficulty
+    profile: the TARGET pool (pyq_target_pool — full records at the current schema), each with its ask_format and its
+    blind-grade band (nf_pyq_rows: the two graders' consensus, else no band); subtopic_ids restricts it to a scope
+    (None = every record). An empty table (weights then stay 1) when there is no profile. Pure; never raises."""
+    try:
+        rows = nf_pyq_rows(pyq_target_pool(profile), {}, labels) if profile else []
+        if subtopic_ids is not None:
+            keep = {str(x) for x in subtopic_ids}
+            rows = [r for r in rows if str(r.get('subtopic_id')) in keep]
+        return fmt_band_table(rows, _dl_labels(labels) if labels else [])
+    except Exception:                                   # noqa: BLE001
+        return fmt_band_table([], labels or [])
+
+
+def request_mix_of(row, labels):
+    """OD-13 — one paper's requested band counts {label: n} from a difficulty-schedule row: a Blueprint row
+    {'simple', 'medium', 'hard', 'by_section'} (the per-section counts summed when present) or a ScopedBlueprint
+    tuple (simple, medium, hard). {} when unreadable. Pure; never raises."""
+    try:
+        labs = _dl_labels(labels) if labels else []
+        if isinstance(row, (list, tuple)) and len(row) == len(labs):
+            return {labs[i]: _qf_int(row[i], 0) for i in range(len(labs))}
+        if not isinstance(row, dict):
+            return {}
+        bs = row.get('by_section')
+        if isinstance(bs, dict) and bs:
+            out = {b: 0 for b in labs}
+            for v in bs.values():
+                for b in labs:
+                    out[b] += _qf_int((v or {}).get(b), 0) if isinstance(v, dict) else 0
+            if sum(out.values()) > 0:
+                return out
+        if len(labs) == 3:
+            return {labs[0]: _qf_int(row.get('simple'), 0), labs[1]: _qf_int(row.get('medium'), 0),
+                    labs[2]: _qf_int(row.get('hard'), 0)}
+        return {}
+    except Exception:                                   # noqa: BLE001
+        return {}
+
+
+def ld_fmt_band_table(ladder, scope=None, labels=None):
+    """F-D1 Part B — fmt_band_table over a ladder's own ranked questions that carry an ask format: every grading anchor
+    (band from its position and the ladder's cuts) and every writing-pool example (its band); one scope or all. An
+    empty table when the ladder is not usable. Pure; never raises."""
+    try:
+        lad = ladder if isinstance(ladder, dict) else {}
+        labs = _dl_labels(labels or lad.get('labels'))
+        cuts = lad.get('cuts') if isinstance(lad.get('cuts'), list) else []
+        rows = []
+        for i, a in (lad.get('anchors') or {}).items() if isinstance(lad.get('anchors'), dict) else []:
+            if isinstance(a, dict) and (scope is None or a.get('scope') == scope) \
+                    and isinstance(a.get('p'), (int, float)) and len(cuts) == len(labs) - 1:
+                rows.append({'ask_format': a.get('ask_format'), 'band': ld_band_of(a['p'], cuts, labs)})
+        for i, x in (lad.get('examples') or {}).items() if isinstance(lad.get('examples'), dict) else []:
+            if isinstance(x, dict) and (scope is None or x.get('scope') == scope):
+                rows.append({'ask_format': x.get('ask_format'), 'band': x.get('band')})
+        return fmt_band_table(rows, labs)
+    except Exception:                                   # noqa: BLE001
+        return fmt_band_table([], labels or [])
+
+
+def pair_formats_to_bands(slots, plan, band_of, table, can_take=None, max_swaps=None):
+    """F-D1 Part B (Create S3-12f) — re-pair the PLANNED formats / shapes of a paper among its slots so each slot's
+    format is as typical of its band as the exam's past questions allow. slots: [{'q', 'qtype', 'group' (section /
+    Part x subject key; swaps never cross it), 'locked' (a stimulus-group member or any slot that must keep its
+    format)}]; plan: {q: format} (keys starting '_' are left alone); band_of: {q: band}; table: fmt_band_table;
+    can_take(q, fmt) -> bool (the planner's own capability test; None = any). Deterministic first-improvement pairwise
+    swaps in slot order: two slots of the same group and qtype, neither locked, both able to take the other's
+    format, swapped only when Σ P(slot band | format family) strictly rises. Counts per format, per band, per group
+    and per qtype never change (a swap exchanges two formats). Terminates: the objective strictly rises over a finite
+    set of plans, and at most max_swaps (default len(slots)²) swaps are made. Returns {'plan', 'swaps': [(qa, qb, fa,
+    fb)], 'capped': bool}. Unchanged plan when C_PAIR_FORMATS_TO_BANDS is off or the table is empty. Pure."""
+    pl = {str(k): v for k, v in (plan or {}).items()} if isinstance(plan, dict) else {}
+    res = {'plan': pl, 'swaps': [], 'capped': False}
+    try:
+        t = table if isinstance(table, dict) else {}
+        if not C_PAIR_FORMATS_TO_BANDS or _qf_int(t.get('N'), 0) <= 0:
+            return res
+        bo = {str(k): v for k, v in (band_of or {}).items()} if isinstance(band_of, dict) else {}
+        ss = [s for s in (slots or []) if isinstance(s, dict) and str(s.get('q')) in pl and not str(s.get('q')).startswith('_')
+              and isinstance(pl.get(str(s.get('q'))), str) and not s.get('locked') and str(bo.get(str(s.get('q')))) in
+              (t.get('labels') or [])]
+        ss = sorted(ss, key=lambda s: (int(s['q']) if str(s['q']).isdigit() else 10 ** 9, str(s['q'])))
+        cap = _qf_int(max_swaps, len(ss) ** 2) if max_swaps is not None else len(ss) ** 2
+        memo = {}
+
+        def term(q, f):
+            key = (q, f)
+            if key not in memo:
+                memo[key] = fmt_band_prob(fmt_family(f), str(bo.get(q)), t) or 0.0
+            return memo[key]
+
+        def ok(q, f):
+            if can_take is None:
+                return True
+            try:
+                return bool(can_take(q, f))
+            except Exception:                           # noqa: BLE001
+                return False
+        improved = True
+        while improved and len(res['swaps']) < cap:
+            improved = False
+            for x in range(len(ss)):
+                if len(res['swaps']) >= cap:
+                    break
+                qa = str(ss[x]['q'])
+                for y in range(x + 1, len(ss)):
+                    qb = str(ss[y]['q'])
+                    fa, fb = pl[qa], pl[qb]
+                    if fa == fb or ss[x].get('group') != ss[y].get('group') \
+                            or str(ss[x].get('qtype') or 'mcq') != str(ss[y].get('qtype') or 'mcq'):
+                        continue
+                    gain = term(qa, fb) + term(qb, fa) - term(qa, fa) - term(qb, fb)
+                    if gain > 1e-12 and ok(qa, fb) and ok(qb, fa):
+                        pl[qa], pl[qb] = fb, fa
+                        res['swaps'].append((qa, qb, fa, fb))
+                        improved = True
+                        if len(res['swaps']) >= cap:
+                            break
+        res['capped'] = improved and len(res['swaps']) >= cap
+        return res
+    except Exception:                                   # noqa: BLE001
+        return {'plan': {str(k): v for k, v in (plan or {}).items()} if isinstance(plan, dict) else {}, 'swaps': [],
+                'capped': False}
 
 
 def ld_grades(ladder, labels=None):
@@ -36161,12 +37169,18 @@ def ld_band_call(x, labels):
 
 def _ld_lower_cut_bracket(pl, a, b):
     """R0.5b B-1 (T7b) — the bracket [a, b] cut at the lower anchor's cut when the placement carries a lower anchor and
-    the bracket crosses that cut: the item beat every lower anchor -> [max(a, lc), b], else -> [a, min(b, lc)].
-    Returns (a, b, applied). Pure."""
+    the bracket crosses that cut: the item beat every lower anchor -> [max(a, lc), b]; it lost to every lower anchor ->
+    [a, min(b, lc)]. R1.2 F-D6: with two or more lower anchors a SPLIT (it beat some, not all) cuts nothing — the
+    bracket keeps crossing the cut and the reviewer's own blind band call decides (ld_label_point), as at every other
+    crossed cut. With one lower anchor there is no split: R0.5b exactly. Returns (a, b, applied). Pure."""
     try:
         lc, ln, lw = pl.get('lower_cut'), _qf_int(pl.get('lower_n'), 0), _qf_int(pl.get('lower_wins'), 0)
         if isinstance(lc, (int, float)) and not isinstance(lc, bool) and ln >= 1 and a < float(lc) < b:
-            return (float(lc), b, True) if lw >= ln else (a, float(lc), True)
+            if lw >= ln:
+                return float(lc), b, True
+            if lw <= 0:
+                return a, float(lc), True
+            return a, b, False                          # R1.2 F-D6: a split measures neither side
     except (TypeError, ValueError):
         pass
     return a, b, False

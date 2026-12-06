@@ -1,20 +1,8 @@
-# Framework_Blueprint v1.66.1 — Universal Mock Test Blueprint Generator
-# v1.66.1 — 2026-11-27 — release 2026.12.05 (GAP-2026-11-27-ATTACHMENT-INPUT-LANE, INPUT-SOURCE-LAW): exam inputs read from /tmp/fw_inputs (Project Files +
-#   chat attachments; input_tray.ensure). No allocation rule or output changed.
-# v1.66.0 — 2026-11-18 — GAP-2026-11-18-DIFFICULTY-AND-CORRECTNESS v4.1 (release 2026.11.24): FG-4 — a section with a
-#   figure target and no figure type checked gets an ADVISORY line (bc.fg4_coverage_advisory); status untouched.
-#   hard_share_by_subtopic stays (legacy); Create now reads the top-band shares from the ladder (E2). No new stop.
-# v1.65.0 — 2026-11-11 — GAP-2026-11-11-NONORGANIC-MOCK-FIDELITY (owner decisions D-01..D-08 + amendments A-C; paired
-#   with blueprint_core v2.1, analyse_engine v1.6, audit_canonical v2.41, final_assembly v1.17, figure_types v1.4,
-#   MockTestCreate v6.1, ScopedBlueprint v1.15.0, MockTestAnalyse v2.62.0, PYQExplain v2.32, DeliveryFooter v1.46.0).
-#   Measured on CSIR Chemical Sciences Mock 01/02: subject counts per Part drifted (Mock 02 Part B 4 Inorganic / 31
-#   Physical; real 14.7 / 13.7) because §4 allocated per subtopic with no per-mock subject or topic invariant. NEW
-#   §4-1c nested controlled rounding (bc.nested_allocate: subjects per mock -> topics -> subtopics, all margins
-#   exact, even spread and rare / ZP caps kept, relaxations recorded, never a stop); INVARIANTS 9-10; NEW BV-11
-#   (§9-12b); NEW §7-10 NF targets per subject x Part from the exam's own PYQ corpus — format_target_per_mock
-#   (PYQ ask_format, re-measured on delivery), class_target_per_mock (F-10), subject_band_target_per_mock (F-11), mip1_share (F-05),
-#   recipe_by_subject (F-04); the paper count is paper_id-based (F-02); manifest_hash stamped (F-08, amendment B:
-#   the manifest's literal manifest_version is never reused). §14 S14-9 lists the new fields. No hardcoded target. Entry v1.64.0 moved to SPEC_HISTORY.md.
+# Framework_Blueprint v1.67.0 — Universal Mock Test Blueprint Generator
+# v1.67.0 — 2026-12-05 — release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2, OD-13): §7-8 shape shares and §7-10
+#   format shares are re-weighted by each paper's requested band mix (bc.request_weighted_shares; unchanged when the
+#   exam's measured mix was chosen); blueprint['format_band_table'] written for Create S3-12f. No new stop.
+#   Entries v1.65.0 .. v1.66.1 moved to SPEC_HISTORY.md.
 # MINIMUM COMPANION VERSIONS (v1.41):
 #   corpus_io.py          >= v1.4   — S2-2 loads via load_taxonomy()
 #                                     and asserts assert_taxonomy_lock(). v1.2 adds
@@ -3821,9 +3809,25 @@ for _sid, _v in MANIFEST_IDS.items():
 _shape_w.pop('other', None)                      # 'other' is the vocabulary's catch-all, never a planned shape
 _swt = sum(_shape_w.values())
 _shape_tg = {}
+# v1.67.0 (R1.2 OD-13, GAP-2026-12-05-R1.2-PLAN rev 2): each mock's shape shares are RE-WEIGHTED by that mock's
+# requested band mix (its difficulty_schedule row) against the band mix the exam's own past questions measured, so a
+# harder-than-the-exam paper plans the shapes the exam's HARD questions use (bc.request_weighted_shares; P(band |
+# format) from the profile's graded records, smoothed by bc.C_FMT_BAND_PRIOR). Unchanged when the operator chose the
+# exam's measured mix (difficulty_source chosen == recommended), with no profile / no graded record, or with
+# bc.C_REQUEST_WEIGHTED_TARGETS off. Every count still goes through bc.shape_targets (target / FLOOR / CAP).
+_fbt_78 = _bc_ask.fmt_band_table_from_profile(globals().get('PROFILE'), _labels)
+_ds_78 = blueprint.get('difficulty_source') if isinstance(blueprint.get('difficulty_source'), dict) else {}
+_same_78 = bool(_ds_78.get('chosen_by_section')) and _ds_78.get('chosen_by_section') == _ds_78.get('recommended_by_section')
+_sched_78 = {int(_r['mock']): _r for _r in (blueprint.get('difficulty_schedule') or [])
+             if isinstance(_r, dict) and str(_r.get('mock', '')).isdigit()}
 if _swt > 0 and _shape_n >= _bc_ask.SHAPE_MIN_POOL:
-    _shape_tg = {str(k): _bc_ask.shape_targets({t: v / _swt for t, v in _shape_w.items()}, total_qs, k - 1)
+    _shape_tg = {str(k): _bc_ask.shape_targets(
+                     _bc_ask.request_weighted_shares({t: v / _swt for t, v in _shape_w.items()}, _fbt_78,
+                                                     _bc_ask.request_mix_of(_sched_78.get(k), _labels),
+                                                     same_as_measured=_same_78), total_qs, k - 1)
                  for k in range(1, int(blueprint.get('total_mocks') or 1) + 1)}
+    print(f"§7-8: shape targets {'as measured (the exam mix was chosen)' if _same_78 else ('as measured (no graded past question)' if not _fbt_78['N'] else 'weighted by each mock' + chr(39) + 's requested band mix')}"
+          f" — {_fbt_78['N']} graded past question(s) give P(band | format) (OD-13)")
 else:
     print(f"§7-8: shape targets DORMANT — {_shape_n} PYQ items with a QUALITY block (need "
           f"{_bc_ask.SHAPE_MIN_POOL}); run Step 5 of release 2026.11.03, then MockBlueprint --refresh.")
@@ -3892,7 +3896,8 @@ print(f"§7-9: ask-format floors per paper {_fmt_floor or 'none (dormant)'}; lev
 # §7-8R (v1.63.0, OD-10 a) — bp_refresh. Trigger `MockBlueprint --refresh` with the existing
 # blueprint attached: load it as `blueprint`, read `total_qs`, `r_avg`, `MANIFEST_IDS` and
 # `section_rules_text` exactly as the full build does (§3, §7), run ONLY the §7-8 and §7-9
-# blocks above (v1.64.0: §7-9 needs PROFILE / _labels / PROFILE_CFG as §7-0 binds them),
+# blocks above (v1.64.0: §7-9 needs PROFILE / _labels / PROFILE_CFG as §7-0 binds them; v1.67.0: §7-8's OD-13
+# weighting reads PROFILE / _labels and the attached blueprint's difficulty_schedule / difficulty_source — no new input),
 # then DROP from blueprint['shape_target_per_paper'] every mock key <= the highest mock_id
 # present in the attached [ExamCode]_registry.json (registered papers are never re-targeted;
 # their key is simply absent and Create S3-12d treats an absent key as DORMANT for that
@@ -3941,7 +3946,20 @@ field empty and its gate DORMANT with one line (D-07). One row per PYQ record:
 The per-paper divisor anywhere is the PAPER count (analyse_engine.paper_key — F-02).
 
   format_target_per_mock[m][part][subject] = {ask_format: n}
-      bc.nf_targets_per_mock(bc.nf_shares(ROWS, 'ask_format'), STM, residual='direct')
+      bc.nf_targets_per_mock(bc.nf_request_weighted(bc.nf_shares(ROWS, 'ask_format'), FBT, REQ_BY_PART,
+                                                     same_as_measured=SAME_MIX), STM, residual='direct')
+      — v1.67.0 (R1.2 OD-13, GAP-2026-12-05-R1.2-PLAN rev 2): every cell's format shares are RE-WEIGHTED by its
+      Part's requested band mix before the series is split (bc.request_weighted_shares), so a harder-than-the-exam
+      paper asks in the formats the exam's harder questions use:
+        FBT          = bc.fmt_band_table(ROWS, <band labels>)  — P(band | format) from the same graded rows
+                       (smoothed by bc.C_FMT_BAND_PRIOR); also written as blueprint['format_band_table'] (Create
+                       S3-12f reads it);
+        REQ_BY_PART  = {part: {label: Σ over every mock of difficulty_schedule[m]['by_section'][part][label]}} (the
+                       series-total requested counts of that Part; a paper-wide plan — by_section None — gives
+                       {'*': Σ simple / medium / hard});
+        SAME_MIX     = difficulty_source chosen_by_section == recommended_by_section (the operator chose the exam's
+                       measured mix — then every share is unchanged, byte for byte).
+      Unchanged too with no graded row, or with bc.C_REQUEST_WEIGHTED_TARGETS off. A format with share 0 stays 0.
       — the vocabulary is figure_types.ASK_FORMATS (statement | match | sequence | combination |
       assertion_reason; direct = residual), the measure the auditor re-applies to every delivered item.
       — series total per format = share x the subject's series slots, split per mock by controlled rounding,
@@ -6502,6 +6520,7 @@ Step 6 (MockBlueprint) and Step 7 (MockCreate).
   "difficulty_source"   : {...},     // A-DPROFILE schema; v1.62.0 also builder ('Framework_Blueprint.S7-0')
   "fig_ask_target_per_mock": {"1": {"Section A": {"product_prediction": 3}}},  // v1.62.0 F8; {} dormant
   "shape_target_per_paper": {"1": {"identify_product": {"target": 9, "floor": 1, "cap": 11}}},  // v1.63.0 G05 §7-8; {} dormant; paper-level (all sections pooled)
+  "format_band_table": {"labels": [...], "band_n": {...}, "N": 46, "n": {"forward_product": {"Easy": 2, ...}}},  // v1.67.0 §7-10 OD-13; Create S3-12f; N 0 = dormant
   "axis2_format_floor_per_paper": {"1": {"statement": 3, "match": 2}},  // v1.64.0 §7-9 DL-34; {} dormant; Create S3-12e / A-AXIS2 (WARN)
   "level_targets"       : {"<subtopic_id>": {"figure_complexity_pct": {...}, "closeness_pct": {...}}},  // v1.64.0 §7-9 DL-36; informational
   "hard_share_by_subtopic": {"<subtopic_id>": 42.0},          // v1.64.0 §7-9 DL-33; {} when no profile; Create S3-12e bc.band_subtopic_plan
@@ -6995,6 +7014,7 @@ subject_target_per_mock       {mock: {part: {subject: int}}}                    
 topic_target_per_mock         {mock: {part: {subject: {topic: int}}}}             §4-1c
 allocation_relaxations        [{level, mock?, subject, topic?, delta?, why}]      §4-1c (AMBER)
 format_target_per_mock        {mock: {part: {subject: {ask_format: int}}}}         §7-10 (A-AXIS2)
+format_band_table             {labels, band_n, N, n: {format: {band: int}}}      §7-10 v1.67.0 (OD-13; Create S3-12f)
 class_target_per_mock         {mock: {part: {subject: {class | 'computation_generic': int}}}}  §7-10 (A-CLASSMIX)
 subject_band_target_per_mock  {mock: {part: {subject: {band: int}}}}              §7-10 (A-SUBJBAND)
 mip1_share                    {part: {subject: float}}                            §7-10 (A-OPTPART)
@@ -8052,4 +8072,4 @@ per series when feasible; infeasible REPORTS and the cursor resumes next
 series). The R25 symptom detector (bc.symptom_detector) is CALLED here in
 inactive mode per its Release-A contract.
 
-# END OF Framework_Blueprint v1.66.1
+# END OF Framework_Blueprint v1.67.0

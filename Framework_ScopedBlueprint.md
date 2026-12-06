@@ -1,13 +1,7 @@
-# Framework_ScopedBlueprint v1.17.0 — Universal Subject / Topic / Sub-Topic Test Blueprint Generator
-# v1.17.0 — 2026-11-27 — release 2026.12.05 (GAP-2026-11-27-ATTACHMENT-INPUT-LANE, INPUT-SOURCE-LAW): inputs read from /tmp/fw_inputs (Files + chat
-#   attachments), every missing mandatory input named in one stop; the 1.0-registry migration writes its snapshot and copy
-#   to /home/claude (it wrote into the read-only Files mount and crashed). No allocation rule or output changed.
-# v1.16.0 — 2026-11-18 — GAP-2026-11-18-DIFFICULTY-AND-CORRECTNESS v4.1 (release 2026.11.24): FG-4 advisory line
-#   (bc.fg4_coverage_advisory) after the axis_schedule assert; figure_type_coverage.status untouched. No new stop.
-# v1.15.0 — 2026-11-11 — GAP-2026-11-11-NONORGANIC-MOCK-FIDELITY (paired with blueprint_core v2.1, Blueprint v1.65.0,
-#   MockTestCreate v6.1). NEW §4-NF: the nested controlled rounding of Blueprint §4-1c one level down (topics inside
-#   the scoped subject, subtopics inside the scoped topic — EC-38) and the §7-10 targets for the scoped subject
-#   (format, class, band, MIP = 1 share, recipe_by_subject, manifest_hash) written with the same field names. Entry v1.14.0 moved to SPEC_HISTORY.md.
+# Framework_ScopedBlueprint v1.18.0 — Universal Subject / Topic / Sub-Topic Test Blueprint Generator
+# v1.18.0 — 2026-12-05 — release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2, OD-13): S8-2d shape shares and §4-NF
+#   format shares re-weighted by each paper's requested band mix, as Blueprint v1.67.0. No new stop.
+#   Entries v1.15.0 .. v1.17.0 moved to SPEC_HISTORY.md.
 #
 # ═══════════════════════════════════════════════════════════════════════════
 # WHAT THIS IS (and is NOT)
@@ -855,6 +849,9 @@ down (EC-38):
   * format_target_per_mock, class_target_per_mock, subject_band_target_per_mock, mip1_share, recipe_by_subject
     and manifest_hash are written exactly as Blueprint §7-10 writes them, restricted to the scope's PYQ records;
     a field whose input is empty is written empty (D-07). Create S0-NF and the A-* gates read them unchanged.
+    v1.18.0 (R1.2 OD-13): format_target_per_mock is request-weighted exactly as Blueprint §7-10 v1.67.0 says (FBT
+    over the scope's rows; REQ_BY_PART from this series' difficulty_schedule summed over the papers; SAME_MIX =
+    difficulty_source applied_pct == measured_pct), and format_band_table is written beside it.
 ```
 
 ## §5 — DIFFICULTY (batch-local envelope-bounded ramp, OR fixed-uniform override)
@@ -1425,9 +1422,27 @@ if _shape_n < bc.SHAPE_MIN_POOL:
 _shape_w.pop('other', None)                      # 'other' is the vocabulary's catch-all, never a planned shape
 _swt = sum(_shape_w.values())
 SHAPE_TARGET = {}
+# v1.18.0 (R1.2 OD-13, GAP-2026-12-05-R1.2-PLAN rev 2) — mirror of Blueprint §7-8: each paper's shape shares are
+# RE-WEIGHTED by that paper's requested band counts (difficulty_schedule[k]) against the band mix the scope's own
+# graded past questions measured (bc.request_weighted_shares, bc.fmt_band_table_from_profile over in-scope ids, else
+# the whole profile when the scope has none). Unchanged when the applied mix IS the measured one, with no profile / no
+# graded record, or with bc.C_REQUEST_WEIGHTED_TARGETS off.
+_labs_82d = (globals().get('PROFILE_CFG') or {}).get('difficulty_labels') or ['Easy', 'Medium', 'Hard']
+_prof_82d = globals().get('DIFFICULTY_PROFILE')
+_sched_82d = globals().get('difficulty_schedule') if isinstance(globals().get('difficulty_schedule'), dict) else {}
+_fbt_82d = bc.fmt_band_table_from_profile(_prof_82d, _labs_82d, subtopic_ids=list(in_scope_ids))
+if _fbt_82d['N'] == 0:
+    _fbt_82d = bc.fmt_band_table_from_profile(_prof_82d, _labs_82d)
+_ds_82d = globals().get('DIFFICULTY_SOURCE') if isinstance(globals().get('DIFFICULTY_SOURCE'), dict) else {}
+_same_82d = bool(_ds_82d.get('measured_pct')) and _ds_82d.get('applied_pct') == _ds_82d.get('measured_pct')
 if _swt > 0 and _shape_n >= bc.SHAPE_MIN_POOL:
-    SHAPE_TARGET = {str(k): bc.shape_targets({t: v / _swt for t, v in _shape_w.items()}, Q, k - 1)
+    SHAPE_TARGET = {str(k): bc.shape_targets(
+                        bc.request_weighted_shares({t: v / _swt for t, v in _shape_w.items()}, _fbt_82d,
+                                                   bc.request_mix_of(_sched_82d.get(k), _labs_82d),
+                                                   same_as_measured=_same_82d), Q, k - 1)
                     for k in range(1, N + 1)}
+    print(f"S8-2d: shape targets {'as measured' if _same_82d else ('as measured (no graded past question)' if not _fbt_82d['N'] else 'weighted by each paper' + chr(39) + 's requested band mix')}"
+          f" — {_fbt_82d['N']} graded past question(s) give P(band | format) (OD-13)")
 else:
     print(f"S8-2d: shape targets DORMANT — {_shape_n} PYQ items with a QUALITY block (need "
           f"{bc.SHAPE_MIN_POOL}); run Step 5 of release 2026.11.03, then ScopedBlueprint --refresh.")
@@ -1786,4 +1801,4 @@ strict-global uniqueness holds across all tiers:
     Never a halt (owner decision 2026-09-14).
 ```
 
-# END OF Framework_ScopedBlueprint v1.17.0 (§1–§10, adversarially verified; fixed-uniform difficulty override, hardened; figure-type laws)
+# END OF Framework_ScopedBlueprint v1.18.0 (§1–§10, adversarially verified; fixed-uniform difficulty override, hardened; figure-type laws)

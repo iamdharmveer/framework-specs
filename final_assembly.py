@@ -18,6 +18,14 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.36.0 — GAP-2026-12-05-R1.2-PLAN rev 2 (release 2026.12.14 R1.2). F-S3: NEW BV_UNDISPATCHED_MAX (4),
+      bv_dispatch_seen, bv.written_at / bv.a2_calls — a round the orchestrator never started (no jobs_start in the
+      timing log since it was written) is handed out again WITHOUT spending BV_REPRINT_MAX, at most 4 times, then
+      today's re-ask with a FRAMEWORK NOTE; no timing log = today's rule. F-S4: NEW bv_precheck (C_PRECHECK_TRIES 2),
+      bv_gate_context / bv_fig_specs_of (STEP A2's context builder, shared). F-D8: bv.parity_gap recorded. OD-15: NEW
+      od15_rerank_jobs / od15_rerank_report / OD15_BRIEF — the pre-bench display check (two arms, same anchors and
+      shuffle, only the item text differs; measurement only). _r12_fa_self_test. No new stop; bounded.
+
     v1.35.0 — GAP-2026-12-04-R1.1-PLAN (release 2026.12.13 R1.1) fix 3: STEP A2 called while jobs of the current
       round have no returned line hands THOSE folders out again (JOBS OUT; nothing collected, decided or asked, no new
       round; bv.reprint), at most BV_REPRINT_MAX = 2 times per unreturned set, then today's no_result re-asks; a FAILED
@@ -2340,6 +2348,322 @@ def bv_r31_lines(batch_state, concept_map, ladder=None, labels=None):
 
 
 BV_REPRINT_MAX = 2                   # R1.1 fix 3: reprints of an unreturned round's jobs before no_result re-asks
+BV_UNDISPATCHED_MAX = 4              # R1.2 F-S3 (GAP-2026-12-05-R1.2-PLAN rev 2): STEP A2 calls that hand an unreturned
+#                                     round out again while the timing log shows NO jobs_start since the round was
+#                                     written (the orchestrator never started it) — these do not spend BV_REPRINT_MAX
+#                                     (R1 and R1.1 each lost a round: the reprint budget was spent by repeated calls in one
+#                                     worker turn before any dispatch). After this many: today's no_result re-ask, with a
+#                                     FRAMEWORK NOTE. No timing log (an older orchestrator, a manual run): today's rule.
+BV_A2_CALLS_KEEP = 50                # R1.2 F-S3: STEP A2 calls kept in batch_state bv.a2_calls (diagnostics, never read)
+BV_TIMING_FILE = 'fw_run_timing.json'   # = bootstrap.TIMING_FILE (bootstrap --timing-log writes it in the home folder)
+
+
+def bv_dispatch_seen(home, since):
+    """R1.2 F-S3 — True when the run's timing log (<home>/fw_run_timing.json, bootstrap --timing-log) holds a
+    'jobs_start' event at or after `since` (the round's written_at, same UTC ISO format); False when it holds none
+    since; None when there is no readable log or no `since` (dormant: the caller keeps today's rule). Equal timestamps
+    count as dispatched. Never raises."""
+    import json as _js, os as _os
+    try:
+        if not since:
+            return None
+        p = _os.path.join(home, BV_TIMING_FILE)
+        if not _os.path.isfile(p):
+            return None
+        ev = (_js.load(open(p, encoding='utf-8')) or {}).get('events')
+        if not isinstance(ev, list):
+            return None
+        return any(isinstance(e, dict) and e.get('event') == 'jobs_start' and str(e.get('t') or '') >= str(since)
+                   for e in ev)
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def bv_fig_specs_of(home, q):
+    """The FigureSpec records of question q in <home> (q<q>_*.figspec.json), each with its 'file' (.png). [] when none.
+    Never raises."""
+    import glob as _glf, json as _js, os as _os
+    out = []
+    for _fs in sorted(_glf.glob(_os.path.join(home, f'q{q}_*.figspec.json'))):
+        try:
+            _d = _js.load(open(_fs, encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if isinstance(_d, dict):
+            out.append(dict(_d, file=_os.path.basename(_fs)[:-len('.figspec.json')] + '.png'))
+    return out
+
+
+def bv_gate_context(bs, home, q, entry, manifest=None, figure_plan=None, granted=None):
+    """The per-question gate context of the STEP A2 pre-review (release 2026.11.24 onward): figure granted by the
+    paper's figure plan (FG-5), the exam's measured ask form (D1), the planned statement count (RP-2), the slot's
+    frozen S3-12d shape (P6, G-SHAPEPLAN), this question's FigureSpec records (G-FIG-SCALE) and the maths-typeset
+    context (G-MATH-TYPESET / G-FIG-NEED). R1.2 F-S4: one builder for STEP A2 and the author-side pre-check
+    (bv_precheck), so both read the same context. figure_plan None = bs['figure_plan'] (or none); granted (a set of
+    question numbers) overrides the plan's grants — STEP A2 passes its live set (the F5 regrant updates it). Never
+    raises."""
+    b = bs if isinstance(bs, dict) else {}
+    e = entry if isinstance(entry, dict) else {}
+    fp = figure_plan if isinstance(figure_plan, dict) else (b.get('figure_plan') if isinstance(b.get('figure_plan'), dict) else {})
+    granted = set(granted) if isinstance(granted, (set, frozenset, list, tuple)) else \
+        {str(x) for _sp in fp.values() if isinstance(_sp, dict) for x in (_sp.get('granted') or [])}
+    sf = b.get('stem_form') if isinstance(b.get('stem_form'), dict) else {}
+    afm = sf.get('ask_form') if isinstance(sf.get('ask_form'), dict) else {}
+    nsm = sf.get('n_statements') if isinstance(sf.get('n_statements'), dict) else {}
+    nst = nsm.get(str(q))
+    psp = (b.get('shape_plan') or {}).get(str(q)) if isinstance(b.get('shape_plan'), dict) else None
+    return {'figure_granted': str(q) in granted,
+            'ask_form': afm.get(str(e.get('section') or '')) or afm.get('*'),
+            'n_statements': nst if isinstance(nst, int) and not isinstance(nst, bool) else None,
+            # release 2026.11.25 (P6): the slot's frozen S3-12d shape — pre-review G-SHAPEPLAN (non-blocking)
+            'planned_shape': psp if isinstance(psp, str) else None,
+            # release 2026.11.25 (GAP-2026-11-19-FIGURE-LOSS F4): this question's FigureSpec records (the native
+            # renderer's on-page scale) — pre-review G-FIG-SCALE (non-blocking)
+            'figure_specs': bv_fig_specs_of(home, q),
+            # release 2026.11.27 (GAP-2026-11-21): G-MATH-TYPESET (strict item) / G-FIG-NEED (non-inert item), both
+            # soft; {} for an inert (chemistry) item or a paper without batch_state['math_typeset'] (dormant)
+            **bc.mt_gate_context(b.get('math_typeset'), e.get('subject') or bc.nf_subject_key(e, manifest or {}),
+                                 e.get('subtopic_id'))}
+
+
+C_PRECHECK_TRIES = 2                 # R1.2 F-S4 (GAP-2026-12-05-R1.2-PLAN rev 2): author-side pre-checks per question per
+#                                     rung that print the gaps; after that the question goes on as it is (STEP B / A2 gate it)
+
+
+def bv_precheck(exam, n, q, home='/home/claude', manifest=None, echo=True):
+    """R1.2 F-S4 — the AUTHOR-SIDE PRE-CHECK of ONE question, run by the writer right after writing it (Create S4-7
+    STEP A), with the SAME engine functions STEP A2's pre-review uses, so a gap is fixed before the next question is
+    written instead of after the whole batch: the figure proof of every organic structure picture, a List-I / 'shown'
+    packet gap and the record's stem-line findings (bc_prereview_gaps, without the batch auditor's findings — STEP B
+    has not run yet), the deterministic item gates with STEP A2's own context (bc.qg_item_gates via bv_r3_gaps and
+    bv_gate_context — G-FIG-SCALE, G-SHAPEPLAN, G-OPTION-SPACING, G-NUMERIC-RESOLVE …) and option distinctness of the
+    recorded option texts and option structures (bc.option_distinct_check, FAIL only). It changes nothing in the
+    question, the key or the review state; it only counts its own runs (batch_state bv.precheck[q][rung]) so that after
+    C_PRECHECK_TRIES runs it prints 'PRECHECK Q<q>: limit reached — go on' and lists nothing (never a loop, never a
+    stop). STEP B and STEP A2 still gate every question as before. Returns {'q', 'gaps': [str], 'run', 'limit'}.
+    Never raises."""
+    import json as _js, os as _os
+    out = {'q': str(q), 'gaps': [], 'run': 0, 'limit': False}
+
+    def _say(x):
+        if echo:
+            print(x)
+    try:
+        bsp = _os.path.join(home, f'{exam}_M{n}_batch_state.json')
+        kp = _os.path.join(home, f'{exam}_M{n}_answer_key.json')
+        bs = _js.load(open(bsp, encoding='utf-8'))
+        kd = _js.load(open(kp, encoding='utf-8'))
+        e = (kd.get('concept_map') or {}).get(str(q))
+        if not isinstance(e, dict):
+            _say(f"PRECHECK Q{q}: no sidecar entry yet — write the question to the sidecar first (S11-2)")
+            return out
+        st = bs.setdefault('bv', {})
+        rk = str((e.get('bv') or {}).get('rung') or 0) if isinstance(e.get('bv'), dict) else '0'
+        cnt = st.setdefault('precheck', {}).setdefault(str(q), {})
+        run = int(cnt.get(rk) or 0) + 1
+        out['run'] = run
+        if run > C_PRECHECK_TRIES:
+            out['limit'] = True
+            _say(f"PRECHECK Q{q}: limit reached ({C_PRECHECK_TRIES} runs for this text) — go on; STEP B / STEP A2 gate it")
+            return out
+        cnt[rk] = run
+        _js.dump(bs, open(bsp, 'w', encoding='utf-8'), indent=2)
+        labs = list(bs.get('difficulty_labels') or ['Easy', 'Medium', 'Hard'])
+        tgt = (bs.get('difficulty_plan_target') or bs.get('difficulty_plan') or {}).get(str(q))
+        key = (kd.get('answers') or {}).get(str(q))
+        gaps = list(bc_prereview_gaps(e, q, None))
+        gaps += bv_r3_gaps(e, key, bool(labs) and tgt == labs[-1], None, None,
+                           context=bv_gate_context(bs, home, q, e, manifest=manifest))
+        try:
+            ops = e.get('option_texts') if isinstance(e.get('option_texts'), list) else []
+            if ops and all(str(o or '').strip() for o in ops):
+                r = bc.option_distinct_check(ops, 'TEXT')
+                for i, j in (r.get('duplicates') or []):
+                    gaps.append(f"G-OPTDISTINCT: options {i + 1} and {j + 1} read the same")
+            osm = [str(fd.get('smiles')) for fd in (e.get('figure_dicts') or []) if isinstance(fd, dict)
+                   and str(fd.get('role') or '').lower().startswith('option') and str(fd.get('smiles') or '').strip()]
+            if len(osm) >= 2:
+                r = bc.option_distinct_check(osm, 'STRUCTURE')
+                if r.get('state') == 'FAIL':
+                    for i, j in (r.get('duplicates') or []):
+                        gaps.append(f"G-OPTDISTINCT: option structures {i + 1} and {j + 1} are the same compound")
+        except Exception:                               # noqa: BLE001 — engine dormant: STEP B's auditor decides
+            pass
+        seen, uniq = set(), []
+        for g in gaps:
+            if str(g) not in seen:
+                seen.add(str(g))
+                uniq.append(str(g)[:300])
+        out['gaps'] = uniq
+        if uniq:
+            _say(f"PRECHECK Q{q} (run {run} of {C_PRECHECK_TRIES}): fix before writing the next question —")
+            for g in uniq:
+                _say(f"  - {g}")
+        else:
+            _say(f"PRECHECK Q{q} (run {run} of {C_PRECHECK_TRIES}): clean")
+        return out
+    except Exception as _x:                             # noqa: BLE001 — a pre-check never stops the writer
+        _say(f"PRECHECK Q{q}: not run ({type(_x).__name__}) — go on; STEP B / STEP A2 gate it")
+        return out
+
+
+# ── R1.2 OD-15 (GAP-2026-12-05-R1.2-PLAN rev 2 §3.9): the PRE-BENCH DISPLAY CHECK ─────────────────────────────────────
+# The stored questions of a delivered paper are ranked twice against the SAME past questions — arm A with the
+# 2026.11.21 rendering ('[figure: …]'), arm B with the anchors' template (bc.C_RANK_TAG_PARITY) — same anchor sets, same
+# salts, same label shuffle; only the new question's text differs. The difference is what the display alone does, so
+# the bench can credit the writing changes (F-D1 / F-D2) only with what is left. Measurement only: no paper, key,
+# label, registry or batch_state is written; text-only jobs (every anchor is complete as text, the item is rendered
+# as text). Never a stop.
+OD15_BRIEF = (
+    "You are a FRESH, BLIND ranker for a measurement of an exam mock-test framework. Read ONLY <JOB_DIR>/packet.json: "
+    "for EVERY item, 'rank_items' holds one question and several real past questions of the same exam under labels "
+    "A, B, C …; rank them all from EASIEST to HARDEST for a well-prepared candidate within the exam's time — judge "
+    "what the candidate must know and decide, never length or arithmetic. Do not open any other file. Write "
+    "<JOB_DIR>/result.json as {\"items\": {\"<q>\": {\"ranking\": [<labels easiest first>]}}}. Reply with ONE "
+    "line: \"RANK DONE\" or \"RANK FAILED <reason>\".")
+OD15_TASKS_FILE = 'od15_tasks.json'
+
+
+def od15_rerank_jobs(exam, n, home='/home/claude', out=None, ladder=None, reviewers=3, qs_per_job=10, echo=True):
+    """R1.2 OD-15 — write the two arms of the display check for paper <exam> M<n> (its answer key and batch state in
+    <home>, its ladder bv_load_ladder): for every question with a slot band and a ladder scope, `reviewers` rank tasks
+    per arm (salt 'OD15:<exam>:<n>:<q>:k<k>' — the SAME anchor set and the SAME label shuffle in both arms). Job
+    folders <out>/arm_<A|B>/r<k>_p<i> (JOB_BRIEF.txt = OD15_BRIEF, packet.json), the task records in
+    <out>/od15_tasks.json. Returns {'jobs': [dir], 'tasks': {'A': n, 'B': n}, 'skipped': [q]}. Never raises."""
+    import json as _js, os as _os
+    res = {'jobs': [], 'tasks': {'A': 0, 'B': 0}, 'skipped': []}
+    try:
+        kd = _js.load(open(_os.path.join(home, f'{exam}_M{n}_answer_key.json'), encoding='utf-8'))
+        bs = _js.load(open(_os.path.join(home, f'{exam}_M{n}_batch_state.json'), encoding='utf-8'))
+        lad = ladder if isinstance(ladder, dict) else bv_load_ladder(exam, home)
+        labs = list(bs.get('difficulty_labels') or ['Easy', 'Medium', 'Hard'])
+        tgt = {str(k): v for k, v in (bs.get('difficulty_plan_target') or bs.get('difficulty_plan') or {}).items()}
+        cm = kd.get('concept_map') or {}
+        out = out or _os.path.join(home, f'{exam}_M{n}_od15')
+        rec = {'exam': exam, 'paper': n, 'labels': labs, 'targets': {}, 'tasks': {'A': {}, 'B': {}}}
+        keep = bc.C_RANK_TAG_PARITY
+        by_job = {}
+        for q in sorted((x for x in cm if str(x).isdigit()), key=int):
+            e = cm.get(q) if isinstance(cm.get(q), dict) else {}
+            b = tgt.get(str(q))
+            sc = bc.ld_scope_for(lad, e.get('subject') or bc.nf_subject_key(e, {}), e.get('subtopic_id')) \
+                if isinstance(lad, dict) else None
+            if b not in labs or not sc:
+                res['skipped'].append(str(q))
+                continue
+            rec['targets'][str(q)] = b
+            for k in range(1, int(reviewers) + 1):
+                salt = f"OD15:{exam}:{n}:{q}:k{k}"
+                aset = bc.ld_anchor_set(lad, sc, b, labs, e.get('subtopic_id'), e.get('ask_format'), salt=salt,
+                                        upper=True)
+                for arm, parity in (('A', False), ('B', True)):
+                    bc.C_RANK_TAG_PARITY = parity
+                    try:
+                        txt = bc.r3_item_text(e)
+                    finally:
+                        bc.C_RANK_TAG_PARITY = keep
+                    tk = bc.ld_placement_task(aset, txt, salt=salt)
+                    if not tk:
+                        continue
+                    by_job.setdefault((arm, k), []).append((str(q), tk))
+        for (arm, k), lst in sorted(by_job.items()):
+            for i in range(0, len(lst), max(1, int(qs_per_job))):
+                d = _os.path.join(out, f'arm_{arm}', f'r{k}_p{i // max(1, int(qs_per_job)) + 1}')
+                _os.makedirs(d, exist_ok=True)
+                part = lst[i:i + max(1, int(qs_per_job))]
+                _js.dump({'items': [{'q': q, 'task': 'rank', 'rank_items': tk['rank_items']} for q, tk in part]},
+                         open(_os.path.join(d, 'packet.json'), 'w', encoding='utf-8'), indent=1)
+                open(_os.path.join(d, 'JOB_BRIEF.txt'), 'w', encoding='utf-8').write(OD15_BRIEF.replace('<JOB_DIR>', d))
+                for q, tk in part:
+                    rec['tasks'][arm][f'{q}|{k}'] = dict(bv_job_task_record(tk), dir=d)
+                    res['tasks'][arm] += 1
+                res['jobs'].append(d)
+        _os.makedirs(out, exist_ok=True)
+        _js.dump(rec, open(_os.path.join(out, OD15_TASKS_FILE), 'w', encoding='utf-8'), indent=1)
+        if echo:
+            print(f"OD-15: {res['tasks']['A']} rank task(s) per arm in {len(res['jobs'])} job(s); start every job as a "
+                  f"fresh reviewer (one JOB_BRIEF.txt each); then final_assembly.od15_rerank_report"
+                  + (f"; skipped (no band / scope): {', '.join(res['skipped'])}" if res['skipped'] else ''))
+            print("OD-15: JOBS OUT " + ','.join(res['jobs']))
+        return res
+    except Exception as _x:                             # noqa: BLE001 — a measurement never stops anything
+        if echo:
+            print(f"OD-15: jobs not written ({type(_x).__name__}: {str(_x)[:120]})")
+        return res
+
+
+def od15_rerank_report(exam, n, home='/home/claude', out=None, echo=True):
+    """R1.2 OD-15 — read both arms' rankings (bc.ld_read_placement on each task) and report: per arm the wins against
+    the slot's boundary anchors (the cut the slot is tested at) over valid placements, the pooled band per question
+    (bc.ld_pooled_band), the per-question difference B − A and the questions whose band changes. NOISE: the mean
+    absolute difference between two single reviewers' win totals inside one arm, × sqrt(reviewers) (the spread of a
+    whole arm's total); the display effect is called real only when |wins B − wins A| exceeds it. A task with no
+    readable result is counted as missing, never guessed. Returns {'arms': {arm: {'wins', 'n', 'valid', 'missing',
+    'bands'}}, 'diff', 'noise', 'verdict', 'band_changes'}. Never raises."""
+    import json as _js, os as _os, math as _m
+    rep = {'arms': {}, 'diff': None, 'noise': None, 'verdict': 'not measurable', 'band_changes': {}}
+    try:
+        out = out or _os.path.join(home, f'{exam}_M{n}_od15')
+        rec = _js.load(open(_os.path.join(out, OD15_TASKS_FILE), encoding='utf-8'))
+        labs, tg = rec.get('labels') or [], rec.get('targets') or {}
+        per_rev = {}
+        for arm in ('A', 'B'):
+            st = {'wins': 0, 'n': 0, 'valid': 0, 'missing': 0, 'bands': {}}
+            pls = {}
+            for key, tk in (rec.get('tasks') or {}).get(arm, {}).items():
+                q, k = key.split('|')
+                try:
+                    r = _js.load(open(_os.path.join(tk['dir'], 'result.json'), encoding='utf-8'))
+                    rk = ((r.get('items') or {}).get(q) or {}).get('ranking')
+                except (OSError, ValueError, AttributeError):
+                    rk = None
+                if not isinstance(rk, list):
+                    st['missing'] += 1
+                    continue
+                pl = bc.ld_read_placement(rk, tk)
+                pls.setdefault(q, []).append(pl)
+                if pl.get('valid'):
+                    st['valid'] += 1
+                    st['wins'] += int(pl.get('below_wins') or 0)
+                    st['n'] += int(pl.get('below_n') or 0)
+                    per_rev.setdefault(arm, {}).setdefault(k, 0)
+                    per_rev[arm][k] += int(pl.get('below_wins') or 0)
+            for q, lst in pls.items():
+                pb = bc.ld_pooled_band(lst, tg.get(q), labs) if tg.get(q) in labs else None
+                st['bands'][q] = (pb or {}).get('band')
+            rep['arms'][arm] = st
+        a, b = rep['arms'].get('A') or {}, rep['arms'].get('B') or {}
+        if a.get('valid') and b.get('valid'):
+            rep['diff'] = int(b['wins']) - int(a['wins'])
+            pairs = []
+            for arm in ('A', 'B'):
+                ks = sorted((per_rev.get(arm) or {}).items())
+                pairs += [abs(x[1] - y[1]) for i, x in enumerate(ks) for y in ks[i + 1:]]
+            nrev = max(1, max((len(per_rev.get(x) or {}) for x in ('A', 'B')), default=1))
+            rep['noise'] = round((sum(pairs) / len(pairs)) * _m.sqrt(nrev), 2) if pairs else None
+            if rep['noise'] is None or abs(rep['diff']) <= rep['noise']:
+                rep['verdict'] = 'no measurable display effect'
+            else:
+                rep['verdict'] = f"display effect {'+' if rep['diff'] > 0 else '-'}{abs(rep['diff'])} wins"
+            rep['band_changes'] = {q: (a['bands'].get(q), b['bands'].get(q)) for q in sorted(set(a['bands']) | set(b['bands']), key=lambda x: int(x) if x.isdigit() else 0)
+                                   if a['bands'].get(q) != b['bands'].get(q)}
+            if 'effect' in rep['verdict']:
+                _top = labs[-1] if labs else None
+                _dh = sum(1 for v in rep['band_changes'].values() if v[1] == _top) - \
+                    sum(1 for v in rep['band_changes'].values() if v[0] == _top)
+                rep['verdict'] += f" / {'+' if _dh >= 0 else '-'}{abs(_dh)} {_top}"
+        if echo:
+            for arm, nm in (('A', 'old rendering'), ('B', 'anchors\' template')):
+                s_ = rep['arms'].get(arm) or {}
+                print(f"OD-15 arm {arm} ({nm}): wins {s_.get('wins', 0)} of {s_.get('n', 0)} boundary comparisons; "
+                      f"{s_.get('valid', 0)} valid placement(s), {s_.get('missing', 0)} missing")
+            print(f"OD-15: difference B - A = {rep['diff']} wins; noise band {rep['noise']}; verdict: {rep['verdict']}"
+                  + (f"; bands changed: {rep['band_changes']}" if rep['band_changes'] else ''))
+        return rep
+    except Exception as _x:                             # noqa: BLE001
+        if echo:
+            print(f"OD-15: report not built ({type(_x).__name__}: {str(_x)[:120]})")
+        return rep
 
 
 def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None, home='/home/claude', echo=True,
@@ -2360,6 +2684,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
     | 'stop' | 'done', 'jobs', 'rewrite', 'permute', 'restore', 'settled', 'disclosed', 'no_model', 'key_chain' ([]),
     'open' ([]), 'pending' ([]), 'lines'} and prints the lines (echo)."""
     import json, os, shutil
+    import time as _time_bv                             # R1.2 F-S3: the round's written_at / a2_calls times
     _lines = []
 
     def _say(x):
@@ -2440,35 +2765,9 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
     _granted_bv = {str(q) for _sp in _fp_bv.values() if isinstance(_sp, dict) for q in (_sp.get('granted') or [])}
     _sf_bv = _bs_bv.get('stem_form') if isinstance(_bs_bv.get('stem_form'), dict) else {}
 
-    def _fig_specs_of(_q):
-        import glob as _glf
-        _out = []
-        for _fs in sorted(_glf.glob(os.path.join(home, f'q{_q}_*.figspec.json'))):
-            try:
-                _d = json.load(open(_fs, encoding='utf-8'))
-            except (OSError, ValueError):
-                continue
-            if isinstance(_d, dict):
-                _out.append(dict(_d, file=os.path.basename(_fs)[:-len('.figspec.json')] + '.png'))
-        return _out
-
     def _gctx(_q, _e):
-        _afm = _sf_bv.get('ask_form') if isinstance(_sf_bv.get('ask_form'), dict) else {}
-        _nsm = _sf_bv.get('n_statements') if isinstance(_sf_bv.get('n_statements'), dict) else {}
-        _nst = _nsm.get(str(_q))
-        _psp = (_bs_bv.get('shape_plan') or {}).get(str(_q)) if isinstance(_bs_bv.get('shape_plan'), dict) else None
-        return {'figure_granted': str(_q) in _granted_bv,
-                'ask_form': _afm.get(str((_e or {}).get('section') or '')) or _afm.get('*'),
-                'n_statements': _nst if isinstance(_nst, int) and not isinstance(_nst, bool) else None,
-                # release 2026.11.25 (P6): the slot's frozen S3-12d shape — pre-review G-SHAPEPLAN (non-blocking)
-                'planned_shape': _psp if isinstance(_psp, str) else None,
-                # release 2026.11.25 (GAP-2026-11-19-FIGURE-LOSS F4): this question's FigureSpec records (the native
-                # renderer's on-page scale) — pre-review G-FIG-SCALE (non-blocking)
-                'figure_specs': _fig_specs_of(_q),
-                # release 2026.11.27 (GAP-2026-11-21): G-MATH-TYPESET (strict item) / G-FIG-NEED (non-inert item), both
-                # soft; {} for an inert (chemistry) item or a paper without batch_state['math_typeset'] (dormant)
-                **bc.mt_gate_context(_bs_bv.get('math_typeset'), (_e or {}).get('subject')
-                                     or bc.nf_subject_key(_e or {}, _man_bv), (_e or {}).get('subtopic_id'))}
+        # R1.2 F-S4: one builder for STEP A2 and the author-side pre-check (bv_gate_context) — the same context
+        return bv_gate_context(_bs_bv, home, _q, _e, manifest=_man_bv, figure_plan=_fp_bv, granted=_granted_bv)
     _root_bv = os.path.join(home, f'{exam}_M{n}_bv')
     os.makedirs(_root_bv, exist_ok=True)
     if _st_bv.get('batch') != _bp_bv['batch_id']:
@@ -2519,8 +2818,35 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
         _rsig = [str(_st_bv.get('round')), sorted(j['dir'] for j in _out_jobs)]
         _rp_bv = _st_bv.get('reprint') if isinstance(_st_bv.get('reprint'), dict) else {}
         _rn = int(_rp_bv.get('n') or 0) if _rp_bv.get('sig') == _rsig else 0
+        _un = int(_rp_bv.get('undispatched') or 0) if _rp_bv.get('sig') == _rsig else 0
+        # R1.2 F-S3: a call that finds the round NOT YET STARTED by the orchestrator (no jobs_start in the timing log
+        # since the round was written) hands it out again WITHOUT spending the reprint budget — at most
+        # BV_UNDISPATCHED_MAX times, then today's no_result re-ask (with a note). No timing log: today's rule.
+        _disp = bv_dispatch_seen(home, _st_bv.get('written_at'))
+        try:                                            # diagnostics only (the next bench reads the cause from them)
+            _a2c = _st_bv.setdefault('a2_calls', [])
+            _a2c.append({'round': _st_bv.get('round'), 't': _time_bv.strftime('%Y-%m-%dT%H:%M:%SZ', _time_bv.gmtime()),
+                         'dispatch_seen': _disp, 'reprint_n': _rn, 'undispatched_n': _un,
+                         'out': len(_out_jobs)})
+            del _a2c[:-BV_A2_CALLS_KEEP]
+        except Exception as _tle:                       # noqa: BLE001
+            _say(f"TELEMETRY: a2_calls not recorded ({type(_tle).__name__})")
+        if _disp is False and _un < BV_UNDISPATCHED_MAX:
+            _st_bv['reprint'] = {'sig': _rsig, 'n': _rn, 'undispatched': _un + 1}
+            json.dump(_bs_bv, open(_bsp_bv, 'w', encoding='utf-8'), indent=2)
+            _say(f"STEP A2 (job round {_st_bv.get('round')}): this round's {len(_out_jobs)} job(s) were written but NOT "
+                 f"started (no jobs_start logged since {_st_bv.get('written_at')}) — start them now "
+                 f"(call {_un + 1} of {BV_UNDISPATCHED_MAX}; no reprint spent); nothing re-asked")
+            _say("STEP A2: JOBS OUT " + ','.join(j['dir'] for j in _out_jobs))
+            return {'status': 'jobs_out', 'jobs': [j['dir'] for j in _out_jobs], 'rewrite': [], 'permute': {},
+                    'restore': {}, 'settled': [], 'disclosed': [], 'no_model': {}, 'key_chain': [], 'open': [],
+                    'pending': [], 'lines': _lines, 'reprint': _rn, 'undispatched': _un + 1}
+        if _disp is False:
+            _say(f"FRAMEWORK NOTE: round {_st_bv.get('round')} not dispatched after {_un} STEP A2 calls — asked again "
+                 f"as no_result")
+            _rn = BV_REPRINT_MAX                        # straight to today's re-ask (bounded)
         if _rn < BV_REPRINT_MAX:
-            _st_bv['reprint'] = {'sig': _rsig, 'n': _rn + 1}
+            _st_bv['reprint'] = {'sig': _rsig, 'n': _rn + 1, **({'undispatched': _un} if _un else {})}
             json.dump(_bs_bv, open(_bsp_bv, 'w', encoding='utf-8'), indent=2)
             _say(f"STEP A2 (job round {_st_bv.get('round')}): {len(_out_jobs)} job(s) of this round have not returned "
                  f"— handed out again (reprint {_rn + 1} of {BV_REPRINT_MAX}); nothing re-asked")
@@ -2945,6 +3271,13 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                     _tk4 = bc.ld_placement_task(_as4, bc.r3_item_text(_e4), salt=_salt4)
                     if _tk4:
                         _tasks_bv[(_q4, _k4)] = _tk4
+                        if _k4 == 1:                    # R1.2 F-D8: a part no anchor tag can carry is recorded
+                            try:
+                                _pg4 = bc.r3_item_parity_gap(_e4)
+                                if _pg4:
+                                    _st_bv.setdefault('parity_gap', {})[str(_q4)] = _pg4[:4]
+                            except Exception as _tle:   # noqa: BLE001 — measurement only
+                                _say(f"TELEMETRY: parity_gap not recorded ({type(_tle).__name__})")
         _qpj = bv_review_qs_per_job(home)
         # v1.23 (P1): the round's reviewer jobs + adjudicator jobs fit in ONE wave of parallel_jobs_max
         _mjr = bc.bv_round_job_caps(bv_budget_value('parallel_jobs_max', 6), len(_adj_single) + len(_adj_groups))   # R1 S-2: jobs
@@ -2960,7 +3293,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 # release 2026.11.27 (GAP-2026-11-21 C-E5): D-FIG-DECORATIVE is described only to a job carrying a
                 # non-chemistry problem figure of a non-inert item; every other job keeps the default brief byte for byte
                 _jb['brief'] = (bc.BV_BRIEF_REVIEWER_R3_FIG if bc.bv_brief_needs_fig(
-                    {str(_q5): _cm_bv.get(_q5) for _q5 in _jb['qs']}, {str(_q5): _fig_specs_of(_q5) for _q5 in _jb['qs']},
+                    {str(_q5): _cm_bv.get(_q5) for _q5 in _jb['qs']}, {str(_q5): bv_fig_specs_of(home, _q5) for _q5 in _jb['qs']},
                     _bs_bv.get('math_typeset'), _man_bv) else bc.BV_BRIEF_REVIEWER_R3)
             _why = {_q3: {_rl: _ask_reason(_q3, _rl) for _rl in (_needs_bv.get(_q3) or []) if _rl.endswith('_' + _kk0)}
                     for _q3 in _jb['qs']}
@@ -3074,6 +3407,10 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
     except Exception as _tle:                           # noqa: BLE001
         _say(f"TELEMETRY: jobs_log not recorded ({type(_tle).__name__})")
     _st_bv['jobs'] = _new_jobs
+    if _new_jobs:                                       # R1.2 F-S3: when this round's jobs were written (dispatch check)
+        _st_bv['written_at'] = _time_bv.strftime('%Y-%m-%dT%H:%M:%SZ', _time_bv.gmtime())
+    else:
+        _st_bv.pop('written_at', None)
     _infra_round = bool(_new_jobs) and _left < 1 and _resume_infra
     if _new_jobs and not _infra_round:
         _st_bv['round'] = _jr_bv + 1
@@ -4313,6 +4650,142 @@ def _r11_fa_self_test(check):
         check('r11_f3_missing_job_folder_not_reprinted', _r2.get('reprint') is None and 'reprint' not in _bv(_h))
 
 
+def _r12_fa_self_test(check):
+    """Release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2) — F-S3: a round the orchestrator never started (no
+    jobs_start in the timing log since it was written) is handed out again WITHOUT spending the reprint budget, at most
+    BV_UNDISPATCHED_MAX times, then today's no_result re-ask with a note; a started round and a run with no timing
+    log keep today's rule. F-S4: the author-side pre-check uses STEP A2's own gate functions and context, changes no
+    state but its own run count, and stops listing after C_PRECHECK_TRIES runs."""
+    import tempfile as _tf, os as _os, json as _js, time as _tm
+    L = ['Easy', 'Medium', 'Hard']
+
+    def _setup(_h, n=3):
+        _cm = {str(i): {'stem_text': f'Compute the yield of reaction number {i} in the scheme here',
+                        'option_texts': ['1', '2', '3', '4'], 'subtopic_id': f'A.b{i}', 'qtype': 'mcq'}
+               for i in range(1, n + 1)}
+        _js.dump({'concept_map': _cm, 'answers': {q: 1 for q in _cm}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': n}], 'current_batch': 1, 'difficulty_labels': L,
+                  'difficulty_plan_target': {q: 'Medium' for q in _cm}}, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+
+    def _bv(_h):
+        return _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']
+
+    def _log(_h, events):
+        _js.dump({'events': events}, open(_os.path.join(_h, BV_TIMING_FILE), 'w'))
+    with _tf.TemporaryDirectory() as _h:
+        _setup(_h)
+        _log(_h, [{'t': '2000-01-01T00:00:00Z', 'event': 'jobs_start'}])        # an OLD dispatch only
+        _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _b1 = _bv(_h)
+        check('r12_fs3_round_stamped', _r1['status'] == 'jobs_out' and bool(_b1.get('written_at'))
+              and bv_dispatch_seen(_h, _b1['written_at']) is False)
+        _rs = [bv_batch_step('EX', 1, home=_h, echo=False) for _ in range(3)]  # 3 calls, never dispatched
+        _b3 = _bv(_h)
+        check('r12_fs3_undispatched_spends_no_reprint', all(r['status'] == 'jobs_out' and r.get('reprint') == 0
+                                                             for r in _rs)
+              and [r.get('undispatched') for r in _rs] == [1, 2, 3] and _b3['round'] == _b1['round']
+              and _b3['jobs'] == _b1['jobs'] and not any(j['dir'].endswith('_switch') for j in _b3['jobs'])
+              and len(_b3.get('a2_calls') or []) == 3)
+        _r4 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _r5 = bv_batch_step('EX', 1, home=_h, echo=False)                    # bound: today's re-ask, with a note
+        _b5 = _bv(_h)
+        check('r12_fs3_bounded_then_reask_with_note', _r4.get('undispatched') == 4
+              and _b5['round'] == _b1['round'] + 1 and any(j['dir'].endswith('_switch') for j in _b5['jobs'])
+              and any('not dispatched after 4 STEP A2 calls' in x for x in _r5['lines']))
+    with _tf.TemporaryDirectory() as _h:
+        _setup(_h)
+        _log(_h, [])
+        _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _wa = _bv(_h)['written_at']
+        _log(_h, [{'t': _wa, 'event': 'jobs_start'}])                         # started (same second counts)
+        _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _r3 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _r4 = bv_batch_step('EX', 1, home=_h, echo=False)
+        check('r12_fs3_dispatched_round_is_todays_rule', _r2.get('reprint') == 1 and _r3.get('reprint') == 2
+              and _r4.get('reprint') is None and any(j['dir'].endswith('_switch') for j in _bv(_h)['jobs']))
+    with _tf.TemporaryDirectory() as _h:
+        _setup(_h)                                                            # no timing log at all
+        _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        check('r12_fs3_no_timing_log_is_todays_rule', _r2.get('reprint') == 1 and 'undispatched' not in _r2
+              and bv_dispatch_seen(_h, _bv(_h).get('written_at')) is None and bv_dispatch_seen(_h, None) is None)
+        open(_os.path.join(_h, BV_TIMING_FILE), 'w').write('{not json')
+        check('r12_fs3_broken_log_dormant', bv_dispatch_seen(_h, '2026-01-01T00:00:00Z') is None)
+    # ── F-S4: the author-side pre-check ──
+    with _tf.TemporaryDirectory() as _h:
+        _setup(_h, 2)
+        _kp = _os.path.join(_h, 'EX_M1_answer_key.json')
+        _kd = _js.load(open(_kp))
+        _kd['concept_map']['1'].update(stem_text='Match List-I with List-II and choose the correct code',
+                                       option_texts=['A-p', 'A-p', 'B-q', 'C-r'])
+        _js.dump(_kd, open(_kp, 'w'))
+        _bs0 = open(_os.path.join(_h, 'EX_M1_batch_state.json')).read()
+        _k0 = open(_kp).read()
+        _p1 = bv_precheck('EX', 1, 1, home=_h, echo=False)
+        check('r12_fs4_planted_defects_found', any('list_columns' in g for g in _p1['gaps'])
+              and any(g.startswith('G-OPTDISTINCT') for g in _p1['gaps']) and _p1['run'] == 1)
+        check('r12_fs4_changes_no_question', open(_kp).read() == _k0
+              and {k: v for k, v in _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json'))).items() if k != 'bv'}
+              == {k: v for k, v in _js.loads(_bs0).items() if k != 'bv'})
+        _p2 = bv_precheck('EX', 1, 1, home=_h, echo=False)
+        _p3 = bv_precheck('EX', 1, 1, home=_h, echo=False)
+        check('r12_fs4_bounded', _p2['run'] == 2 and _p2['gaps'] and _p3['limit'] is True and _p3['gaps'] == [])
+        _pc = bv_precheck('EX', 1, 2, home=_h, echo=False)
+        check('r12_fs4_clean_question', _pc['gaps'] == [] and _pc['limit'] is False)
+        _pm = bv_precheck('EX', 1, 9, home=_h, echo=False)
+        check('r12_fs4_missing_entry_never_raises', _pm['gaps'] == [] and _pm['run'] == 0)
+        _pb = bv_precheck('EX', 7, 1, home=_h, echo=False)
+        check('r12_fs4_missing_files_never_raise', _pb['gaps'] == [])
+        _e1 = _js.load(open(_kp))['concept_map']['1']
+        _ctx_a = bv_gate_context(_js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json'))), _h, '1', _e1)
+        check('r12_fs4_same_context_builder', set(_ctx_a) >= {'figure_granted', 'ask_form', 'n_statements',
+                                                             'planned_shape', 'figure_specs'})
+    # ── OD-15: the display check — same anchors and shuffle in both arms, only the item text differs ──
+    _lad15, _ = bc._ld_synthetic_ladder(L)
+    with _tf.TemporaryDirectory() as _h:
+        _cm15 = {str(i): {'stem_text': f'Identify the product P of reaction {i}.', 'option_texts': ['', '', '', ''],
+                          'subtopic_id': 's.t1.u1', 'subject': 's', 'qtype': 'mcq', 'ask_format': 'forward_product',
+                          'figure_dicts': [{'role': 'stem', 'smiles': 'CC=O', 'description': 'acetaldehyde scheme'}]
+                          + [{'role': 'option', 'smiles': sm} for sm in ('CCO', 'CC', 'C=C', 'CO')]}
+                 for i in (1, 2)}
+        _js.dump({'concept_map': _cm15, 'answers': {'1': 1, '2': 1}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _js.dump({'difficulty_labels': L, 'difficulty_plan_target': {'1': 'Hard', '2': 'Hard'}},
+                 open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _bs15 = open(_os.path.join(_h, 'EX_M1_batch_state.json')).read()
+        _j15 = od15_rerank_jobs('EX', 1, home=_h, ladder=_lad15, echo=False)
+        _rec = _js.load(open(_os.path.join(_h, 'EX_M1_od15', OD15_TASKS_FILE)))
+        _ta, _tb = _rec['tasks']['A'], _rec['tasks']['B']
+        _same = all(_ta[k]['map'] == _tb[k]['map'] and _ta[k]['meta'] == _tb[k]['meta'] for k in _ta)
+        _pa = _js.load(open(_os.path.join(_ta['1|1']['dir'], 'packet.json')))['items'][0]['rank_items']
+        _pb = _js.load(open(_os.path.join(_tb['1|1']['dir'], 'packet.json')))['items'][0]['rank_items']
+        _ia = next(x['text'] for x in _pa if _ta['1|1']['map'][x['label']] == 'ITEM')
+        _ib = next(x['text'] for x in _pb if _tb['1|1']['map'][x['label']] == 'ITEM')
+        check('r12_od15_arms_differ_only_in_the_item_text', _j15['tasks'] == {'A': 6, 'B': 6} and _same
+              and '[figure:' in _ia and '[structure: CC=O]' in _ib and '(1) [structure: CCO]' in _ib
+              and [x['text'] for x in _pa if x['text'] != _ia] == [x['text'] for x in _pb if x['text'] != _ib]
+              and bc.C_RANK_TAG_PARITY is True
+              and open(_os.path.join(_h, 'EX_M1_batch_state.json')).read() == _bs15)
+
+        def _rank(tk, p_item):
+            return sorted(tk['map'], key=lambda lb: p_item if tk['map'][lb] == 'ITEM' else tk['meta'][tk['map'][lb]]['p'])
+        _miss = '2|3'
+        for _arm, _p in (('A', 0.70), ('B', 0.86)):
+            for _k, _tk in _rec['tasks'][_arm].items():
+                if _arm == 'B' and _k == _miss:
+                    continue                                # one task never returns: missing, never guessed
+                _q, _ = _k.split('|')
+                _rp = _os.path.join(_tk['dir'], 'result.json')
+                _d = _js.load(open(_rp)) if _os.path.exists(_rp) else {'items': {}}
+                _d['items'][_q] = {'ranking': _rank(_tk, _p)}
+                _js.dump(_d, open(_rp, 'w'))
+        _rp15 = od15_rerank_report('EX', 1, home=_h, echo=False)
+        check('r12_od15_report_measures_the_display', _rp15['arms']['B']['wins'] > _rp15['arms']['A']['wins']
+              and _rp15['arms']['B']['missing'] == 1 and _rp15['diff'] > 0 and 'display effect +' in _rp15['verdict']
+              and _rp15['band_changes'] and all(v[1] == 'Hard' for v in _rp15['band_changes'].values()))
+    check('r12_od15_never_raises', od15_rerank_jobs('ZZ', 9, home='/nonexistent', echo=False)['jobs'] == []
+          and od15_rerank_report('ZZ', 9, home='/nonexistent', echo=False)['verdict'] == 'not measurable')
+
+
 def _r1_fa_self_test(check):
     """Release 2026.12.12 R1 S-2 (GAP-2026-12-03-R1-PLAN rev 7) — 2+ disputed questions share 'g<K>_adj' jobs; each
     verdict is taken under its own q and packet sha; a question without a valid row is re-asked ALONE (_switch)."""
@@ -4496,7 +4969,9 @@ def _r05b_fa_self_test(check):
                 if k.startswith('grader') and isinstance(m.get('placement'), dict)]
         check('r05b_b1_job_record_keeps_lower_cut', bool(_lc_seen) and all(x == 0.4 for x in _lc_seen))
         check('r05b_b1_end_to_end_measured_not_called', bool(_mt1)
-              and all(m['placement'].get('lower_n') == 1 and m['placement'].get('lower_wins') == 1 for m in _mt1)
+              # R1.2 F-D6: bc.LD_LOWER_ANCHORS lower anchors (was 1); the item above the cut beats every one
+              and all(m['placement'].get('lower_n') == bc.LD_LOWER_ANCHORS
+                      and m['placement'].get('lower_wins') == bc.LD_LOWER_ANCHORS for m in _mt1)
               and bc.bc_version_band((_e1['bv']['versions'] or [{}])[0], 'Hard', L) == 'Medium')
     # ── B-2 end to end: rung 0 measures Medium, the rewrites measure Easy; at the level settle the rung-0 version is
     # restored through restore_q<n>.json (no new review) and delivered Medium with its key certification ──
@@ -7212,6 +7687,7 @@ def self_test():
     _r05b_fa_self_test(check)                # release 2026.12.10 R0.5b (GAP-2026-12-01-R05A-BENCH-R05B-PLAN rev 2)
     _r1_fa_self_test(check)                  # release 2026.12.12 R1 S-2 (GAP-2026-12-03-R1-PLAN rev 7)
     _r11_fa_self_test(check)                 # release 2026.12.13 R1.1 fix 3 (GAP-2026-12-04-R1.1-PLAN)
+    _r12_fa_self_test(check)                 # release 2026.12.14 R1.2 F-S3 / F-S4 (GAP-2026-12-05-R1.2-PLAN rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))

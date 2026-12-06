@@ -31,6 +31,27 @@ Entries v1.48.0–v1.63.0 moved at framework release 2026.11.06 (EC-P42; v1.64.0
 GAP-2026-11-06-STEP7-SPEC-READ-CAPACITY — the preamble of every spec is now read by every session, so every header byte is paid).
 Current-version entry remains in Framework_Blueprint.md.
 
+Entries v1.65.0 .. v1.66.1 moved at framework release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2; v1.67.0 supersedes).
+
+```
+# v1.66.1 — 2026-11-27 — release 2026.12.05 (GAP-2026-11-27-ATTACHMENT-INPUT-LANE, INPUT-SOURCE-LAW): exam inputs read from /tmp/fw_inputs (Project Files +
+#   chat attachments; input_tray.ensure). No allocation rule or output changed.
+# v1.66.0 — 2026-11-18 — GAP-2026-11-18-DIFFICULTY-AND-CORRECTNESS v4.1 (release 2026.11.24): FG-4 — a section with a
+#   figure target and no figure type checked gets an ADVISORY line (bc.fg4_coverage_advisory); status untouched.
+#   hard_share_by_subtopic stays (legacy); Create now reads the top-band shares from the ladder (E2). No new stop.
+# v1.65.0 — 2026-11-11 — GAP-2026-11-11-NONORGANIC-MOCK-FIDELITY (owner decisions D-01..D-08 + amendments A-C; paired
+#   with blueprint_core v2.1, analyse_engine v1.6, audit_canonical v2.41, final_assembly v1.17, figure_types v1.4,
+#   MockTestCreate v6.1, ScopedBlueprint v1.15.0, MockTestAnalyse v2.62.0, PYQExplain v2.32, DeliveryFooter v1.46.0).
+#   Measured on CSIR Chemical Sciences Mock 01/02: subject counts per Part drifted (Mock 02 Part B 4 Inorganic / 31
+#   Physical; real 14.7 / 13.7) because §4 allocated per subtopic with no per-mock subject or topic invariant. NEW
+#   §4-1c nested controlled rounding (bc.nested_allocate: subjects per mock -> topics -> subtopics, all margins
+#   exact, even spread and rare / ZP caps kept, relaxations recorded, never a stop); INVARIANTS 9-10; NEW BV-11
+#   (§9-12b); NEW §7-10 NF targets per subject x Part from the exam's own PYQ corpus — format_target_per_mock
+#   (PYQ ask_format, re-measured on delivery), class_target_per_mock (F-10), subject_band_target_per_mock (F-11), mip1_share (F-05),
+#   recipe_by_subject (F-04); the paper count is paper_id-based (F-02); manifest_hash stamped (F-08, amendment B:
+#   the manifest's literal manifest_version is never reused). §14 S14-9 lists the new fields. No hardcoded target. Entry v1.64.0 moved to SPEC_HISTORY.md.
+```
+
 Entry v1.64.0 moved at framework release 2026.11.11 (GAP-2026-11-11-NONORGANIC-MOCK-FIDELITY; v1.65.0 supersedes).
 
 ```
@@ -2279,6 +2300,29 @@ Entry v2.60.0 moved at framework release 2026.11.08 (GAP-2026-11-07-ORGANIC-DIFF
 ```
 
 ## Framework_MockTestCreate.md
+
+Rationale moved at framework release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2; SPEC-READ-GROWTH — the read pays for every byte, so release history leaves the read). Verbatim, from the v5.36 header Q&A and S0-NF-2 EC-15:
+
+```
+# Step 7 (THIS spec) performs a SELF-AUDIT after each batch. Through v5.35 an
+# INDEPENDENT audit (Step 8, MockCreateAudit) ran afterwards over the finished mock and
+# mandatorily executed the same canonical A-* gate catalogue. THAT STEP NO LONGER EXISTS
+# (v5.36 — audit steps retired framework-wide). Consequences, stated plainly:
+#     CONSTANT-PRINT stub (no fixtures), exits non-zero, or errors. (The old "24/24"/"13/13"
+#     literals and the accept-ANY-N/N rule are superseded — see GATE-COUNT CONTRACT below.)
+# The old two-auditor / 13-vs-66 split is RETIRED — it enabled the hollow-stub false-clean.
+#   pass/fail criterion. The stale literals "13/13", "24/24", "52", "65", "66/66" are superseded.
+  Under the old rule a band the writers could not reach converted every statement / match slot to direct (CSIR Maths
+  Mock01: 0 of 10 planned statement / match items delivered) — the paper lost its format mix AND still missed the
+  band.
+```
+
+Entry v8.18 moved at framework release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2; v8.19 supersedes).
+
+```
+# v8.18 — 2026-12-04 — release 2026.12.13 R1.1: G-FIG-SCALE silent when unfixable; STEP A2 reprints unreturned jobs.
+#   Entry v8.17 moved to SPEC_HISTORY.md.
+```
 
 Entry v8.17 moved at framework release 2026.12.13 R1.1 (GAP-2026-12-04-R1.1-PLAN; v8.18 supersedes).
 
@@ -8046,6 +8090,20 @@ Entries v1.8.0–v1.13.0 moved at framework release 2026.11.06 (EC-P42; v1.14.0 
 GAP-2026-11-06-STEP7-SPEC-READ-CAPACITY — the preamble of every spec is now read by every session, so every header byte is paid).
 Current-version entry remains in Framework_ScopedBlueprint.md.
 
+Entries v1.15.0 .. v1.17.0 moved at framework release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2; v1.18.0 supersedes).
+
+```
+# v1.17.0 — 2026-11-27 — release 2026.12.05 (GAP-2026-11-27-ATTACHMENT-INPUT-LANE, INPUT-SOURCE-LAW): inputs read from /tmp/fw_inputs (Files + chat
+#   attachments), every missing mandatory input named in one stop; the 1.0-registry migration writes its snapshot and copy
+#   to /home/claude (it wrote into the read-only Files mount and crashed). No allocation rule or output changed.
+# v1.16.0 — 2026-11-18 — GAP-2026-11-18-DIFFICULTY-AND-CORRECTNESS v4.1 (release 2026.11.24): FG-4 advisory line
+#   (bc.fg4_coverage_advisory) after the axis_schedule assert; figure_type_coverage.status untouched. No new stop.
+# v1.15.0 — 2026-11-11 — GAP-2026-11-11-NONORGANIC-MOCK-FIDELITY (paired with blueprint_core v2.1, Blueprint v1.65.0,
+#   MockTestCreate v6.1). NEW §4-NF: the nested controlled rounding of Blueprint §4-1c one level down (topics inside
+#   the scoped subject, subtopics inside the scoped topic — EC-38) and the §7-10 targets for the scoped subject
+#   (format, class, band, MIP = 1 share, recipe_by_subject, manifest_hash) written with the same field names. Entry v1.14.0 moved to SPEC_HISTORY.md.
+```
+
 Entry v1.14.0 moved at framework release 2026.11.11 (GAP-2026-11-11-NONORGANIC-MOCK-FIDELITY; v1.15.0 supersedes).
 
 ```
@@ -8346,6 +8404,13 @@ TRANSITION_DECLARATION_FIELDS = (
 ```
 
 ## Framework_MockTestOrchestrate.md
+
+Entry v1.18.0 moved at framework release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2; v1.19.0 supersedes).
+
+```
+# v1.18.0 — 2026-12-04 — release 2026.12.13 R1.1: worker room counts turns at measured size; a ROTATE with room
+#   gets its message once more. Entry v1.17.0 moved to SPEC_HISTORY.md.
+```
 
 Entry v1.17.0 moved at framework release 2026.12.13 R1.1 (GAP-2026-12-04-R1.1-PLAN; v1.18.0 supersedes).
 

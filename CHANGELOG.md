@@ -1,5 +1,94 @@
 # Changelog
 
+## 2026.12.14 — GAP-2026-12-05-R1.2-PLAN rev 2 (R1.2): no futile climbs, no adjudication on agreement, no lost rounds, formats that fit the band — every exam
+
+(over release 2026.12.13. Owner rulings 2026-12-05: OD-1 yes, OD-2 yes, OD-3 no, OD-4 later, OD-5 yes, OD-6 R1.3 trial,
+OD-7 later, OD-8 not yet, OD-9 dropped, OD-10 yes, OD-11 yes (R1.3), OD-12 yes, OD-13 yes, OD-14 yes, OD-15 yes.
+blueprint_core v2.21; final_assembly v1.36.0; audit_canonical v2.51; bootstrap (TOKENS LOGGED); Framework_Blueprint
+v1.67.0; Framework_ScopedBlueprint v1.18.0; Framework_MockTestCreate v8.19; Framework_MockTestOrchestrate v1.19.0.
+No new hard stop, job type, review round or loop; no change to a hard gate, the key rule, quorum, the Hard
+certification rule (B-1, ⌈⅔n⌉), BV_MAX_ROUNDS, rendering, LEAN_AGENT_DEFS, SESSION_BUDGET.json or STEP_CONTRACTS.json.
+Every change behind a named constant that restores 2026.12.13.)
+
+**Evidence (R1.1 Stage-2 bundle, Organic Chemistry 01, request 0 / 4 / 16 — GAP-2026-12-05-R1.2-PLAN rev 2).**
+Delivered 10 / 8 / 2; 1.77 M sub-agent tokens logged (~2.15 M with 11 unlogged jobs); 39.9 / 41.2 min per batch in 8 / 7
+waves; batch 2 round 2 lost. 0 of 21 rung-2/3 rewrites raised a band (REPLACE 0 of 33 over R0.5a-c); 25 of 35
+adjudications had author + 3 solvers agreeing and no claim, triggered only by an assumption flag restating a printed
+condition; 12 of 16 Hard slots were 'identify the product' (6 of the scope's 18 real Hard questions are); in 177 of
+198 rank tasks the new question was the only '[figure: …]' item; Q3 / Q5 / Q19 lost one lower anchor each and were
+labelled Easy although every reviewer called them Medium; A-AXIS2 read every chemistry format short by its full
+target; keys Q1-Q9 ran 2,4,1,3,2,4,1,3,2.
+
+**Fix.**
+- F-D3 (OD-1): BC_LEVEL_ONLY_SETTLE_SCOPE 'all' — a level-only miss of ANY band (any distance; not a stimulus-group
+  member; ladder mode) settles after rung 1 (bc_level_settle_rung); B-2 still delivers the best clean version of rung
+  0 and 1. Key / figure / finding problems keep rungs 2-3. 'top_one_below' = R1 exactly.
+- F-T1 (OD-2): solvers report stated_in_item + a verbatim quote for every assumption (all four briefs); an assumption
+  is stated when its quote is found in the question as the reviewers saw it (bc_assumption_stated /
+  bc_assumption_item_text: stem, lists, figures as ranked, reagents, condition labels — never file names; >= 2
+  characters, never an option number, and sharing a non-stopword word with the assumption's own text). A stated assumption no longer fails K-PASS; every other trigger (disagreement,
+  second option, low confidence, contested selectivity, claims) is unchanged.
+- F-S3: STEP A2 stamps a round's written_at; a call that finds no jobs_start in the timing log since then hands the
+  same jobs out WITHOUT spending BV_REPRINT_MAX, at most BV_UNDISPATCHED_MAX (4) times, then today's re-ask with a
+  FRAMEWORK NOTE; no timing log = today's rule; every call that finds the round's jobs out is recorded in
+  bv.a2_calls (diagnostics, never read).
+- F-S4: NEW final_assembly.bv_precheck — the writer runs STEP A2's own pre-review functions on one question right after
+  writing it (figure proof, packet gaps, item gates with STEP A2's context via the shared bv_gate_context, option
+  distinctness); changes nothing but its run count; C_PRECHECK_TRIES (2) runs per text; STEP B / A2 unchanged.
+- Hardening (final review): S3-12f runs inside try/except (any error leaves the S3-12d plan unchanged, one line);
+  a non-numeric F11_SUBJ_BY_Q key is skipped; the S3-13 K-PAT call is wrapped (an error keeps today's least-used set).
+- F-T6: TOKENS LOGGED adds worker turns and a COMPLETE / INCOMPLETE verdict (a report line, never a stop).
+- F-D6: LD_LOWER_ANCHORS 1 -> 2; beat both -> above the 0.40 cut, lose both -> below, a split -> the reviewer's own band
+  call (one anchor: R0.5b exactly). Reviewer brief: "five to nine" past questions.
+- F-D8: C_RANK_TAG_PARITY — r3_item_text renders the new question in the anchors' template ('[structure: …]',
+  '(n) [structure: …]', '[table: …]', '[conditions: …]'); a figure with no SMILES is recorded in bv.parity_gap.
+- OD-15: NEW final_assembly.od15_rerank_jobs / od15_rerank_report — the pre-bench display check: a delivered paper's
+  stored questions ranked twice against the same past questions (same anchor sets, salts and label shuffle), arm A in
+  the old rendering, arm B in the anchors' template; text-only jobs; the report gives wins per arm, band changes and
+  a verdict against a noise band from the spread between single reviewers. Measurement only.
+- F-D2 (OD-5 / OD-12): ld_examples_for(ask_format, slot) — the writer's examples share the slot's band AND planned
+  format first, topped up by subtopic (never fewer), spread across slots; defaults byte-identical.
+- F-D1 Part A (OD-13): Blueprint §7-8 / ScopedBlueprint S8-2d shape shares and §7-10 / §4-NF format shares are
+  re-weighted by each paper's requested band mix: new(f) ∝ share(f) · Σ_b (req_b / meas_b) · P(b | f), P smoothed
+  toward the measured mix (C_FMT_BAND_PRIOR 5) from the profile's graded records; unchanged — byte for byte — when the
+  exam's measured mix was chosen, with no graded record, or a share of 0. blueprint['format_band_table'] written.
+- F-D1 Part B: NEW Create S3-12f — bc.pair_formats_to_bands swaps planned shapes between slots of one section (and F-11
+  subject) and qtype when both subtopics can take them and the pair fits the exam's P(band | shape) better; counts per
+  shape, band, section and qtype unchanged; stimulus-group members and resumed papers never touched; n² bound.
+- OD-10: A-AXIS2 compares chemistry (and any subject whose targets name an organic-only format) in the normalised
+  vocabulary on the formats the text measure can detect (bc.nf_axis2_measurable); an organic-only target is the shape
+  plan's (A-SHAPEMIX) and never reads 'short'.
+- K-PAT: bc.kpat_budget_pick — the S3-13 answer budget prefers a least-used option that completes no key cycle (period
+  <= 4 over 2p+1 keys), else one used once more that keeps the K-BAL band reachable, else today's set.
+- Spec read: Create's net FINAL read +63 B (796,553, limit 796,637): new text compressed, release history from the
+  v5.36 header Q&A and S0-NF-2 EC-15 moved to SPEC_HISTORY.md with the superseded version entries.
+
+**Verification.**
+- Self-tests: blueprint_core 1922/1922 (+69 R1.2: _r12_self_test 67 checks, 2 F-D3 end-to-end checks in
+  _r1_self_test; 5 R1 / R0.5b checks pinned to the switch value or the new constant), final_assembly 360/360 (+16; 1 R0.5b check follows LD_LOWER_ANCHORS), bootstrap 125/125
+  (+1; 1 updated), audit_canonical 706/706 (+2).
+- Mutation testing of the new code: 42 hand-written mutants (blueprint_core 30, final_assembly 9, bootstrap 1,
+  audit_canonical 2), all killed after three survivors got their missing tests (1-character
+  quote, the residual's weight when a band is unmeasured, the byte-exact identity shortcut).
+- Differential fuzz, 5,000 question lives through bc_apply, 2026.12.13 vs this release, identical reviewer results:
+  every first divergence is intended — F-T1 adjudication not needed 768, F-T1 still adjudicated for a real trigger
+  263, F-D3 settles at rung 1 120, F-D6 label of the current text Easy -> Medium with the same delivered band 2;
+  identical 3,847. Adjudications 5,044 -> 4,018, rewrites 2,353 -> 2,078, steps 19,750 -> 18,174; every life ended.
+- STEP A2 loop fuzz with the bench failure injected (12 % of rounds: STEP A2 called 1-3 times before the jobs start;
+  3 % of job lines never written), 400 batches each: both DONE 400/400, 0 raises, 0 loops; rounds lost 21 -> 0.
+- Spec code executed: S3-12f (pairing, frozen resume, stimulus lock, capability, dormant table), §7-8 / S8-2d
+  (identity at the measured mix; 0 / 4 / 16: 'identify P' target 12 -> 8, intermediates 5 -> 8), S3-13 budget (3,000
+  budgets: K-BAL failures 0, runs 0, key cycles 671 -> 3). handshake_audit runs the real Blueprint §7-8, Scoped S8-2d
+  and Create S3-12d/e/f fences: 272 ok (it found S8-2d reading difficulty_schedule unguarded in its narrower
+  namespace — the block now reads difficulty_schedule / DIFFICULTY_PROFILE / PROFILE_CFG defensively).
+- Full CI (validate.yml) on the shipped bytes: PASS — manifests current; bootstrap 61/61 VERIFIED; validate_framework_md
+  0 issues; check_triggers; notes / spec-name / mock-sync audits; audit_specs_ext (SPEC-READ-GROWTH: MockCreate
+  796,553 B <= 796,637; MockBlueprint 547,457 <= 548,924; ScopedBlueprint 203,051 <= 204,831); audit_seam;
+  audit_callgraph; audit_deep; audit_sync; every advertised engine self-test; mutation gates — audit_canonical 88
+  of 88 killed (budget 0), transport_core, analyse_engine; audit_mutation self-test. Outside the gate: a run restricted
+  to gate_axis2_nf (decision-point mode) shows one sorted->list survivor on a line unchanged since 2026.12.13 —
+  identical on production.
+
 ## 2026.12.13 — GAP-2026-12-04-R1.1-PLAN rev 1 (R1.1): no needless workers, no lost rounds, no futile figure send-backs — every exam
 
 (over release 2026.12.12. Owner go-ahead 2026-12-04. bootstrap (worker room turn sizes; --after-rotate);

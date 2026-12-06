@@ -15,6 +15,10 @@
 # section_rules.md / subtopic_manifest.json / registry.json. The SAME script
 # audits any exam with valid Step 0/1/2 outputs.
 #
+# v2.51 — 2026-12-05 — GAP-2026-12-05-R1.2-PLAN rev 2 (release 2026.12.14 R1.2, OD-10; with blueprint_core v2.21):
+#   A-AXIS2 compares a chemistry subject (or any subject whose targets name an organic-only ask format) in the one
+#   normalised vocabulary, on the formats the text measure can detect (bc.nf_axis2_measurable) — an organic-only target
+#   such as forward_product never reads 'short' (R1.1: every format read short by its full target). WARN-level gate.
 # v2.50 — 2026-12-01 — GAP-2026-11-30-R0-BASELINE rev 3.1 (release 2026.12.09 R0.5a; with blueprint_core v2.16):
 #   A-FIGPROFILE prints a WARN naming each thin figure profile (fewer analysed images than a dominant type needs)
 #   that blueprint_core now SKIPs instead of failing; a real FAIL is unchanged.
@@ -6736,8 +6740,18 @@ def gate_axis2_nf(src, blocks):
         for s, tg in (subs or {}).items():
             # release 2026.11.29 (G4): one format vocabulary for every recognised non-chemistry subject
             # (chemistry and an unrecognised subject name keep today's comparison)
+            # R1.2 OD-10 (owner opt-in): chemistry compares in the one vocabulary too, on the formats the text
+            # measure can detect (bc.nf_axis2_measurable) — the rest is the shape plan's (A-SHAPEMIX)
+            # (also a subject of any name whose targets name an ask format the text measure can never see — an organic
+            # format such as forward_product: those targets could only ever read 'short'; a subject whose targets are
+            # all measurable keeps today's comparison byte for byte)
+            _unm41 = set(getattr(bc, 'ASK_FORMATS', ())) - set(bc.nf_axis2_measurable()) \
+                if getattr(bc, 'C_CHEM_AXIS2_NORMALIZED', False) else set()
+            _chem41 = getattr(bc, 'C_CHEM_AXIS2_NORMALIZED', False) and (
+                bc.subject_family(s) == 'chemistry' or any(bc.normalize_ask_format(_k) in _unm41 for _k in (tg or {})))
             r = bc.nf_parity((meas.get(p) or {}).get(s) or {}, tg,
-                             normalize=bc.subject_family(s) not in ('chemistry', 'general'))
+                             normalize=_chem41 or bc.subject_family(s) not in ('chemistry', 'general'),
+                             only=bc.nf_axis2_measurable() if _chem41 else None)
             if r['status'] == 'FAIL':
                 short.append(f"{p}/{s}: " + ', '.join(f'{k} short {n}' for k, n in sorted(r['short'].items())))
     if short:
@@ -7652,7 +7666,7 @@ def gate_cert(src, args):
 # cert_contract before writing). Readers: gate_cert / gate_cert_late (S13-4c). A new quality_status prefix MUST be
 # added to QUALITY_STATUS_PREFIXES and CERT_OUTCOME in the same release, with a writer->reader round-trip self-test
 # naming it (CI gate CERT-CONTRACT, mock_sync_audit MS-CERT).
-AUDITOR_ID = 'audit_canonical v2.50'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
+AUDITOR_ID = 'audit_canonical v2.51'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
 CERT_SCHEMAS = (2, 3)                              # 2: v2.35-v2.43 writers (still read); 3: v2.44+
 QUALITY_STATUS_PREFIXES = ('CERTIFIED', 'UNRESOLVED', 'DISCLOSED', 'ESCALATED')
 # The certificate outcome of each stamp prefix: 'none' (no accepted finding), 'uncertified' (uncertified_items ->
@@ -14790,6 +14804,19 @@ def self_test():
                     'option_texts': ['A-(i), B-(ii)', 'A-(ii), B-(i)', 'A-(i), B-(i)', 'A-(ii), B-(ii)']}}
     _reset(); gate_axis2_nf({'blueprint': _bpF, 'concept_map': _cmF2, '_mockN': 2, 'manifest': _manN}, [])
     check('v241-A-AXIS2-conformant-passes', [l for l, c, m in RESULTS if c == 'A-AXIS2'] == ['OK'])
+    # R1.2 OD-10: an organic target the text measure cannot see (forward_product) never reads 'short'; a measurable
+    # one (statement_combination) still does; the subject's NAME does not matter ('OC' is no recognised family)
+    _manC = {'subtopics': {'oc.r.a': {'display_name': 'Rxn', 'section': 'OC', 'topic': 'Reactions'}}}
+    _cmC = {str(q): {'subtopic_id': 'oc.r.a', 'stem_text': f'Identify the major product P of reaction {q}.',
+                     'option_texts': ['A', 'B', 'C', 'D']} for q in (21, 22, 23)}
+    _bpC = dict(_bpN, format_target_per_mock={'2': {'Part B': {'OC': {'forward_product': 3}}}})
+    _reset(); gate_axis2_nf({'blueprint': _bpC, 'concept_map': _cmC, '_mockN': 2, 'manifest': _manC}, [])
+    check('r12-OD10-A-AXIS2-unmeasurable-organic-target-not-short',
+          [l for l, c, m in RESULTS if c == 'A-AXIS2'] == ['OK'])
+    _bpC2 = dict(_bpN, format_target_per_mock={'2': {'Part B': {'OC': {'forward_product': 2, 'statement_combination': 1}}}})
+    _reset(); gate_axis2_nf({'blueprint': _bpC2, 'concept_map': _cmC, '_mockN': 2, 'manifest': _manC}, [])
+    check('r12-OD10-A-AXIS2-measurable-shortfall-still-found', [l for l, c, m in RESULTS if c == 'A-AXIS2'] == ['FAIL']
+          and 'statement_combination short 1' in _msg('A-AXIS2') and 'forward_product' not in _msg('A-AXIS2'))
     _cmO = {'61': {'subtopic_id': 'ic.m.a', 'stem_text': 'The shapes of ClF3, IF7 and SF4 are, respectively',
                    'option_texts': ['T-shaped, pentagonal bipyramidal, see-saw', 'T-shaped, square pyramidal, see-saw',
                                     'trigonal planar, capped octahedral, tetrahedral', 'trigonal planar, square pyramidal, see-saw']},

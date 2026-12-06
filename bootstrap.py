@@ -1937,8 +1937,16 @@ def tokens_logged(bs, events):
                         logged[k] += 1
         if not any(issued.values()):
             return []
+        # R1.2 F-T6 (GAP-2026-12-05-R1.2-PLAN rev 2): the worker's own turns (jobs_start / delivered) with a total, and
+        # one verdict — a run whose total is a lower bound says so (R1.1: 9 reviewer and 2 adjudicator totals missing,
+        # ~0.38 M tokens unseen). A report line only; never a stop.
+        wt = [e for e in events or [] if isinstance(e, dict) and e.get("event") in ("jobs_start", "delivered")]
+        wl = sum(1 for e in wt if _room_worker_total(e) is not None)
+        full = all(logged[k] >= issued[k] for k in issued) and wl == len(wt)
         return ["TOKENS LOGGED: " + ", ".join(f"{k} {logged[k]} of {issued[k]} job(s)" for k in issued)
-                + " (Orchestrate O2-3: every returned job's total on jobs_return)"]
+                + f"; worker turns {wl} of {len(wt)} with a total"
+                + " (Orchestrate O2-3: every returned job's total on jobs_return)"
+                + (" — COMPLETE" if full else " — INCOMPLETE: the run's token total is a LOWER BOUND (RED; never a stop)")]
     except Exception:                                   # noqa: BLE001
         return []
 
@@ -4116,8 +4124,19 @@ def self_test():
             {"event": "jobs_return", "agents": [["switch", 5], ["worker", 1]]}]
     check("tokens logged (R1 F-4): jobs issued per kind vs totals logged; a report line only",
           tokens_logged(_tbs, _tev) == ["TOKENS LOGGED: reviewer 2 of 3 job(s), adjudicator 1 of 2 job(s), switch 1 of "
-                                        "1 job(s) (Orchestrate O2-3: every returned job's total on jobs_return)"]
+                                        "1 job(s); worker turns 0 of 0 with a total (Orchestrate O2-3: every returned "
+                                        "job's total on jobs_return) — INCOMPLETE: the run's token total is a LOWER BOUND "
+                                        "(RED; never a stop)"]
           and tokens_logged({}, _tev) == [] and tokens_logged(None, None) == [])
+    # R1.2 F-T6: every job and every worker turn logged -> COMPLETE; one worker turn without a total -> INCOMPLETE
+    _tbs2 = {"bv": {"jobs": [{"dir": "/h/b1/r1/reviewer_1"}, {"dir": "/h/b1/r1/q2_adj"}]}}
+    _tev2 = [{"event": "jobs_start", "agents": [["worker", 300000]]},
+             {"event": "jobs_return", "agents": [["reviewer", 30000], ["adjudicator", 20000]]}]
+    check("tokens logged (R1.2 F-T6): COMPLETE only when every job and worker turn has its total",
+          tokens_logged(_tbs2, _tev2)[0].endswith("— COMPLETE")
+          and "worker turns 1 of 1" in tokens_logged(_tbs2, _tev2)[0]
+          and "INCOMPLETE" in tokens_logged(_tbs2, _tev2 + [{"event": "delivered"}])[0]
+          and "worker turns 1 of 2" in tokens_logged(_tbs2, _tev2 + [{"event": "delivered"}])[0])
     _sbs = {"difficulty_labels": ["Easy", "Medium", "Hard"], "difficulty_plan_target": {"1": "Hard", "2": "Medium", "3": "Medium"},
             "bv": {"items": {"1": {"shallow_fix_used": {"content_sha": "x"}},
                              "2": {"solvers": {"solver_1": {"settled_by_one_fact": True}, "solver_2": {"settled_by_one_fact": True}}},

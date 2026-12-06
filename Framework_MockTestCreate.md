@@ -1,6 +1,6 @@
-# Framework_MockTestCreate v8.18
-# v8.18 — 2026-12-04 — release 2026.12.13 R1.1: G-FIG-SCALE silent when unfixable; STEP A2 reprints unreturned jobs.
-#   Entry v8.17 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.19
+# v8.19 — 2026-12-05 — release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2). Entry v8.18 moved to
+#   SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -14,10 +14,7 @@
 #
 # DETAILED ANSWER:
 #
-# Step 7 (THIS spec) performs a SELF-AUDIT after each batch. Through v5.35 an
-# INDEPENDENT audit (Step 8, MockCreateAudit) ran afterwards over the finished mock and
-# mandatorily executed the same canonical A-* gate catalogue. THAT STEP NO LONGER EXISTS
-# (v5.36 — audit steps retired framework-wide). Consequences, stated plainly:
+# Step 7 (THIS spec) performs a SELF-AUDIT after each batch; no later step audits the paper. Consequences:
 #
 #   • The A-* catalogue in mock_test_audit.py still exists and is still the canonical,
 #     hash-tracked auditor (audit_canonical.py). Step 6 still generates it. But it now
@@ -33,8 +30,7 @@
 #     be fixture-based (builds docx fixtures; asserts each gate CATCHES a planted defect and
 #     PASSES a clean one). The canonical auditor (audit_canonical.py) self-tests well above
 #     the floor. Request a corrected script if it prints N/M with N≠M, N < 35, is a
-#     CONSTANT-PRINT stub (no fixtures), exits non-zero, or errors. (The old "24/24"/"13/13"
-#     literals and the accept-ANY-N/N rule are superseded — see GATE-COUNT CONTRACT below.)
+#     CONSTANT-PRINT stub (no fixtures), exits non-zero, or errors.
 #     PURPOSE: Self-check before Q1 to verify the script works.
 #     IF MISSING: Step 7 CANNOT run the script but CAN still run using
 #     spec-level (Claude-executed) gate checking per S4-10/S4-11.
@@ -59,14 +55,13 @@
 # set, carrying the --audit-state COMPLETION GATE (S5-1A, C1-C7) and a
 # FIXTURE-BASED self-test (SELF-TEST: N/N, N >= AUTH_GATE_FLOOR = 35). Step 6 generates it;
 # Step 7 runs it (v5.36: the only step that does).
-# The old two-auditor / 13-vs-66 split is RETIRED — it enabled the hollow-stub false-clean.
 # RULE (v2.6 — kills BOTH count-drift AND the hollow stub): a caller runs `--self-test` and
 #   accepts "SELF-TEST: N/N PASS" ONLY WHEN the self-test is FIXTURE-BASED (builds docx
 #   fixtures; asserts each gate catches a planted defect and passes a clean one) AND
 #   N >= AUTH_GATE_FLOOR (35), exit 0. A CONSTANT-PRINT "N/N PASS" that executes no fixtures
 #   is REJECTED — it is not a working auditor (P1 hardened, audit_canonical.py).
 #   The specific N (35, 43, …) above the floor is INFORMATIONAL; fixture-based + floor is the
-#   pass/fail criterion. The stale literals "13/13", "24/24", "52", "65", "66/66" are superseded.
+#   pass/fail criterion.
 #
 # ════════════════════════════════════════════════════════════════════════
 # MANDATE 0 — NO QUESTION CONTENT IN CHAT (ABSOLUTE — ZERO EXCEPTIONS)
@@ -455,11 +450,10 @@
   (release 2026.11.29, G10 — supersedes "band wins"): a planned format is NEVER dropped to reach a band. The slot
   keeps its planned format and the writer / rewrite reaches the band INSIDE that format with a lever (statement
   combinations carry M1 necessarily-true / B5 discrimination, match lists carry M6 cross-unit / B4 cross-level, …
-  bc.levers_for); only when the bounded rewrites are spent does the item keep its MEASURED band, disclosed AMBER.
-  Under the old rule a band the writers could not reach converted every statement / match slot to direct (CSIR Maths
-  Mock01: 0 of 10 planned statement / match items delivered) — the paper lost its format mix AND still missed the
-  band. EC-16: an
+  bc.levers_for); only when the bounded rewrites are spent does the item keep its MEASURED band, disclosed AMBER. EC-16: an
   exam whose PYQs never use a format has target 0 and the converter never fires.
+  v8.19 (R1.2): FT is request-weighted (Blueprint §7-10, OD-13); slot formats are paired to bands as in S3-12f
+  (bc.pair_formats_to_bands). A-AXIS2 reads chemistry on the formats text can show (bc.nf_axis2_measurable).
   MEASUREMENT (D-06): the delivered item's format is RE-MEASURED by bc.nf_measure_axis2(item,
   figure_types.normalise_ask_format) — the SAME function PYQExplain used to write every PYQ record's ask_format,
   so targets and measurements share one vocabulary (statement | match | sequence | combination |
@@ -702,6 +696,7 @@
          at most bc.BC_FALLBACK_FIGURE_ORDERS times per question (never reset); then R5b restores a qualifying FIGURE
          version once; else the reviewed text is kept WITH its figure, 'disclosed', AMBER 'fallback_figure_kept' (its
          figure record is put back). Bounded: it always ends settled / disclosed.
+         v8.19 (F-D3): a level-only miss of any band settles after rung 1 (bc.bc_level_settle_rung; B-2 applies).
          A level miss alone settles at its
          measured band after rung 2 — after rung 1 for a top-band slot one band short (bc.bc_level_settle_rung) —
          (disclosed) and never takes rung 3; a top-band first draft whose only findings are computed shallowness gets
@@ -728,7 +723,8 @@
          never crash a batch or carry a question.
     LAW-BC-3 THREE SOLVERS (R2). Every reviewer is a solver (bc.BV_ROLES_SOLVE = solver_1..3, bc.C_SOLVERS = 3); the key
          decision uses the author and every returned reviewer answer.
-    LAW-BC-4 ADJUDICATION (R1). Any disagreement about the answer — a solver who differs, a decisive assumption, a
+    LAW-BC-4 ADJUDICATION (R1). Any disagreement about the answer — a solver who differs, a decisive assumption (v8.19: one
+         the question does not state — bc.bc_assumption_stated), a
          second defensible option, a 'low' confidence, a 'contested' selectivity — goes to ONE fresh adjudicator (job
          folder `<q>_adj`; 2+ in a round share `g<k>_adj` jobs, each judged alone — bc.bc_adjudicator_groups; a fresh context, its model as Orchestrate O2-2 says) BEFORE any rewrite. It sees the question as a
          candidate sees it with its proven structure text, the author's key and solution (concept_map[q].author_moves),
@@ -3866,6 +3862,66 @@ action: the same paper, the same two files, the same "continue".
   print(f"S3-12e: level targets for {len(LEVEL_TARGETS)} subtopic(s); hard supply "
         + (f"{_hsup.get('n_hard_content_full')} content-full top-band exemplar(s) of {_hsup.get('n_pool')} "
            f"({_hsup.get('source')} bands; advisory)" if _hsup else 'not recorded (pre-1.64.0 blueprint or no profile)'))
+
+  # ── S3-12f (v8.19 — R1.2 F-D1 Part B, GAP-2026-12-05-R1.2-PLAN rev 2) ─────────────────────
+  # FORMATS PAIRED TO BANDS. S3-12d planned how many questions of each shape the paper has; S3-12e placed the bands.
+  # Neither said WHICH band's slot gets which shape, so a Hard slot often got the shape the exam's EASY and MEDIUM
+  # questions use (R1.1: 12 of 16 Hard slots were 'identify the product'; 6 of the scope's 18 real Hard questions are).
+  # On a FRESH plan only, bc.pair_formats_to_bands swaps planned shapes between two slots of the same section (and
+  # F-11 subject) and qtype when both slots' subtopics can take the other's shape (the S3-12d capability rule) and the
+  # pair then matches the exam's own P(band | shape) better (blueprint format_band_table, else the ladder's ranked
+  # questions). Shape COUNTS, band counts, sections and qtypes are unchanged (A-SHAPEMIX reads the same totals); a
+  # stimulus-group member is never moved; a resumed paper keeps its frozen plan (EC-19). Deterministic, bounded
+  # (n² swaps at most), never a stop; bc.C_PAIR_FORMATS_TO_BANDS False = today.
+  _sp_before_12f = dict(SHAPE_PLAN)
+  try:
+    _fresh_12f = not ('shape_plan' in bs_prev and bs_prev.get('batches_completed'))
+    if _fresh_12f and difficulty_plan and any(not str(q).startswith('_') for q in SHAPE_PLAN):
+        _fbt_12f = bp.get('format_band_table') if isinstance(bp.get('format_band_table'), dict) \
+            and bp['format_band_table'].get('N') else bc.ld_fmt_band_table(globals().get('LADDER'), labels=difficulty_labels)
+        _secs_12f = globals().get('PLAN_SECTIONS')
+        if not isinstance(_secs_12f, list):
+            _secs_12f = bp.get('sections') if isinstance(bp.get('sections'), list) else []
+        _grp_12f = {}
+        for _s12f in _secs_12f:
+            try:
+                _lo12f, _hi12f = int(_s12f['q_range'][0]), int(_s12f['q_range'][1])
+            except (KeyError, IndexError, TypeError, ValueError):
+                continue
+            for _q12f in range(_lo12f, _hi12f + 1):
+                _grp_12f[_q12f] = str(_s12f.get('name', ''))
+        for _q11, _sj11 in (globals().get('F11_SUBJ_BY_Q') or {}).items():
+            if str(_q11).isdigit():
+                _grp_12f[int(_q11)] = _grp_12f.get(int(_q11), '') + '|' + str(_sj11)
+        _caps_12f = globals().get('_sub_shapes') if isinstance(globals().get('_sub_shapes'), dict) else {}
+        _gid_12f = globals().get('STIM_GID_BY_Q') if isinstance(globals().get('STIM_GID_BY_Q'), dict) else {}
+        _slots_12f = [{'q': str(q), 'qtype': _qtype_by_q.get(q, 'mcq'), 'group': _grp_12f.get(int(q)),
+                       'locked': int(q) in _gid_12f or str(q) in {str(x) for x in _gid_12f}}
+                      for q in sorted(subtopic_by_qnum)]
+        _band_12f = {str(q): b for q, b in difficulty_plan.items()}
+        _pair_12f = bc.pair_formats_to_bands(
+            _slots_12f, SHAPE_PLAN, _band_12f, _fbt_12f,
+            can_take=lambda q, sh: (not _caps_12f) or bc.canonical_shape(sh) in
+            {bc.canonical_shape(x) for x in (_caps_12f.get(subtopic_by_qnum.get(int(q))) or [])})
+        if _pair_12f['swaps']:
+            SHAPE_PLAN = dict(_pair_12f['plan'])
+        print(f"S3-12f: shapes paired to bands — {len(_pair_12f['swaps'])} swap(s)"
+              + (' (bound reached)' if _pair_12f['capped'] else '')
+              + f"; P(band | shape) from {(_fbt_12f or {}).get('N', 0)} graded past question(s)"
+              + ('' if (_fbt_12f or {}).get('N') else ' — none: plan unchanged (dormant)')
+              + "; shape and band counts unchanged in every section")
+        if _pair_12f['swaps'] and difficulty_labels:
+            _tc12f = {}
+            for _q12f, _sh12f in SHAPE_PLAN.items():
+                if not str(_q12f).startswith('_') and _band_12f.get(str(_q12f)) == difficulty_labels[-1] \
+                        and isinstance(_sh12f, str):
+                    _tc12f[_sh12f] = _tc12f.get(_sh12f, 0) + 1
+            print(f"S3-12f: {difficulty_labels[-1]} slots now hold " + ', '.join(f"{k} {v}" for k, v in sorted(_tc12f.items())))
+    elif not _fresh_12f:
+        print("S3-12f: resumed paper — shape plan FROZEN, no pairing (EC-19)")
+  except Exception as _x12f:                          # S3-12f never stops a session: the plan stays as S3-12d made it
+      SHAPE_PLAN = _sp_before_12f
+      print(f"S3-12f: not run ({type(_x12f).__name__}) — shape plan unchanged (S3-12d)")
   ```
   RULES. (1) A resumed run NEVER re-assigns shapes (S4-12 reads batch_state['shape_plan']).
   (2) The item MUST render its assigned shape (S7-QUALITY `shape`); a mismatch is an item
@@ -3890,7 +3946,8 @@ action: the same paper, the same two files, the same "continue".
       Build K-BAL balanced, K-PAT compliant answer sequence.
       K-BAL: 20-30% per option globally, 15-35% per section.
       K-PAT: max run of 2 consecutive identical answers GLOBALLY
-             (including cross-section boundaries).
+             (including cross-section boundaries); v8.19: and no repeating key cycle of period
+             <= 4 over 2p+1 keys (bc.kpat_cycle), avoided without touching K-BAL.
       v4.5: MSQ (answer_cardinality=='multi') Q positions are EXCLUDED from the single-position
       pool exactly like fixed_set positions — their answer is a SET, so single-position
       K-BAL share and K-PAT "run of identical answers" are undefined for them. The MSQ
@@ -3932,6 +3989,14 @@ action: the same paper, the same two files, the same "continue".
           # Prefer under-represented options (for K-BAL):
           min_count = min(option_counts[o] for o in available)
           preferred = [o for o in available if option_counts[o] == min_count]
+          # v8.19 (R1.2 K-PAT, GAP-2026-12-05-R1.2-PLAN rev 2): among those, one that does not complete a key CYCLE
+          # (period <= 4 over 2p+1 keys — R1.1 Q1-Q9 read 2,4,1,3,2,4,1,3,2); when every one would, an option used once
+          # more that keeps the K-BAL band reachable; else today's set (never a stop). bc.C_KPAT_CYCLE_RULE False = today.
+          try:
+              import blueprint_core as _bc_kp
+              preferred = _bc_kp.kpat_budget_pick(sequence, option_counts, available, n_free) or preferred
+          except Exception:
+              pass
           choice = random.choice(preferred)
 
           sequence.append(choice)
@@ -5003,6 +5068,9 @@ action: the same paper, the same two files, the same "continue".
            ```
            Write them to the cumulative docx (append to prior batches' Qs).
            Write each question's answer to the sidecar immediately (S11-2).
+           v8.19 (R1.2 F-S4): after each question's sidecar entry run `final_assembly.bv_precheck(EXAM, N, q)`; fix what it
+           prints before writing the next one (it says when to go on). F-D2: the packet's examples share the slot's
+           band AND planned format — never copy one.
            v7.0 (S0-BC): with each question also record, in its sidecar entry (quality={...}): author_moves — the
            moves of YOUR OWN solution, one line per inferential step (the list you counted with counting_rules; the
            adjudicator reads it, LAW-BC-4); v7.1 (P3, G-SELFCOUNT): author_counts — {'facets': [...], 'moves': [the
@@ -5671,7 +5739,7 @@ action: the same paper, the same two files, the same "continue".
                   re-keyed answer could not keep its planned position — its batch footer line says
                   so (bc_footer 'kbal_kept') — counts at its PLANNED position here; the deviation is
                   disclosed, never repaired by moving the key.)
-  [ ] G-KPAT:     No run of 3+ identical consecutive answers.
+  [ ] G-KPAT:     No run of 3+ identical consecutive answers, no key cycle (bc.kpat_cycle).
   [ ] G-CONT:     No question content visible in this chat response. (MANDATE 0)
   [ ] G-KEY:      answer_key.json has an entry for every Q in this batch.
   [ ] G-FIGRECORD: (v7.0 — S0-BC B-05) every ORGANIC structure picture of this batch has its
@@ -15728,7 +15796,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.18
+# END OF Framework_MockTestCreate v8.19
 # Version: 5.8 | Date: 2026-07-04
 # (Full per-version rationale was RELOCATED 2026-07-31 to CHANGELOG.md, section
 #  'ARCHIVE — Framework_MockTestCreate' — that archive is authoritative for history.

@@ -1,6 +1,6 @@
-# Framework_MockTestOrchestrate v1.18.0
-# v1.18.0 — 2026-12-04 — release 2026.12.13 R1.1: worker room counts turns at measured size; a ROTATE with room
-#   gets its message once more. Entry v1.17.0 moved to SPEC_HISTORY.md.
+# Framework_MockTestOrchestrate v1.19.0
+# v1.19.0 — 2026-12-05 — release 2026.12.14 R1.2: STEP A2 reads jobs_start (an unstarted round). Entry v1.18.0
+#   moved to SPEC_HISTORY.md.
 
 ## O0-1 — Why this spec exists
 
@@ -160,7 +160,9 @@ is an earlier turn's and is handled as a turn that ended without that line (belo
   always. The drop lasts for this run only (O2-1 records the lean types afresh at the next run).
   Start them in waves of at most SESSION_BUDGET.json `parallel_jobs_max` (each wave in ONE message: one sub-agent
   call per job, every call in the same message) so they run at the same time, and wait for all; only when the tool
-  cannot run them together, one after another. Run `python3 bootstrap.py --timing-log jobs_start` before the first
+  cannot run them together, one after another. v1.19.0: STEP A2 reads `jobs_start` to tell an unstarted round from
+  an unreturned one — a STEP A2 "NOT started" line names the SAME folders: start them. Run `python3 bootstrap.py
+  --timing-log jobs_start` before the first
   wave and `--timing-log jobs_return` after the last (v1.14.0: `jobs_start` with `--agent-tokens "worker=<W>"`, W as
   in O2-5; R0.5a: `worker=<W>` is ALSO added to `jobs_return`, `delivered` and `worker_start` (the W of the worker
   being replaced) whenever the tool reported a total for it; R0.5b: on EVERY `jobs_start` and replacing `worker_start`
@@ -650,4 +652,4 @@ defect: the paper continues on the PREVIOUS verified production release (Step 0 
 framework incident naming the stop site is recorded in difficulty_state['incidents']. A worker report that is
 missing, stale or for the wrong part is answered with a fresh worker that resumes the saved state.
 
-# END OF Framework_MockTestOrchestrate v1.18.0
+# END OF Framework_MockTestOrchestrate v1.19.0

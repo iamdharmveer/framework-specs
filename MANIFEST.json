@@ -1,5 +1,5 @@
 {
-  "framework_version": "2026.12.13",
+  "framework_version": "2026.12.14",
   "generated_by": "gen_manifest.py",
   "routes": {
     "PYQPrepare": [
@@ -237,11 +237,11 @@
   },
   "files": {
     "Framework_Blueprint.md": {
-      "sha256": "794da51615ce4f898997c92ab3eb97fc04249f72e026feea61a9be44a67620b1",
-      "version_header": "# Framework_Blueprint v1.66.1 \u2014 Universal Mock Test Blueprint Generator",
-      "end_sentinel": "# END OF Framework_Blueprint v1.66.1",
-      "lines": 8055,
-      "bytes": 452257
+      "sha256": "8e9af8ff920d65909adca06810903e9a0c5876a88614ff2ee6478b30a59a340f",
+      "version_header": "# Framework_Blueprint v1.67.0 \u2014 Universal Mock Test Blueprint Generator",
+      "end_sentinel": "# END OF Framework_Blueprint v1.67.0",
+      "lines": 8075,
+      "bytes": 454172
     },
     "Framework_DeliveryFooter.md": {
       "sha256": "fa2cd8b82cf05439b3868676b719757caab43c23555f7a9b67f155080a7eb4f1",
@@ -272,11 +272,11 @@
       "bytes": 331633
     },
     "Framework_MockTestCreate.md": {
-      "sha256": "248e7ed74dadbe7a42ad068d2fa5ac768aadc352959edffca59a469f82096211",
-      "version_header": "# Framework_MockTestCreate v8.18",
+      "sha256": "3398fa0543a5014b5e6d95105cbad60a5bcfc6ca5d127feefb2708de5a8b511b",
+      "version_header": "# Framework_MockTestCreate v8.19",
       "end_sentinel": "# \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550",
-      "lines": 15811,
-      "bytes": 1117565
+      "lines": 15879,
+      "bytes": 1122699
     },
     "Framework_MockTestExplain.md": {
       "sha256": "3097457b8eb117373f6a609b40d18d74f345fe91681875c0713fe73ae0f63376",
@@ -286,11 +286,11 @@
       "bytes": 327885
     },
     "Framework_MockTestOrchestrate.md": {
-      "sha256": "8b226a4138b058d9ef124a96efdf988838f10ce2cf9ef1380fbbc0566be37f7e",
-      "version_header": "# Framework_MockTestOrchestrate v1.18.0",
-      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.18.0",
-      "lines": 653,
-      "bytes": 57184
+      "sha256": "9ef69d00f749529c06528301ef4c3346cf990c60fa0243dd017458505ae1a1a0",
+      "version_header": "# Framework_MockTestOrchestrate v1.19.0",
+      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.19.0",
+      "lines": 655,
+      "bytes": 57300
     },
     "Framework_NotesAudit.md": {
       "sha256": "db6b17796fa13fa35be60244325627fe1314420a6d15d9a41142dcbca73b31be",
@@ -405,11 +405,11 @@
       "bytes": 126884
     },
     "Framework_ScopedBlueprint.md": {
-      "sha256": "a2c198ff1ad2d444fa15c986e9df6c11ee9230a47468bb7bb5fe06c44ffab647",
-      "version_header": "# Framework_ScopedBlueprint v1.17.0 \u2014 Universal Subject / Topic / Sub-Topic Test Blueprint Generator",
-      "end_sentinel": "# END OF Framework_ScopedBlueprint v1.17.0 (\u00a71\u2013\u00a710, adversarially verified; fixed-uniform difficulty override, hardened; figure-type laws)",
-      "lines": 1789,
-      "bytes": 108561
+      "sha256": "a1de02b29291e3cfc1f16dd0f75328d842725ee4d3cfeecadcb9e6f45140763c",
+      "version_header": "# Framework_ScopedBlueprint v1.18.0 \u2014 Universal Subject / Topic / Sub-Topic Test Blueprint Generator",
+      "end_sentinel": "# END OF Framework_ScopedBlueprint v1.18.0 (\u00a71\u2013\u00a710, adversarially verified; fixed-uniform difficulty override, hardened; figure-type laws)",
+      "lines": 1804,
+      "bytes": 109766
     },
     "validate_framework_md.py": {
       "sha256": "354eab3cb40cbb14da96cecb449c5ab1ef05502f3e96bbffc8c96798f7437e30",
@@ -433,11 +433,11 @@
       "bytes": 69628
     },
     "blueprint_core.py": {
-      "sha256": "a2ae827bf54c1e1b7895fbbe081cb8c5df8fe5e6f45b8ad466f188bda40365da",
+      "sha256": "cf5d8bf7283b960033fa02ab6603df24a7ef9328258613dad9139cba28d63d46",
       "version_header": "\"\"\"",
       "end_sentinel": "    print(\"blueprint_core.py \u2014 shared allocation core. Run with --self-test.\")",
-      "lines": 39125,
-      "bytes": 2418633
+      "lines": 40139,
+      "bytes": 2487912
     },
     "paper_pipeline.py": {
       "sha256": "3ce329b9bf1b8af8f851e2a621536b36c66fcfd1f94c237ccfa86bad80b1ae69",
@@ -447,11 +447,11 @@
       "bytes": 177915
     },
     "final_assembly.py": {
-      "sha256": "c781b2db9cea71eb0ef557357663500a3b0b664d38df98818a6a5bc3a11c508e",
+      "sha256": "74f32f9e176ab174ec30d1c1c3b51f2ec17a6749f4f20dfeedb3ab79d69482d7",
       "version_header": "\"\"\"",
       "end_sentinel": "    print(\"final_assembly.py \u2014 Step 7 Final Assembly engine. Run with --self-test.\")",
-      "lines": 7272,
-      "bytes": 508416
+      "lines": 7748,
+      "bytes": 541736
     },
     "corpus_io.py": {
       "sha256": "32b302ff97a1d3e164ddd3ee84fe6a7ee2a2b5f69a7f70c8046061c0db6219c2",
@@ -496,11 +496,11 @@
       "bytes": 48716
     },
     "audit_canonical.py": {
-      "sha256": "913d6fc1e3c9c7acfceea581c15a939fb98fcde31d8ce5dc42edcab9310203be",
+      "sha256": "b0e09b1d8816ddcdf7a42e673dd9380ebc985c621ae966a15184c0e5c97e5dae",
       "version_header": "#!/usr/bin/env python3",
       "end_sentinel": "    main()",
-      "lines": 15345,
-      "bytes": 942856
+      "lines": 15372,
+      "bytes": 945625
     },
     "spec_source.py": {
       "sha256": "b33e1f70d0bc15befe5b04814edde9cae4fea681bcaaac30378f01f8c8e7efc2",
@@ -615,11 +615,11 @@
       "bytes": 140225
     },
     "SPEC_SECTIONS.json": {
-      "sha256": "665a3f17b305bf2e27a5b2b8abc7fb9ac65162eef2397c213bcfb15e6f17759f",
+      "sha256": "c8f3346162bfe0bb061b1b61bd14818902132f65ab0593c58b7e2e350de082ca",
       "version_header": "{",
       "end_sentinel": "}",
       "lines": 9468,
-      "bytes": 259853
+      "bytes": 259855
     },
     "MUTATION_BUDGETS.json": {
       "sha256": "1f233eb6c45e76639f543fc747392fe0b55d88fc0cc92bfc4d3cf50f4fa8dcab",
@@ -650,11 +650,11 @@
       "bytes": 6432
     },
     "SPEC_HISTORY.md": {
-      "sha256": "11be39dc2e96e1ac47f84c90c2a1b3100771eb0bee4c5719d67f41e97606d3b8",
+      "sha256": "7a198e94279e2127aea93f1d4981fd953bf533a9ad74a4350661e207efad6254",
       "version_header": "# SPEC_HISTORY v1.0 \u2014 per-spec version history, moved off the execution path",
       "end_sentinel": "```",
-      "lines": 8541,
-      "bytes": 649408
+      "lines": 8606,
+      "bytes": 654506
     },
     "CHEMISTRY_EXPLAIN_LEARNINGS_v1.md": {
       "sha256": "49f54bb81e320e2ef216bc78f2e28accd7d48182144ab65b565f82bda6b845bf",
