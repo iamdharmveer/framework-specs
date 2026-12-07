@@ -1,5 +1,67 @@
 # Changelog
 
+## 2026.12.15 — R1.3-TOKEN-SPEED-PLAN (R1.3): less waiting, better token logs; decisions exactly as 2026.12.14 — every exam
+
+(over release 2026.12.14. Owner rulings 2026-12-06: Q1 no, Q2 B (adjudicate once, on the delivered text), Q8 fine;
+R1.3 = token and speed only, never lowering difficulty; difficulty work (Q3-Q6) moves to R1.4 after research.
+blueprint_core v2.22; bootstrap (--jobs, standby test, TOKENS line, report line); Framework_MockTestCreate v8.20;
+Framework_MockTestOrchestrate v1.20.0. No new hard stop, job type, review round or loop; no change to a hard gate, the
+key rule, quorum, the Hard certification rule (B-1), BV_MAX_ROUNDS, the rewrite ladder, rendering, LEAN_AGENT_DEFS,
+SESSION_BUDGET.json or STEP_CONTRACTS.json. Every question decision is exactly as 2026.12.14 makes it.)
+
+**Evidence (R1.2 bench, 2026-12-06 — R1.2-BENCH-1-ANALYSIS).** 11 of 40 adjudications ran on an agreed key (author
++ 3 solvers, all high confidence, no claim) whose only K-PASS trigger was an assumption flag, on a text the same
+step then rewrote. Workers waited for a standby GRADE_REQUEST test the orchestrator had to remember; job totals missing
+from the timing log made TOKENS LOGGED read INCOMPLETE with no hint which.
+
+**Shipped.**
+- T5: jobs_start prints the O2-10 standby test (ROOM standby: START | NOT NEEDED) for the next batch — only when the
+  newest worker report is this run's GRADE_REQUEST (written after run_start); never after the last batch, never in
+  DIRECT MODE, never twice in a batch (a START already logged this batch, or a standby waiting / reading). The test
+  and its decision are the R1.2 ones (`--worker-room standby`); a run where it prints nothing is 2026.12.14.
+- T6: `--timing-log jobs_start --jobs <n>`; after jobs_return a `TOKENS: k of n` line names missing job totals and the
+  `--timing-log jobs_tokens` command that adds them late (counted like a jobs_return total; ignored by the timing
+  phases and the worker-room estimate unless it carries a worker total).
+- A3: Create S3-12f writes batch_state.shape_pairing (ran / table size and source / swaps / capped, or why it did not
+  run) — diagnostics only, read by nothing; built in its own guard, so it can never change the shape plan.
+- T1 (owner Q2-B) is BUILT BUT SHIPPED OFF: C_ADJ_DEFER_TO_DELIVERED = False (bc_apply = one call of _bc_apply_core,
+  exactly 2026.12.14). The final audit (2026-12-07) stress-ran it with few rounds left and adjudicators that reject:
+  when an adjudicator would reject an agreed key, 2026.12.14 learns it early and writes a fix; T1 learns it late or
+  (no round left at a restore) never, so the question can end on another path — in stress lives a LOWER band
+  (Hard -> Medium) or a key delivered unadjudicated. That breaks the owner's rule (never lower difficulty or
+  correctness), so it stays off until a bench measures how often adjudicators reject agreed keys (R1.4 decision).
+  Its code, self-tests and report line (ADJUDICATION DEFERRED; printed only when it ran) stay, dormant.
+- Not shipped, with reasons (R1.3-TOKEN-SPEED-PLAN §4): T2 (cheaper adjudicator brief) and T4 (smaller grader
+  packets) — no measured saving without a quality risk; T3 / F-T8 (skip rung-0 re-grades) — would change a measured
+  band; T7 (merge solver + grader) — breaks blind independence; T8 (orchestrator trims) — needs the orchestrator
+  transcript, not yet shared.
+- Spec read: MockCreate route FINAL read within SPEC-READ-GROWTH; v1.19.0 Orchestrate and v8.19 Create entries moved to
+  SPEC_HISTORY.md. LAW-BC-4 text is the 2026.12.14 text.
+
+**Expected effect.** ~2 min less per paper (the last batch's worker read moves out of the batch time — T5); every
+missing job total is named while it can still be logged (T6). Tokens per paper: unchanged in this release (T1 off).
+Difficulty and correctness: unchanged — the decision engine decides exactly as 2026.12.14.
+
+**Verification (final audit 2026-12-07, two passes).**
+- Decision engine vs 2026.12.14, identical reviewer results: 5,000 question lives — 5,000 identical step by step; stress
+  16,800 lives (1 / 2 / 3 / 4 / 6 / 8 / 12 rounds x adjudicator rejecting 0 / 50 / 100 %) — 0 differences in any step
+  or final (band, key, certification). STEP A2 loop fuzz 400 batches x 2 runs: same DONE / calls / rewrites, 0 raises,
+  0 loops.
+- S3-12f: 3,000 random plans run through the 2026.12.14 and the new spec block — 0 SHAPE_PLAN differences; a forced
+  failure inside the record keeps the plan (300 of 300).
+- bootstrap new functions: 70,000 malformed-input cases (events, reports, agents, batch states) — 0 raises (one raise
+  found and fixed in jobs_tokens_check: a malformed agents item).
+- Self-tests: blueprint_core 1940/1940 (+17: _r13_self_test — shipped off; with the switch on: rewrite without adjudication,
+  delivered text adjudicated, doubt cases identical, MSQ / quorum code not deferred, unwritten rewrite adjudicated,
+  restored version adjudicated first and never deferred again, wrong key disclosed, inputs untouched), bootstrap
+  129/129, final_assembly 360/360 (unchanged), audit_canonical 706/706 (unchanged).
+- Mutation testing of the new code: 29 hand-written mutants, 26 killed, 3 proven equivalent double guards
+  (60,000 random cases, 0 differences).
+- Full CI (validate.yml) on the shipped bytes: GREEN — manifests current; bootstrap VERIFIED; validate_framework_md;
+  check_triggers; notes / spec-name / mock-sync audits; handshake_audit 272 ok, 0 FAIL; audit_specs_ext 0 issues
+  (SPEC-READ-GROWTH within limit); audit_seam; audit_callgraph; audit_deep; audit_sync (25 specs, 23 triggers,
+  0 findings); every engine self-test; mutation gates (audit_canonical 0 survivors, transport_core, analyse_engine).
+
 ## 2026.12.14 — GAP-2026-12-05-R1.2-PLAN rev 2 (R1.2): no futile climbs, no adjudication on agreement, no lost rounds, formats that fit the band — every exam
 
 (over release 2026.12.13. Owner rulings 2026-12-05: OD-1 yes, OD-2 yes, OD-3 no, OD-4 later, OD-5 yes, OD-6 R1.3 trial,

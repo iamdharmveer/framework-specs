@@ -1,6 +1,5 @@
-# Framework_MockTestCreate v8.19
-# v8.19 — 2026-12-05 — release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2). Entry v8.18 moved to
-#   SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.20
+# v8.20 — 2026-12-06 — release 2026.12.15 R1.3. Entry v8.19 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -3874,6 +3873,7 @@ action: the same paper, the same two files, the same "continue".
   # stimulus-group member is never moved; a resumed paper keeps its frozen plan (EC-19). Deterministic, bounded
   # (n² swaps at most), never a stop; bc.C_PAIR_FORMATS_TO_BANDS False = today.
   _sp_before_12f = dict(SHAPE_PLAN)
+  S3_12F_RECORD = {'ran': False}                      # R1.3 A3: what S3-12f did, kept in batch_state (measurement only)
   try:
     _fresh_12f = not ('shape_plan' in bs_prev and bs_prev.get('batches_completed'))
     if _fresh_12f and difficulty_plan and any(not str(q).startswith('_') for q in SHAPE_PLAN):
@@ -3905,6 +3905,12 @@ action: the same paper, the same two files, the same "continue".
             {bc.canonical_shape(x) for x in (_caps_12f.get(subtopic_by_qnum.get(int(q))) or [])})
         if _pair_12f['swaps']:
             SHAPE_PLAN = dict(_pair_12f['plan'])
+        try:                                          # the record never touches the plan
+          S3_12F_RECORD = {'ran': True, 'table_n': (_fbt_12f or {}).get('N'),
+                           'table_source': 'blueprint' if _fbt_12f is bp.get('format_band_table') else 'ladder',
+                           'swaps': [list(x) for x in _pair_12f['swaps']], 'capped': bool(_pair_12f['capped'])}
+        except Exception:
+          S3_12F_RECORD = {'ran': True}
         print(f"S3-12f: shapes paired to bands — {len(_pair_12f['swaps'])} swap(s)"
               + (' (bound reached)' if _pair_12f['capped'] else '')
               + f"; P(band | shape) from {(_fbt_12f or {}).get('N', 0)} graded past question(s)"
@@ -3919,8 +3925,10 @@ action: the same paper, the same two files, the same "continue".
             print(f"S3-12f: {difficulty_labels[-1]} slots now hold " + ', '.join(f"{k} {v}" for k, v in sorted(_tc12f.items())))
     elif not _fresh_12f:
         print("S3-12f: resumed paper — shape plan FROZEN, no pairing (EC-19)")
+        S3_12F_RECORD = {'ran': False, 'why': 'resumed'}
   except Exception as _x12f:                          # S3-12f never stops a session: the plan stays as S3-12d made it
       SHAPE_PLAN = _sp_before_12f
+      S3_12F_RECORD = {'ran': False, 'why': type(_x12f).__name__}
       print(f"S3-12f: not run ({type(_x12f).__name__}) — shape plan unchanged (S3-12d)")
   ```
   RULES. (1) A resumed run NEVER re-assigns shapes (S4-12 reads batch_state['shape_plan']).
@@ -4266,6 +4274,7 @@ action: the same paper, the same two files, the same "continue".
       'current_batch': 1,
       'quality_readiness': QUALITY_READINESS,   # v5.90 S3-2e record (A-READINESS reads it)
       'shape_plan': SHAPE_PLAN,                  # v5.90 S3-12d plan, frozen (S4-12 reads it; never re-assigned)
+      'shape_pairing': globals().get('S3_12F_RECORD'),   # R1.3 A3: S3-12f's record (measurement; nothing reads it)
       'mechanics_used': {},
       'templates_used': {},
       'rotation_state': {},
@@ -15796,7 +15805,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.19
+# END OF Framework_MockTestCreate v8.20
 # Version: 5.8 | Date: 2026-07-04
 # (Full per-version rationale was RELOCATED 2026-07-31 to CHANGELOG.md, section
 #  'ARCHIVE — Framework_MockTestCreate' — that archive is authoritative for history.

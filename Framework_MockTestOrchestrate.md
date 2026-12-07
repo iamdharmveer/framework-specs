@@ -1,5 +1,5 @@
-# Framework_MockTestOrchestrate v1.19.0
-# v1.19.0 — 2026-12-05 — release 2026.12.14 R1.2: STEP A2 reads jobs_start (an unstarted round). Entry v1.18.0
+# Framework_MockTestOrchestrate v1.20.0
+# v1.20.0 — 2026-12-06 — release 2026.12.15 R1.3 (jobs_start --jobs, standby test, jobs_tokens). Entry v1.19.0
 #   moved to SPEC_HISTORY.md.
 
 ## O0-1 — Why this spec exists
@@ -162,14 +162,14 @@ is an earlier turn's and is handled as a turn that ended without that line (belo
   call per job, every call in the same message) so they run at the same time, and wait for all; only when the tool
   cannot run them together, one after another. v1.19.0: STEP A2 reads `jobs_start` to tell an unstarted round from
   an unreturned one — a STEP A2 "NOT started" line names the SAME folders: start them. Run `python3 bootstrap.py
-  --timing-log jobs_start` before the first
-  wave and `--timing-log jobs_return` after the last (v1.14.0: `jobs_start` with `--agent-tokens "worker=<W>"`, W as
-  in O2-5; R0.5a: `worker=<W>` is ALSO added to `jobs_return`, `delivered` and `worker_start` (the W of the worker
-  being replaced) whenever the tool reported a total for it; R0.5b: on EVERY `jobs_start` and replacing `worker_start`
-  it is REQUIRED, never skipped (work_unit_tokens is measured from it) — measurement only; R0.5c: a total the tool reported
-  after the worker's last return — none yet: leave `worker=` out of this log line (log only; O2-5 unchanged); `jobs_return` with `--agent-tokens` listing, for every job of this request that returned, `reviewer=<n>`,
-  `adjudicator=<n>` (an `_adj` folder) or `switch=<n>` (a `_switch` folder) — n = the total tokens the sub-agent tool
-  reported for that job; a job with no reported total is left out, never estimated). Model as in O2-2
+  --timing-log jobs_start --jobs <n> --agent-tokens "worker=<W>"` before the first wave (n = the job folders this
+  request starts; W as in O2-5 — REQUIRED on every jobs_start and on a replacing `worker_start` (the replaced worker's
+  W), also on `jobs_return` / `delivered` when the tool reported one; none since the worker's last return: leave
+  `worker=` out) and `--timing-log jobs_return --agent-tokens "<kind>=<n> ..."` after the last: one item per returned
+  job, kind `reviewer`, `adjudicator` (`_adj` folder) or `switch` (`_switch` folder), n = the total tokens the tool
+  reported for it (none: left out, never estimated). Measurement only (O2-5 unchanged). v1.20.0: jobs_start prints the
+  O2-10 standby test — act on `ROOM standby: START` (O2-10 step 1); a `TOKENS: k of n` line after jobs_return: log each
+  missing total with `--timing-log jobs_tokens --agent-tokens "<kind>=<n> ..."`. Model as in O2-2
   (v1.13.0: from `worker_models` only — with one entry, the same model as the worker, in a FRESH context); a folder
   whose name ends in `_switch` (v1.7.0; R0.5a: a job in which some question's role is asked again because its previous
   ask returned no usable record — reason `no_result`; `ASK_REASON.txt` in each job folder names every row's reason:
@@ -307,7 +307,8 @@ run continues, and the conflict is written as one line to the CHAT BLOCK FILE of
 A fresh worker reads the whole route before it can work (O3-2). When that read is needed, it is done WHILE THE USER
 READS the batch just delivered, never inside a batch's time:
 1. v1.10.0: the standby is started as EARLY as the need is known — after the session start report and after every
-   GRADE_REQUEST, as well as at BATCH_DELIVERED (whichever comes first), by the same test below — so its read runs
+   GRADE_REQUEST (v1.20.0: jobs_start prints it), as well as at BATCH_DELIVERED (whichever comes first), by the same
+   test below — so its read runs
    while the current batch is being reviewed, not only while the user reads. At each of those points (v1.17.0: `bootstrap.py
    --worker-room standby --next <continue|last-continue>` prints START / NOT NEEDED): when the current worker will fail O2-5 condition 2 for the NEXT
    batch (W + R > `rotate_tokens`, R as O2-5 says for that batch — with `fa_work_unit_tokens` added when it is the
@@ -652,4 +653,4 @@ defect: the paper continues on the PREVIOUS verified production release (Step 0 
 framework incident naming the stop site is recorded in difficulty_state['incidents']. A worker report that is
 missing, stale or for the wrong part is answered with a fresh worker that resumes the saved state.
 
-# END OF Framework_MockTestOrchestrate v1.19.0
+# END OF Framework_MockTestOrchestrate v1.20.0

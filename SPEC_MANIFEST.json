@@ -37,10 +37,10 @@
     },
     "Framework_MockTestCreate.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
-      "lines": 15879,
-      "sha256": "3398fa0543a5014b5e6d95105cbad60a5bcfc6ca5d127feefb2708de5a8b511b",
-      "size_bytes": 1122699,
-      "version_header": "# Framework_MockTestCreate v8.19"
+      "lines": 15888,
+      "sha256": "3e3664a49f4fcbcf2acef444423ca6fcac67e31398c69308b3e75f5903468404",
+      "size_bytes": 1123481,
+      "version_header": "# Framework_MockTestCreate v8.20"
     },
     "Framework_MockTestExplain.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
@@ -50,11 +50,11 @@
       "version_header": "# Framework_MockTestExplain v1.57.1"
     },
     "Framework_MockTestOrchestrate.md": {
-      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.19.0",
-      "lines": 655,
-      "sha256": "9ef69d00f749529c06528301ef4c3346cf990c60fa0243dd017458505ae1a1a0",
-      "size_bytes": 57300,
-      "version_header": "# Framework_MockTestOrchestrate v1.19.0"
+      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.20.0",
+      "lines": 656,
+      "sha256": "7e1fdb58b95c2fd14a1928bc5968c38945e32d7aa9cc8d876d7b73b69a148502",
+      "size_bytes": 57295,
+      "version_header": "# Framework_MockTestOrchestrate v1.20.0"
     },
     "Framework_NotesAudit.md": {
       "end_sentinel": "# END OF Framework_NotesAudit v3.9.0",
@@ -233,9 +233,9 @@
     },
     "blueprint_core.py": {
       "end_sentinel": "    print(\"blueprint_core.py — shared allocation core. Run with --self-test.\")",
-      "lines": 40139,
-      "sha256": "cf5d8bf7283b960033fa02ab6603df24a7ef9328258613dad9139cba28d63d46",
-      "size_bytes": 2487912,
+      "lines": 40373,
+      "sha256": "c5e3cc85fe0051bc801fa556c249ce3da02b6170c3efc2d9b52cada4a29d0392",
+      "size_bytes": 2505169,
       "version_header": "\"\"\""
     },
     "build_spec_manifest.py": {

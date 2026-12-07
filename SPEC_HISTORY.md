@@ -2317,6 +2317,13 @@ Rationale moved at framework release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN r
   band.
 ```
 
+Entry v8.19 moved at framework release 2026.12.15 R1.3 (R1.3-TOKEN-SPEED-PLAN; v8.20 supersedes).
+
+```
+# v8.19 — 2026-12-05 — release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2). Entry v8.18 moved to
+#   SPEC_HISTORY.md.
+```
+
 Entry v8.18 moved at framework release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2; v8.19 supersedes).
 
 ```
@@ -8404,6 +8411,13 @@ TRANSITION_DECLARATION_FIELDS = (
 ```
 
 ## Framework_MockTestOrchestrate.md
+
+Entry v1.19.0 moved at framework release 2026.12.15 R1.3 (R1.3-TOKEN-SPEED-PLAN; v1.20.0 supersedes).
+
+```
+# v1.19.0 — 2026-12-05 — release 2026.12.14 R1.2: STEP A2 reads jobs_start (an unstarted round). Entry v1.18.0
+#   moved to SPEC_HISTORY.md.
+```
 
 Entry v1.18.0 moved at framework release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2; v1.19.0 supersedes).
 

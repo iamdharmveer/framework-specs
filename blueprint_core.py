@@ -42,6 +42,13 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.22 (2026-12-06) — release 2026.12.15 R1.3 (owner Q2-B, 2026-12-06). T1: NEW C_ADJ_DEFER_TO_DELIVERED (SHIPPED
+      False — decisions exactly as v2.21), bc_adj_deferrable; bc_apply is a wrapper over _bc_apply_core (False: one
+      call, unchanged). When True, an agreed key (MCQ, three solvers = the author, all confidence high, single answer,
+      no correctness code, K-PASS failing only on a decisive assumption) is not adjudicated on a text the same step
+      rewrites; bc_version_record marks it adj_deferred and a restore asks its adjudicator first (adj_pending ->
+      adj_on_restore; no round left: adj_unrun). Off because a rejected agreed key or a restore with no round left can
+      change the delivered path (R1.3 final audit). Self-test _r13_self_test.
     v2.21 (2026-12-05) — GAP-2026-12-05-R1.2-PLAN rev 2 (release 2026.12.14 R1.2; owner rulings OD-1..OD-15). F-D3:
       NEW BC_LEVEL_ONLY_SETTLE_SCOPE 'all' — bc_level_settle_rung settles a level-only miss of ANY band after rung 1
       ('top_one_below' = R1 exactly). F-T1: NEW C_ASSUME_STATED_RULE, bc_assumption_stated, bc_assumption_item_text,
@@ -11141,6 +11148,146 @@ def _r1_self_test(check):
               and _t2['entry']['bv']['key'].get('r5b') is True)
 
 
+def _r13_self_test(check):
+    """Release 2026.12.15 R1.3 T1 (owner Q2-B, 2026-12-06) — an agreed key whose only K-PASS trigger is a decisive
+    assumption is adjudicated on the DELIVERED text: a text the same step rewrites spends no adjudication; every other
+    outcome is decided exactly as release 2026.12.14 decides it; a restored version that skipped its adjudication gets
+    it before it is delivered."""
+    global C_ADJ_DEFER_TO_DELIVERED
+    import copy as _cp13
+    L3, C3 = ['Easy', 'Medium', 'Hard'], [0.4, 0.75]
+
+    def PL(kind):
+        if kind == 'H':
+            return {'valid': True, 'rule': 'far', 'below_wins': 2, 'below_n': 2, 'median_wins': 1, 'median_n': 2,
+                    'upper_wins': 0, 'upper_n': 0, 'p_new': 0.85, 'bracket': [0.78, 0.9], 'cuts': C3}
+        return {'valid': True, 'rule': 'far', 'below_wins': 0, 'below_n': 2, 'median_wins': 0, 'median_n': 2,
+                'upper_wins': 0, 'upper_n': 0, 'p_new': 0.57, 'bracket': [0.45, 0.7], 'cuts': C3}
+    _asm = [{'about': 'conditions', 'text': 'NaOEt at reflux is read as E2', 'changes_answer': True}]
+
+    def RR(kind='M', conf=('high', 'high', 'high'), ans=(2, 2, 2), single=('yes', 'yes', 'yes'), defects=None, asm=True):
+        out = {}
+        for k in (1, 2, 3):
+            call = 'Hard' if kind == 'H' else 'Medium'
+            out[f'grader_{k}'] = {'result': {'band': call, 'band_call': call, 'placement': PL(kind), 'decisions': 3,
+                                             'rationale': 'ok', 'class': 'c', 'computation_generic': False,
+                                             'concept': 'c'}, 'sha256': f'g{k}', 'context': 'fresh'}
+            out[f'solver_{k}'] = {'result': {'answer': ans[k - 1], 'confidence': conf[k - 1],
+                                             'single_answer': single[k - 1],
+                                             'assumptions': list(_asm) if asm else [],
+                                             'defects': list((defects or {}).get(k) or [])},
+                                  'sha256': f's{k}', 'context': 'fresh'}
+        return out
+
+    def ADJ(verdict='author_correct'):
+        return {'adjudicator': {'result': {'verdict': verdict, 'correct_answer': 2, 'single_answer': 'yes',
+                                           'confidence': 'high', 'reason': 'own ruling', 'claims': []},
+                                'sha256': 'a', 'context': 'fresh'}}
+    _it = {'q': '5', 'stem_text': 'The major product P is v0', 'option_texts': ['a', 'b', 'c', 'd'], 'qtype': 'mcq',
+           'answer': 2, 'difficulty_mode': 'ladder'}
+
+    def _st(e, res=None, left=8, qtype='mcq'):
+        return bc_apply(e, 'Hard', L3, {}, 2, qtype, results=res, rounds_left=left)
+
+    def _first(res, left=8, qtype='mcq', item=None):
+        r0 = _st(dict(item or _it), left=left, qtype=qtype)
+        return _st(r0['entry'], res, left=left, qtype=qtype)
+    _old = C_ADJ_DEFER_TO_DELIVERED
+    try:
+        check('r13_t1_shipped_off', _old is False and bc_apply.__name__ == 'bc_apply')
+        C_ADJ_DEFER_TO_DELIVERED = True                 # the switch-on behaviour is tested; the release ships it off
+        # 1. agreed key, only an assumption flag, level missed at rung 0: rewritten at once, no adjudication spent
+        _r = _first(RR('M'))
+        _v = [x for x in _r['entry']['bv']['versions']][-1]
+        check('r13_t1_rewrite_without_adjudication', _r['action'] == 'rewrite' and _r.get('adj_deferred') is True
+              and _v.get('adj_deferred') is True and _v.get('confirmed') is True
+              and _r['entry']['bv']['key'].get('adj_deferred_now') is True)
+        C_ADJ_DEFER_TO_DELIVERED = False
+        _r0 = _first(RR('M'))
+        C_ADJ_DEFER_TO_DELIVERED = True
+        check('r13_t1_switch_off_is_2026_12_14', _r0['action'] == 'adjudicate' and 'adj_deferred' not in _r0)
+        # 2. the same text at its level (it would be delivered): adjudicated at once, exactly as before
+        _rh = _first(RR('H'))
+        C_ADJ_DEFER_TO_DELIVERED = False
+        _rh0 = _first(RR('H'))
+        C_ADJ_DEFER_TO_DELIVERED = True
+        check('r13_t1_delivered_text_adjudicated', _rh['action'] == 'adjudicate' and 'adj_deferred' not in _rh
+              and _rh == _rh0)
+        # 3. any doubt adjudicates at once (medium confidence, a disagreement, a second answer, a claim, no assumption)
+        _cases = {'medium_conf': RR('M', conf=('high', 'medium', 'high')),
+                  'disagree': RR('M', ans=(2, 3, 2)),
+                  'second_answer': RR('M', single=('yes', 'no: option 3', 'yes')),
+                  'claim': RR('M', defects={2: [{'code': 'D-AMBIGUOUS', 'severity': 'blocking', 'where': 'stem',
+                                                 'evidence': 'two readings'}]})}
+        for _nm, _rs in _cases.items():
+            _ra = _first(_rs)
+            C_ADJ_DEFER_TO_DELIVERED = False
+            _rb = _first(_rs)
+            C_ADJ_DEFER_TO_DELIVERED = True
+            check(f'r13_t1_doubt_{_nm}_same_as_before', _ra == _rb and 'adj_deferred' not in _ra
+                  and not ((_ra['entry'].get('bv') or {}).get('key') or {}).get('adj_deferred_now'))
+        _ru = _first(RR('M', asm=False))
+        check('r13_t1_unanimous_unchanged', _ru['action'] == 'rewrite' and 'adj_deferred' not in _ru
+              and not _ru['entry']['bv']['versions'][-1].get('adj_deferred'))
+        # 4. an MSQ keeps today's rule
+        check('r13_t1_msq_not_deferred', not bc_adj_deferrable([2], [{'answer': [2], 'confidence': 'high',
+                                                                       'assumptions': _asm}] * 3, 'msq')
+              and not bc_adj_deferrable(2, None) and not bc_adj_deferrable(None, [{'answer': 2}] * 3)
+              and bc_adj_deferrable(2, [{'answer': 2, 'confidence': 'high', 'single_answer': 'yes',
+                                         'assumptions': _asm}] * 3)
+              and not bc_adj_deferrable(2, [{'answer': 2, 'confidence': 'high', 'single_answer': 'yes',
+                                             'assumptions': []}] * 3))
+        # 4b. a correctness code named by all three (a quorum finding, no longer a claim) is adjudicated at once
+        check('r13_t1_quorum_code_not_deferred', not bc_adj_deferrable(2, [
+            {'answer': 2, 'confidence': 'high', 'single_answer': 'yes', 'assumptions': _asm,
+             'defects': [{'code': 'D-AMBIGUOUS', 'severity': 'blocking', 'where': 'stem', 'evidence': 'x'}]}] * 3)
+              and not r3_claims([{'defects': [{'code': 'D-AMBIGUOUS'}]}] * 3))
+        # 5. a rewrite that is never carried out: the same text is decided again and adjudicated (never deferred twice)
+        _b5 = _cp13.deepcopy(_r['entry']['bv'])
+        _b5['state'], _b5['rewrite_reissued'] = 'rewrite', BC_REWRITE_REISSUE_MAX
+        _r5 = _st(dict(_r['entry'], bv=_b5), {})
+        check('r13_t1_unwritten_rewrite_adjudicated', _r5['action'] == 'adjudicate' and 'adj_deferred' not in _r5)
+        # 6. a deferred version restored (B-2) with a round left: adjudicated BEFORE it is delivered
+        _vd = _cp13.deepcopy(_v)
+        _r6 = _st(dict(_r['entry'], stem_text='The major product P is v1'))
+        _b6 = _cp13.deepcopy(_r6['entry']['bv'])
+        _b6['state'], _b6['restore'] = 'restore', dict(_vd, restore_kind='level')
+        _tr6 = {}
+        _bc_apply_core(_cp13.deepcopy(dict(_vd['entry'], bv=_b6)), 'Hard', L3, {}, 2, 'mcq', rounds_left=8,
+                       _defer=True, _trace=_tr6)
+        check('r13_t1_restored_hold_never_deferred_again', not _tr6.get('deferred'))
+        _r6 = _st(dict(_vd['entry'], bv=_b6))
+        _r6b = _st(_r6['entry'], ADJ()) if _r6['action'] == 'adjudicate' else _r6
+        _k6 = (_r6b['entry'].get('bv') or {}).get('key') or {}
+        check('r13_t1_restored_deferred_version_adjudicated_first', _r6['action'] == 'adjudicate'
+              and _r6b['action'] in ('settled', 'disclosed') and _k6.get('certified_by') == 'adjudicated'
+              and _k6.get('best_version') is True and 'best_version' in (_r6b['entry']['bv'].get('amber') or [])
+              and not _k6.get('adj_pending') and _k6.get('adj_on_restore') is True)
+        # 7. the restored version's adjudicator finds the key wrong: never delivered as agreed
+        _r7 = _st(_r6['entry'], ADJ('question_defective')) if _r6['action'] == 'adjudicate' else _r6
+        _k7 = (_r7['entry'].get('bv') or {}).get('key') or {}
+        check('r13_t1_restored_wrong_key_not_delivered_as_agreed', _r7['action'] == 'disclosed'
+              and _k7.get('certified_by') not in ('unanimous', 'adjudicated')
+              and 'terminal' in ((_r7['entry'].get('bv') or {}).get('amber') or []))
+        # 8. no round left at the restore: delivered exactly as release 2026.12.14 would (agreed by all three solvers)
+        _b8 = _cp13.deepcopy(_r6['entry']['bv'])
+        _b8.update({'state': 'restore', 'restore': dict(_vd, restore_kind='level'), 'content_sha': 'other',
+                    'key': None, 'adj': None})
+        _b8.pop('restored', None)
+        _r8 = _st(dict(_vd['entry'], bv=_b8), left=0)
+        _k8 = (_r8['entry'].get('bv') or {}).get('key') or {}
+        check('r13_t1_restore_no_round_left_as_before', _r8['action'] in ('settled', 'disclosed')
+              and _k8.get('certified_by') == 'unanimous' and _k8.get('adj_unrun') is True and not _k8.get('adj_pending'))
+        # 9. inputs are never changed by the two-pass decision
+        _e9 = _cp13.deepcopy(_st(dict(_it))['entry'])
+        _res9 = RR('M')
+        _e9c, _res9c = _cp13.deepcopy(_e9), _cp13.deepcopy(_res9)
+        _st(_e9, _res9)
+        check('r13_t1_inputs_untouched', _e9 == _e9c and _res9 == _res9c)
+    finally:
+        C_ADJ_DEFER_TO_DELIVERED = _old
+
+
 def _r05c_self_test(check):
     """Release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1, D-1 / D-2) — a restored text carries its OWN
     adjudication, claims and key certification; the R5b footer line tells the truth."""
@@ -16799,6 +16946,7 @@ PYQ_IMAGE_ANALYSIS:
     _r1_self_test(check)                     # release 2026.12.12 R1 (GAP-2026-12-03-R1-PLAN rev 7)
     _r11_self_test(check)                    # release 2026.12.13 R1.1 fix 4 (GAP-2026-12-04-R1.1-PLAN)
     _r12_self_test(check)                    # release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2)
+    _r13_self_test(check)                    # release 2026.12.15 R1.3 (R1.3-TOKEN-SPEED-PLAN, owner Q2-B)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -32376,6 +32524,43 @@ def bc_kpass(author_key, solvers, qtype='mcq', tolerance=None, item_text=None):
     return True, 'ok'
 
 
+C_ADJ_DEFER_TO_DELIVERED = False  # R1.3 T1 (owner Q2-B, 2026-12-06): when True, a key the author and all three solvers
+#                                   agree on (every one HIGH confidence, single answer, no correctness code named), whose
+#                                   only K-PASS trigger is a decisive assumption, is adjudicated on the text DELIVERED —
+#                                   not on a text the same step rewrites. SHIPPED OFF (False = release 2026.12.14 exactly):
+#                                   the R1.3 final audit found that when an adjudicator would reject such a key, or no
+#                                   round is left at a restore, the question can end on another path (a lower band, or a
+#                                   key delivered unadjudicated). Turn on only after a bench measures how often
+#                                   adjudicators reject agreed keys.
+
+
+def bc_adj_deferrable(author_key, solvers, qtype='mcq', tolerance=None, item_text=None):
+    """R1.3 T1 — True when the adjudication K-PASS asks for may wait for the delivered text: an MCQ, three solver
+    answers all equal to the author's key, every solver's confidence 'high', no second defensible option, no contested
+    selectivity, no correctness code (R3_VERIFY_CODES) named by any solver, and K-PASS failing ONLY on a decisive
+    assumption. Anything else (a disagreement, a doubt, a claim) is adjudicated at once, as before. Pure; never raises."""
+    try:
+        if str(qtype or 'mcq').lower() != 'mcq':
+            return False
+        sv = [x for x in (solvers or []) if isinstance(x, dict) and x.get('answer') is not None]
+        if len(sv) != 3 or bc_answer_norm(author_key, qtype) is None:
+            return False
+        for x in sv:
+            if not bc_same_answer(author_key, x.get('answer'), qtype, tolerance):
+                return False
+            if str(x.get('confidence') or '').strip().lower() != 'high':
+                return False
+            f = bc_checklist_flags(x)
+            if f['second_answer'] or f['low_confidence'] or f['contested']:
+                return False
+            if any(d.get('code') in R3_VERIFY_CODES for d in r3_defects(x)):
+                return False
+        ok, why = bc_kpass(author_key, sv, qtype, tolerance, item_text=item_text)
+        return (not ok) and str(why).startswith('decisive assumption')
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
 def bc_findings_from_checklist(solvers):
     """Item findings the reviewers' checklists name: a leak / paraphrase, a non-credible distractor, a name or
     count inconsistency — each when at least BC_FINDING_MIN reviewers name it (one reviewer's note is not a
@@ -32790,6 +32975,9 @@ def bc_version_record(rung, sha, entry, author_key, key_dec, solvers, adjudicati
             'vision': dict(vision or {}), 'solver_records': dict(solver_records or {}),
             # R0.5b B-2: how a settled key was certified (unanimous / adjudicated / rekey) — a best-version restore keeps it
             **({'certified_by': kd.get('certified_by')} if kd.get('state') == 'settled' and kd.get('certified_by') else {}),
+            # R1.3 T1: this text's key was taken as agreed with its adjudication deferred (it was rewritten before one
+            # ran) — a restore of it asks its adjudicator first (bc_apply)
+            **({'adj_deferred': True} if kd.get('state') == 'settled' and kd.get('adj_deferred_now') else {}),
             **({'vision_history': {k: list(v) for k, v in vision_history.items()}} if isinstance(vision_history, dict) and vision_history else {}),
             **({'fig_reread': dict(fig_reread)} if isinstance(fig_reread, dict) and fig_reread else {})}
 
@@ -32933,6 +33121,30 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
              findings=None, vision_compare=None, figure_proof=None, asked=None, allow_recount=True,
              max_asks=BC_ROLE_ASKS, rounds_left=None, figure_intrinsic=False, family_engine=False,
              terminal=None):
+    """ONE step of the BATCH-COMPLETE decision of ONE question — see _bc_apply_core for the whole contract.
+    R1.3 T1 (C_ADJ_DEFER_TO_DELIVERED — SHIPPED False: one _bc_apply_core call, exactly release 2026.12.14). When
+    True, the step is first decided with a bc_adj_deferrable key taken as agreed; that
+    decision is kept ONLY when it rewrites the text (the adjudication would be spent on a text that is replaced — the
+    new text is reviewed and decided on its own). Any other outcome is decided again exactly as release 2026.12.14
+    decides it (the adjudicator is asked at once). Pure; never raises."""
+    kw = dict(results=results, findings=findings, vision_compare=vision_compare, figure_proof=figure_proof,
+              asked=asked, allow_recount=allow_recount, max_asks=max_asks, rounds_left=rounds_left,
+              figure_intrinsic=figure_intrinsic, family_engine=family_engine, terminal=terminal)
+    if not C_ADJ_DEFER_TO_DELIVERED:
+        return _bc_apply_core(entry, target, labels, ruler, author_key, qtype, tolerance, **kw)
+    tr = {}
+    r1 = _bc_apply_core(entry, target, labels, ruler, author_key, qtype, tolerance, _defer=True, _trace=tr, **kw)
+    if not tr.get('deferred'):
+        return r1                                       # no deferral was taken: the 2026.12.14 decision exactly
+    if isinstance(r1, dict) and r1.get('action') == 'rewrite':
+        return dict(r1, adj_deferred=True)
+    return _bc_apply_core(entry, target, labels, ruler, author_key, qtype, tolerance, **kw)
+
+
+def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mcq', tolerance=None, results=None,
+                   findings=None, vision_compare=None, figure_proof=None, asked=None, allow_recount=True,
+                   max_asks=BC_ROLE_ASKS, rounds_left=None, figure_intrinsic=False, family_engine=False,
+                   terminal=None, _defer=False, _trace=None):
     """ONE step of the BATCH-COMPLETE decision of ONE question (S4-7 STEP A2; GAP §6.4). Same inputs as bv_apply
     plus rounds_left (job rounds the batch may still issue), figure_intrinsic / family_engine (R10, injected by the
     I/O shell) and terminal (BC_TERMINAL). entry['bv'] keeps {'rule': 'BC1', 'rung', 'attempt' (= rung + 1, for the
@@ -33020,14 +33232,18 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
                         'claims_pending': [],
                         # R0.5c D-2: R5b now keeps the version's own key certification too (bc_restore_cert); B-2 as
                         # in 2026.12.10 (C-6)
-                        'key': ({'state': 'settled', 'certified_by': _v.get('certified_by') or 'disclosed',
-                                 'decided_key': _v.get('confirmed_key'), 'best_version': True,
-                                 'why': 'R0.5b B-2: the clean version that measured the highest band'}
-                                if _v.get('restore_kind') == 'level' else
-                                {'state': 'settled', 'certified_by': bc_restore_cert(_v),
-                                 'decided_key': _v.get('confirmed_key'),
-                                 'why': 'R5b: last version with an adjudicator-confirmed key and >= 2 of 3 solvers',
-                                 'r5b': True})})
+                        'key': dict(({'state': 'settled', 'certified_by': _v.get('certified_by') or 'disclosed',
+                                      'decided_key': _v.get('confirmed_key'), 'best_version': True,
+                                      'why': 'R0.5b B-2: the clean version that measured the highest band'}
+                                     if _v.get('restore_kind') == 'level' else
+                                     {'state': 'settled', 'certified_by': bc_restore_cert(_v),
+                                      'decided_key': _v.get('confirmed_key'),
+                                      'why': 'R5b: last version with an adjudicator-confirmed key and >= 2 of 3 solvers',
+                                      'r5b': True}),
+                                    # R1.3 T1: a version whose adjudication was deferred gets it now (a round left);
+                                    # with no round left it is delivered as today (agreed by all three solvers)
+                                    **({'adj_pending': True} if _v.get('adj_deferred') and left >= 1 else
+                                       {'adj_unrun': True} if _v.get('adj_deferred') else {}))})
             bvs.pop('claims', None)                     # R0.5c D-1: recomputed from the restored text's own records
             bvs.pop('adj_why', None)
             bvs['restored'] = True
@@ -33271,10 +33487,25 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
                     'reset_asks': list(BV_ROLES_GRADE), 'also_adjudicate': bool(_adj0)}
     # ── the key (R1, R2) — unless already settled for this text (re-key / permutation / restore) ──
     kd = bvs.get('key') if isinstance(bvs.get('key'), dict) and bvs['key'].get('state') == 'settled' else None
+    # R1.3 T1: a key taken as agreed with its adjudication deferred, or a restored version whose deferred adjudication
+    # is still to run, is decided again here (its restore marks are carried over to the decision)
+    _kd_hold = kd if isinstance(kd, dict) and (kd.get('adj_pending') or kd.get('adj_deferred_now')) else None
+    if _kd_hold is not None:
+        kd = None
     if kd is None:
         kd = bc_key_decision(author_key, solvers, (bvs.get('adj') if isinstance(bvs.get('adj'), dict) else None), qt,
                              tolerance, asks_exhausted=solve_exhausted,
                              item_text=bc_assumption_item_text(e))              # R1.2 F-T1
+        if kd['state'] == 'need_adjudicator' and _defer and _kd_hold is None and bvs.get('adj') is None \
+                and not (r3_claims(solvers) if r3_entry_mode(e) != R3_MODE_LEGACY else []) \
+                and bc_adj_deferrable(author_key, solvers, qt, tolerance, item_text=bc_assumption_item_text(e)):
+            # R1.3 T1: kept only when this step rewrites the text (bc_apply); otherwise decided again without it
+            if isinstance(_trace, dict):
+                _trace['deferred'] = True
+            kd = {'state': 'settled', 'certified_by': 'unanimous', 'decided_key': author_key, 'two_reviewers': False,
+                  'adj_deferred_now': True,
+                  'why': 'author and three solvers agree; adjudication deferred to the delivered text (R1.3 T1): '
+                         + str(kd.get('why') or '')[:200]}
         if kd['state'] == 'need_adjudicator':
             if _can('adjudicator') and left >= 1:
                 bvs['state'] = 'adjudicate'
@@ -33295,6 +33526,9 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
             bvs['state'] = 'no_model'
             return {'entry': e, 'action': 'no_model', 'roles': [], 'band': None, 'why': kd['why']}
         if kd['state'] == 'settled':
+            if _kd_hold is not None and not kd.get('adj_deferred_now'):
+                kd = dict(kd, **{k_: _kd_hold[k_] for k_ in ('best_version', 'r5b') if _kd_hold.get(k_)},
+                          **({'adj_on_restore': True} if _kd_hold.get('adj_pending') else {}))
             bvs['key'] = dict(kd)
     key_open = kd.get('state') != 'settled'
     # ── release 2026.11.24 (C1): a correctness code ONE reviewer names is a CLAIM the adjudicator confirms or rejects —

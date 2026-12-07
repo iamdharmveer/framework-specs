@@ -1320,11 +1320,90 @@ def timing_log(args):
     if _bad:
         print(f"TIMING: ignored --agent-tokens item(s) {_bad} (expected <kind>=<tokens>, kind one of "
               f"{', '.join(USAGE_AGENT_KINDS)}) — logged the rest; never a stop.")
+    _nj = _jobs_count(getattr(args, "jobs", None))      # R1.3 T6: the jobs this request started (jobs_start only)
+    if _nj is not None and ev["event"] == "jobs_start":
+        ev["jobs"] = _nj
     log.setdefault("events", []).append(ev)
     with open(p, "w", encoding="utf-8") as fh:
         json.dump(log, fh, indent=1)
     print(f"TIMING logged: {ev['event']} {ev['t']}")
+    try:                                                # R1.3 T6 / T5 — report lines only; never a stop
+        if ev["event"] == "jobs_return":
+            for _ln in jobs_tokens_check(log.get("events") or []):
+                print(_ln)
+        elif ev["event"] == "jobs_start":
+            standby_hint(log.get("events") or [])
+    except Exception:                                   # noqa: BLE001
+        pass
     return 0
+
+
+def _jobs_count(v):
+    """R1.3 T6 — --jobs as a non-negative int, else None. Pure."""
+    try:
+        n = int(str(v).strip())
+        return n if n >= 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def jobs_tokens_check(events):
+    """R1.3 T6 — [line]: when the newest jobs_return lists fewer job totals than its jobs_start said were started
+    (--jobs), name the gap at once, so the missing totals can still be logged (`--timing-log jobs_tokens
+    --agent-tokens ...`, counted by the run report like jobs_return). A jobs_start without --jobs: [] (today). Pure; never raises."""
+    evs = [e for e in (events if isinstance(events, list) else []) if isinstance(e, dict)]
+    if not evs or evs[-1].get("event") != "jobs_return":
+        return []
+    st = next((e for e in reversed(evs[:-1]) if e.get("event") in ("jobs_start", "jobs_return")), None)
+    if not isinstance(st, dict) or st.get("event") != "jobs_start" or _jobs_count(st.get("jobs")) is None:
+        return []
+    want = _jobs_count(st.get("jobs"))
+    _ag = evs[-1].get("agents")
+    got = sum(1 for a in (_ag if isinstance(_ag, list) else [])
+              if isinstance(a, (list, tuple)) and a and a[0] in ("reviewer", "adjudicator", "switch"))
+    if got >= want:
+        return []
+    return [f"TOKENS: {got} of {want} job total(s) logged for this request — log each missing one now: "
+            f"python3 bootstrap.py --timing-log jobs_tokens --agent-tokens \"reviewer=<n> ...\" (Orchestrate O2-3; a "
+            f"job the tool reported no total for stays out). Measurement only; never a stop."]
+
+
+def standby_hint(events, out=print):
+    """R1.3 T5 — at every jobs_start, the O2-10 warm-standby test for the NEXT batch, run by the engine itself (R1.2:
+    the test never ran mid-batch, so the last batch's fresh worker read its spec inside the batch's time). The next
+    batch comes from the newest worker report ('batch' K of 'of' M) — only when it is this run's GRADE_REQUEST (written
+    after run_start): none after the last batch, none in DIRECT MODE, none when this batch's test already said START.
+    Prints the same `ROOM standby: START | NOT NEEDED` line `--worker-room standby` prints (and logs its room_check);
+    a standby already reading or READY is never started twice (worker_room_decide). The decision reads the run's timing
+    file (as --worker-room does); `events` only tells a DIRECT MODE run. Never raises; never a stop."""
+    try:
+        evs = [e for e in (events or []) if isinstance(e, dict)]
+        last = max([i for i, e in enumerate(evs) if e.get("event") == "run_start"], default=0)
+        if any(e.get("event") == "direct_mode" for e in evs[last:]):
+            return None
+        b0 = max([i for i, e in enumerate(evs) if i >= last and e.get("event") in ("run_start", "continue", "delivered")],
+                 default=last)
+        if any(e.get("event") == "room_check" and str(e.get("message")) == "standby" and e.get("decision") == "START"
+               for e in evs[b0:]):
+            return None                                 # the test already said START this batch: never twice
+        import glob as _gl
+        fs = sorted(_gl.glob(os.path.join(home_dir(), "*_worker_report.json")), key=os.path.getmtime)
+        rep = _load_json(fs[-1]) if fs else None
+        if str((rep or {}).get("state") or "").strip().upper() != "GRADE_REQUEST":
+            return None                                 # not this batch's own request: no test (2026.12.14)
+        t0 = str(evs[last].get("t") or "") if evs and evs[last].get("event") == "run_start" else ""
+        if t0:
+            import calendar as _cal
+            if os.path.getmtime(fs[-1]) + 1 < _cal.timegm(time.strptime(t0, "%Y-%m-%dT%H:%M:%SZ")):
+                return None                             # a report older than this run: never trusted
+        k, m = int(str((rep or {}).get("batch"))), int(str((rep or {}).get("of")))
+        if not (1 <= k < m):
+            return None
+        nm = "last-continue" if k + 1 == m else "continue"
+        worker_room("standby", None, nm, out=out)
+        return nm
+    except Exception:                                   # noqa: BLE001
+        return None
 
 
 # ── LEAN SUB-AGENTS (2026.11.19 — GAP-2026-11-15-RUN-ANALYSIS S3) ──────────────────────────────────────────────────
@@ -1931,7 +2010,7 @@ def tokens_logged(bs, events):
             issued[kind] += 1
         logged = {"reviewer": 0, "adjudicator": 0, "switch": 0}
         for e in events or []:
-            if isinstance(e, dict) and e.get("event") == "jobs_return":
+            if isinstance(e, dict) and e.get("event") in ("jobs_return", "jobs_tokens"):   # R1.3 T6: late totals
                 for k, _n in e.get("agents") or []:
                     if k in logged:
                         logged[k] += 1
@@ -1947,6 +2026,29 @@ def tokens_logged(bs, events):
                 + f"; worker turns {wl} of {len(wt)} with a total"
                 + " (Orchestrate O2-3: every returned job's total on jobs_return)"
                 + (" — COMPLETE" if full else " — INCOMPLETE: the run's token total is a LOWER BOUND (RED; never a stop)")]
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def adj_deferred_report(bs):
+    """R1.3 T1 — [line]: reviewed texts that were rewritten with their (agreed) key's adjudication deferred — none spent
+    on a text that was replaced — and restored versions whose deferred adjudication ran (or, with no round left, did
+    not) before delivery. From the question records (bv.items; every batch's are kept). Pure; never raises."""
+    try:
+        items = ((bs or {}).get("bv") or {}).get("items") or {}
+        n_def = n_run = n_unrun = 0
+        for it in items.values() if isinstance(items, dict) else []:
+            if not isinstance(it, dict):
+                continue
+            n_def += sum(1 for v in (it.get("versions") or []) if isinstance(v, dict) and v.get("adj_deferred"))
+            k = it.get("key") if isinstance(it.get("key"), dict) else {}
+            n_unrun += 1 if k.get("adj_unrun") else 0
+            n_run += 1 if k.get("adj_on_restore") else 0
+        n_def += n_run + n_unrun                        # a restored version was itself a deferred text
+        if not n_def:
+            return []
+        return [f"ADJUDICATION DEFERRED (R1.3 T1): {n_def} agreed text(s) rewritten without an adjudication; restored "
+                f"versions adjudicated before delivery {n_run}, delivered with no round left {n_unrun}"]
     except Exception:                                   # noqa: BLE001
         return []
 
@@ -2141,6 +2243,7 @@ def run_report(exam, paper, home=None, out=print):
     lines.extend(rotate_check(evs[last:]))                 # R1-9
     lines.extend(tokens_logged(bs, evs[last:]))            # R1 F-4
     lines.extend(shallow_report(bs))                       # R1 R1-1 / R1-4
+    lines.extend(adj_deferred_report(bs))                  # R1.3 T1
     for x in lines:
         out(x)
     try:
@@ -2854,6 +2957,8 @@ def main():
     ap.add_argument("--agent", choices=("worker", "standby"), default=None,
                     help="with --timing-log worker_start: a fresh worker or a warm standby (Phase 1A)")
     ap.add_argument("--reason", default=None, help="with --timing-log worker_start: why it was started (Phase 1A)")
+    ap.add_argument("--jobs", default=None, metavar="N",
+                    help="R1.3: with --timing-log jobs_start, the number of jobs this request starts")
     ap.add_argument("--agent-tokens", default=None, metavar='"worker=N reviewer=N ..."',
                     help="with --timing-log: token totals the sub-agent tool reported (Phase 1A)")
     ap.add_argument("--run-report", action="store_true", help="quality + usage report of a paper (Phase 1A)")
@@ -4252,6 +4357,89 @@ def self_test():
         _drift = [b for b, (_l, _src, _pa) in _rb.items() if sorted(_pa) != ns_block_free_names(_src)]
         check("RUN-BLOCK-INTEGRITY: unique IDs, PARAMS = the code's free names",
               len(_ids) == len(set(_ids)) == len(_rb) >= 30 and not _drift)
+    # R1.3 T6: a request's jobs_return listing fewer totals than its jobs_start --jobs names the gap at once; late
+    # totals logged as jobs_tokens count in the run report; no --jobs = today (nothing printed)
+    _js = [{"event": "jobs_start", "jobs": 3}, {"event": "jobs_return", "agents": [["reviewer", 1], ["worker", 9]]}]
+    check("R1.3 T6: jobs_return short of jobs_start --jobs is named; complete or no --jobs is silent",
+          len(jobs_tokens_check(_js)) == 1 and jobs_tokens_check(_js)[0].startswith("TOKENS: 1 of 3 job total(s)")
+          and jobs_tokens_check([{"event": "jobs_start", "jobs": 2},
+                                 {"event": "jobs_return", "agents": [["reviewer", 1], ["adjudicator", 2]]}]) == []
+          and jobs_tokens_check([{"event": "jobs_start"}, {"event": "jobs_return"}]) == []
+          and jobs_tokens_check([{"event": "jobs_return", "agents": []}]) == []
+          and jobs_tokens_check([{"event": "jobs_start", "jobs": 2}, {"event": "delivered"}]) == []
+          and jobs_tokens_check(None) == [] and jobs_tokens_check(["junk"]) == []
+          and (jobs_tokens_check([{"event": "jobs_start", "jobs": 3},
+                                  {"event": "jobs_return", "agents": [["reviewer"], "x", [], ["switch", 1]]}])
+               or [""])[0].startswith("TOKENS: 2 of 3") and jobs_tokens_check({"event": "jobs_return"}) == []
+          and _jobs_count("4") == 4 and _jobs_count("-1") is None and _jobs_count("x") is None and _jobs_count(None) is None)
+    _tbs7 = {"bv": {"jobs": [{"dir": "/h/b1/r1/reviewer_1"}, {"dir": "/h/b1/r1/reviewer_2"}]}}
+    check("R1.3 T6: a late jobs_tokens total counts like a jobs_return total",
+          "reviewer 1 of 2" in tokens_logged(_tbs7, [{"event": "jobs_return", "agents": [["reviewer", 5]]}])[0]
+          and "reviewer 2 of 2" in tokens_logged(_tbs7, [{"event": "jobs_return", "agents": [["reviewer", 5]]},
+                                                         {"event": "jobs_tokens", "agents": [["reviewer", 6]]}])[0])
+    # R1.3 T1: the deferred-adjudication report line
+    _bsd = {"bv": {"items": {"1": {"versions": [{"adj_deferred": True}, {}]},
+                             "2": {"key": {"adj_on_restore": True}, "versions": [{}]},
+                             "3": {"key": {"adj_unrun": True}}, "4": "junk"}}}
+    check("R1.3 T1: deferred adjudications counted (a report line only)",
+          adj_deferred_report(_bsd) == ["ADJUDICATION DEFERRED (R1.3 T1): 3 agreed text(s) rewritten without an "
+                                        "adjudication; restored versions adjudicated before delivery 1, delivered with no "
+                                        "round left 1"]
+          and adj_deferred_report({"bv": {"items": {"1": {"versions": [{}]}}}}) == []
+          and adj_deferred_report(None) == [] and adj_deferred_report({"bv": "x"}) == [])
+    # R1.3 T5: the O2-10 standby test runs at every jobs_start (next batch from the newest worker report)
+    import tempfile as _tf13
+    _old_home = os.environ.get("FW_HOME")
+    _td13 = _tf13.mkdtemp()
+    try:
+        os.environ["FW_HOME"] = _td13
+        _ev13 = [{"event": "run_start"}, {"event": "worker_start", "agent": "worker", "reason": "first"},
+                 {"event": "delivered", "agents": [["worker", 381944]]}, {"event": "continue", "batch": "1"},
+                 {"event": "jobs_start"}]
+        with open(os.path.join(_td13, TIMING_FILE), "w", encoding="utf-8") as _fh13:
+            json.dump({"events": _ev13}, _fh13)
+
+        def _rep13(k, m, st="GRADE_REQUEST"):
+            with open(os.path.join(_td13, "EX_M1_worker_report.json"), "w", encoding="utf-8") as _fh:
+                json.dump({"state": st, "batch": str(k), "of": str(m)}, _fh)
+        _out13 = []
+        _rep13(1, 2)
+        _n1 = standby_hint(_ev13, out=_out13.append)
+        _l1 = list(_out13)
+        _out13.clear()
+        with open(os.path.join(_td13, TIMING_FILE), "w", encoding="utf-8") as _fh13:
+            json.dump({"events": _ev13 + [{"event": "worker_start", "agent": "standby"}]}, _fh13)
+        _n2 = standby_hint(_ev13, out=_out13.append)
+        with open(os.path.join(_td13, TIMING_FILE), "w", encoding="utf-8") as _fh13:
+            json.dump({"events": _ev13}, _fh13)
+        _l2 = list(_out13)
+        _out13.clear()
+        _rep13(2, 2)
+        _n3 = standby_hint(_ev13, out=_out13.append)
+        _rep13(1, 3)
+        _n4 = standby_hint(_ev13 + [{"event": "direct_mode"}], out=_out13.append)
+        _n5 = standby_hint(_ev13, out=_out13.append)
+        _rep13(1, 3, "BATCH_DELIVERED")
+        _n6 = standby_hint(_ev13, out=_out13.append)
+        _rep13(1, 3)
+        _n7 = standby_hint([{"event": "run_start", "t": "2099-01-01T00:00:00Z"}] + _ev13[1:], out=_out13.append)
+        _n8 = standby_hint([{"event": "run_start", "t": "2001-01-01T00:00:00Z"}] + _ev13[1:], out=_out13.append)
+        _n9 = standby_hint(_ev13[:-1] + [{"event": "room_check", "message": "standby", "decision": "START"},
+                                         {"event": "jobs_start"}], out=_out13.append)
+        _n10 = standby_hint([{"event": "room_check", "message": "standby", "decision": "START"}] + _ev13,
+                            out=_out13.append)
+        check("R1.3 T5: standby test at jobs_start — START before the last batch, never twice, none after the last "
+              "batch or in DIRECT MODE",
+              _n1 == "last-continue" and len(_l1) == 1 and _l1[0].startswith("ROOM standby: START")
+              and _n2 == "last-continue" and _l2 and _l2[0].startswith("ROOM standby: NOT NEEDED")
+              and _n3 is None and _n4 is None and _n5 == "continue" and _n6 is None and _n7 is None
+              and _n8 == "continue" and _n9 is None and _n10 == "continue")
+    finally:
+        if _old_home is None:
+            os.environ.pop("FW_HOME", None)
+        else:
+            os.environ["FW_HOME"] = _old_home
+        shutil.rmtree(_td13, ignore_errors=True)
     print(f"SELF-TEST: {passed}/{passed + len(fails)} PASS")
     if fails:
         print("FAILED: " + "; ".join(fails))
