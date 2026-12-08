@@ -140,7 +140,15 @@ LEGACY_CUTS = {
 # P2d — FEATURE TEXT. A section a paper needs only when it has the feature. bootstrap.py --read drops it when the
 # paper's own state PROVES the feature is absent (bootstrap _absent_features); unknown -> served (the default is safe).
 FEATURE_SECTIONS = {
-    'Framework_MockTestCreate.md': {'figures': ('## S10-7',)},
+    'Framework_MockTestCreate.md': {
+        'figures': ('## S10-7',),
+        # release 2026.12.16 R1.3.1 C1 (R1.3 plan T4): served only when the paper's saved state cannot rule them out
+        # (bootstrap._absent_features + Create S3-16 batch_state.features_possible). The S10-4 OMML library is NOT here:
+        # G-MATH-RESIDUE is blocking on every paper and its repair is render_mock_text in S10-4.
+        'stimulus': ('## S7-STIMGROUP', '## S8-2', '## S8-3', '## S8-4', '## S8-5', '## SC-2', '## SC-3', '## SC-4',
+                     '## SC-5', '## SC-6', '## S10-LINKED'),
+        'nat': ('## S7-NEW-C',),
+    },
 }
 # P2c — TRIGGER-SCOPED TEXT. In a shared spec, blocks that belong to OTHER steps: a read for one of `triggers` drops
 # the named blocks (a block opens at a '═' rule line directly followed by its title line and ends before the next

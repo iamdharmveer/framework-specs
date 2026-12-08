@@ -80,6 +80,9 @@ python3 spec_source.py --resolve --repo-dir "$FW" --project-dir /mnt/project \
         --overlay-dir /tmp/fw_effective \
   || { echo "HARD STOP: a project spec is malformed or truncated. Fix or remove it in the project Files section. DO NOT proceed."; exit 1; }
 cd /tmp/fw_effective
+# 2026.12.16 (R1.3.1 P-A4): verify the overlay too — every worker and the orchestrator read here (spec_source copies
+# the clone WITHOUT .verified, deliberately: an overlay is re-verified).
+python3 bootstrap.py >/dev/null || { echo "HARD STOP: framework verification failed. DO NOT proceed."; exit 1; }
 # INPUT-SOURCE-LAW (2026.12.05): one input folder, /tmp/fw_inputs = Project Files + chat attachments
 # (upload prefix removed; an attachment wins). Every step also builds it itself; this prints the report early.
 python3 input_tray.py --build || true
@@ -104,7 +107,7 @@ the resolve line:
    the exact bytes the run is held to, and the delivery footer repeats them.
 
 2a. RUN `python3 bootstrap.py --trigger <Step> --progress <the step's own progress file, if it
-   exists>` FIRST. The progress file: PYQExtract — [ExamCode]_analysis_progress.json; MockBlueprint —
+   exists>` FIRST, in /tmp/fw_effective (workers read there). The progress file: PYQExtract — [ExamCode]_analysis_progress.json; MockBlueprint —
    [ExamCode]_blueprint.json; MockCreate / TestCreate — /home/claude/[ExamCode]_M[N]_batch_state.json;
    MockExplain / TestExplain — that step's own state file (Framework_MockTestExplain.md S0-3). It prints the entry files split by role AND the PRE-WORK READ
    BUDGET — lines, bytes, tokens, calls — AND the SESSION CLASS. Do not start reading

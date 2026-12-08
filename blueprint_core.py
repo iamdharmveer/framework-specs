@@ -42,6 +42,13 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.23 (2026-12-07) — releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2 (GAP-2026-12-07-R1.3.1-PLAN rev 2,
+      GAP-2026-12-07-R1.3.2-PLAN rev 2). B5: NEW C_ASSUME_FIGURE_TEXT — _assume_norm unifies dash forms and ';' '/'
+      newline with ','; bc_assumption_stated tries once more with '-' and spaces removed; bc_assumption_item_text(entry,
+      figure_texts) and bc_apply / _bc_apply_core(figure_texts=) carry the figures' printed text (fig manifest). OD-1:
+      NEW C_KPAT_2P — a 3- or 4-key cycle over 2p keys is a pattern (period 2 keeps 2p + 1). C3: NEW
+      C_DEDUP_REPORT_SERIES, series_dedup_covers. R2-3: NEW C_RANK_TEXT_TABLE (SHIPPED False), r3_rank_text_table /
+      r3_rank_text_resolve, RANK_TEXT_TABLE_NOTE. Self-test _r131_self_test. No decision changes with the switches off.
     v2.22 (2026-12-06) — release 2026.12.15 R1.3 (owner Q2-B, 2026-12-06). T1: NEW C_ADJ_DEFER_TO_DELIVERED (SHIPPED
       False — decisions exactly as v2.21), bc_adj_deferrable; bc_apply is a wrapper over _bc_apply_core (False: one
       call, unchanged). When True, an agreed key (MCQ, three solvers = the author, all confidence high, single answer,
@@ -748,6 +755,7 @@ __all__ = [
     "clone_guard",
     "series_registry_add",
     "series_registry_rows",
+    "series_dedup_covers",
     "build_difficulty_ruler",
     "ruler_needs_recalibration",
     "ruler_min_band",
@@ -10907,11 +10915,19 @@ def _r12_self_test(check):
     # ── K-PAT: key cycles ──
     check('r12_kpat_bench_cycle_found', kpat_cycle([2, 4, 1, 3, 2, 4, 1, 3, 2]) == (4, 0)
           and kpat_cycle([1, 2, 1, 2, 1]) == (2, 0) and kpat_cycle([1, 1, 2, 1, 1, 2, 1]) == (3, 0))
-    check('r12_kpat_short_or_broken_not_a_cycle', kpat_cycle([2, 4, 1, 3, 2, 4, 1, 3]) is None
-          and kpat_cycle([1, 1, 1, 1, 1]) is None and kpat_cycle([1, 2, None, 1, 2]) is None
-          and kpat_cycle([]) is None and kpat_cycle(None) is None)
-    check('r12_kpat_creates', kpat_creates_cycle([2, 4, 1, 3, 2, 4, 1, 3], 2)
-          and not kpat_creates_cycle([2, 4, 1, 3, 2, 4, 1, 3], 1))
+    global C_KPAT_2P
+    C_KPAT_2P = False                                   # the R1.2 rule (2p + 1 for every period); R1.3.1 OD-1 below
+    try:
+        check('r12_kpat_short_or_broken_not_a_cycle', kpat_cycle([2, 4, 1, 3, 2, 4, 1, 3]) is None
+              and kpat_cycle([1, 1, 1, 1, 1]) is None and kpat_cycle([1, 2, None, 1, 2]) is None
+              and kpat_cycle([]) is None and kpat_cycle(None) is None)
+        check('r12_kpat_creates', kpat_creates_cycle([2, 4, 1, 3, 2, 4, 1, 3], 2)
+              and not kpat_creates_cycle([2, 4, 1, 3, 2, 4, 1, 3], 1))
+    finally:
+        C_KPAT_2P = True
+    check('r131_kpat_2p_creates', kpat_creates_cycle([2, 4, 1, 3, 2, 4, 1], 3)
+          and not kpat_creates_cycle([2, 4, 1, 3, 2, 4, 1], 2) and kpat_cycle([1, 1, 1, 1, 1]) is None
+          and kpat_cycle([1, 2, None, 1, 2]) is None and kpat_cycle([]) is None)
     import math as _m12
     _bad = _cyc = _runs = 0
     for _t in range(400):
@@ -11146,6 +11162,54 @@ def _r1_self_test(check):
         _t2 = _bc_terminal(_e2, _b2, _sha2, 2, 'mcq', None, BC_TERMINAL, L3, {}, 'Hard', 'test', [])
         check(f'r1_f2_keep_version_cert_{_cert}', _t2['entry']['bv']['key'].get('certified_by') == _want
               and _t2['entry']['bv']['key'].get('r5b') is True)
+
+
+def _r131_self_test(check):
+    """Release 2026.12.16 R1.3.1 (GAP-2026-12-07-R1.3.1-PLAN rev 2) — B5: the stated-assumption lookup on the R1.3 bench's
+    failing quotes (separators, dash forms, figure text); OD-1: K-PAT counts a 3- or 4-key cycle over 2p keys."""
+    global C_ASSUME_FIGURE_TEXT, C_KPAT_2P
+    _cases = [  # (quote, assumption text, the item's printed conditions as the reviewers saw them, figure text)
+        ('CH2=CHCH2Br, HMPA', 'allyl bromide in HMPA alkylates the enolate', '[conditions: Me2CuLi; CH2=CHCH2Br; HMPA]', None),
+        ('Ti(Oi-Pr)4, L-(+)-DET', 'Sharpless conditions with L-(+)-DET', '[conditions: Ti(OiPr)4; L-(+)-DET; t-BuOOH]', None),
+        ('25 °C', 'dilute acid at 25 °C hydrolyses', '[conditions: H2O; H2SO4]', ['H₂¹⁸O, H₂SO₄ (dil.)', '25 °C']),
+        ('H₂¹⁸O, H₂SO₄ (dil.)', 'labelled water H2O and dilute H2SO4', '[conditions: H2O; H2SO4]', ['H₂¹⁸O, H₂SO₄ (dil.)', '25 °C']),
+        ('MeLi (excess)', 'excess MeLi adds twice', '[conditions: m-CPBA; NaHCO3; MeLi; Et2O]', ['MeLi (excess)']),
+        ('KHMDS, 18-crown-6, –78 °C', 'KHMDS with 18-crown-6 at −78 °C', '[conditions: KHMDS; 18-crown-6]',
+         ['KHMDS, 18-crown-6, −78 °C']),
+    ]
+
+    def _st(q, t):
+        return {'stated_in_item': True, 'quote': q, 'text': t}
+    _on = [bc_assumption_stated(_st(q, t), bc_assumption_item_text({'stem_text': 'The product is', 'reagents': [c]}, f))
+           for q, t, c, f in _cases]
+    _q8 = bc_assumption_stated(_st('i-C5H11ONO, furan', 'isoamyl nitrite and furan give benzyne'),
+                               bc_assumption_item_text({'stem_text': 'X', 'reagents': ['[conditions: isoamyl nitrite; furan; THF]']}))
+    _fake = bc_assumption_stated(_st('LDA, -78 C', 'LDA at low temperature'),
+                                 bc_assumption_item_text({'stem_text': 'X', 'reagents': ['[conditions: NaH; THF]']}, ['0 °C']))
+    _ratio = bc_assumption_stated(_st('1/2', 'a 1/2 ratio'), 'products 1, 2 and 3 form')
+    # review 2026-12-07: a sign and a number boundary are never erased by the retry
+    _sign = (bc_assumption_stated(_st('charge -1', 'the ion has charge -1'), 'an ion of charge 1 forms'),
+             bc_assumption_stated(_st('dH = -50 kJ', 'dH is -50 kJ'), 'with dH = 50 kJ per mole'),
+             bc_assumption_stated(_st('ratio 10 0', 'a ratio 10 0 holds'), 'a ratio 100 holds'),
+             bc_assumption_stated(_st('t-BuOOH, Ti(Oi-Pr)4', 't-BuOOH oxidant with Ti(Oi-Pr)4'), '[conditions: tBuOOH; Ti(OiPr)4]'),
+             bc_assumption_stated(_st('n-butyl bromide', 'n-butyl bromide alkylates'), 'add nbutyl bromide'))
+    C_ASSUME_FIGURE_TEXT = False
+    try:
+        _off = [bc_assumption_stated(_st(q, t), bc_assumption_item_text({'stem_text': 'The product is', 'reagents': [c]}, f))
+                for q, t, c, f in _cases]
+    finally:
+        C_ASSUME_FIGURE_TEXT = True
+    check('r131_b5_bench_quotes_found', _on == [True] * len(_cases) and _q8 is False and _fake is False
+          and _ratio is False and _off == [False] * len(_cases) and _sign == (False, False, False, True, True))
+    # OD-1: a 3- or 4-key cycle repeated over 2p keys is a pattern (period 2 keeps 2p + 1)
+    _k_on = (kpat_cycle([2, 4, 1, 3, 2, 4, 1, 3]), kpat_cycle([1, 4, 2, 3, 1, 4, 2, 3]), kpat_cycle([1, 2, 3, 1, 2, 3]),
+             kpat_cycle([1, 2, 1, 2]), kpat_cycle([1, 2, 1, 2, 1]), kpat_cycle([1, 2, 3, 1, 2]))
+    C_KPAT_2P = False
+    try:
+        _k_off = (kpat_cycle([2, 4, 1, 3, 2, 4, 1, 3]), kpat_cycle([1, 2, 3, 1, 2, 3]))
+    finally:
+        C_KPAT_2P = True
+    check('r131_od1_kpat_two_cycles', _k_on == ((4, 0), (4, 0), (3, 0), None, (2, 0), None) and _k_off == (None, None))
 
 
 def _r13_self_test(check):
@@ -16947,6 +17011,7 @@ PYQ_IMAGE_ANALYSIS:
     _r11_self_test(check)                    # release 2026.12.13 R1.1 fix 4 (GAP-2026-12-04-R1.1-PLAN)
     _r12_self_test(check)                    # release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2)
     _r13_self_test(check)                    # release 2026.12.15 R1.3 (R1.3-TOKEN-SPEED-PLAN, owner Q2-B)
+    _r131_self_test(check)                   # release 2026.12.16 R1.3.1 B5 / OD-1 (GAP-2026-12-07-R1.3.1-PLAN rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -27699,11 +27764,27 @@ _ASSUME_STOPWORDS = frozenset(('the', 'an', 'of', 'in', 'on', 'at', 'to', 'and',
 _ASSUME_OPTION_NO = None
 
 
+# R1.3.1 B5 (GAP-2026-12-07-R1.3.1-PLAN rev 2; R1.3 plan T7 = R1.2.1 A1): the stated-assumption lookup also reads the
+# figure's own text (reagent lines over arrows, condition labels — the fig manifest's semantic objects), unifies the dash
+# forms and the separators ';' '/' newline with ',', and tries once more with every '-' and space removed. Replayed on the
+# R1.3 bench packets: 8 of 16 stated quotes failed (e.g. "CH2=CHCH2Br, HMPA" against "CH2=CHCH2Br; HMPA", "Ti(Oi-Pr)4"
+# against "Ti(OiPr)4"; temperatures and "(excess)" printed only in the figure). False = release 2026.12.15.
+C_ASSUME_FIGURE_TEXT = True
+_ASSUME_DASHES = '\u2010\u2011\u2012\u2013\u2014\u2015\u2212'
+
+
 def _assume_norm(text):
     """The normalised form a quote and a question are compared in: NFKC, lower case, one space between words, and the
-    separators '/', ',', ';' spaced the same way. Pure."""
+    separators '/', ',', ';' spaced the same way (R1.3.1 B5: every dash form is '-', and ';' '/' newline are ',').
+    Pure."""
     import unicodedata as _ud
     t = _ud.normalize('NFKC', str(text if text is not None else '')).lower()
+    if C_ASSUME_FIGURE_TEXT:
+        for d in _ASSUME_DASHES:
+            t = t.replace(d, '-')
+        for sep in (';', '/', '\n'):
+            t = t.replace(sep, ',')
+        return ' '.join(t.replace(',', ' , ').split())
     for sep in ('/', ',', ';'):
         t = t.replace(sep, f' {sep} ')
     return ' '.join(t.split())
@@ -27736,7 +27817,16 @@ def bc_assumption_stated(assumption, item_text):
         _tw = set(_re_aw.findall(r'[a-z0-9]+', _assume_norm(a.get('text'))))
         if not (_qw & _tw):
             return False
-        return q in _assume_norm(item_text)
+        _it = _assume_norm(item_text)
+        if q in _it:
+            return True
+        # R1.3.1 B5: once more with every HYPHEN between two letters removed on both sides ('ti(oi-pr)4' = 'ti(oipr)4',
+        # 't-buooh' = 'tbuooh'). Review 2026-12-07: a '-' before a digit is a SIGN and spaces separate numbers, so both
+        # stay ('charge -1' never matches 'charge 1'; '10 0' never matches '100').
+        if not C_ASSUME_FIGURE_TEXT:
+            return False
+        _hy = _re_aw.compile(r'(?<=[^\W\d_])-(?=[^\W\d_])')
+        return _hy.sub('', q) in _hy.sub('', _it)
     except Exception:                                   # noqa: BLE001
         return False
 
@@ -27759,7 +27849,7 @@ def _assume_strings(x, out, depth=0):
             _assume_strings(v, out, depth + 1)
 
 
-def bc_assumption_item_text(entry):
+def bc_assumption_item_text(entry, figure_texts=None):
     """R1.2 F-T1 — the text a stated assumption is looked up in: the question as the reviewers ranked it
     (r3_item_text: stimulus, stem, lists, figures, options) plus the printed reagents / conditions, the problem labels,
     the stated formula, the given structures and every text field of the figure records (reagent and condition labels
@@ -27775,6 +27865,8 @@ def bc_assumption_item_text(entry):
             _assume_strings(e.get(k), extra)
         for fd in (e.get('figure_dicts') or []) if isinstance(e.get('figure_dicts'), list) else []:
             _assume_strings(fd, extra)
+        if C_ASSUME_FIGURE_TEXT and figure_texts:       # R1.3.1 B5: the figure's own printed text (fig manifest)
+            _assume_strings(list(figure_texts) if isinstance(figure_texts, (list, tuple)) else [figure_texts], extra)
         parts += extra
         return '\n'.join(p for p in parts if p)
     except Exception:                                   # noqa: BLE001
@@ -27783,6 +27875,10 @@ def bc_assumption_item_text(entry):
 
 KPAT_CYCLE_MAX_PERIOD = 4       # R1.2 K-PAT (GAP-2026-12-05-R1.2-PLAN rev 2): an answer-key cycle of period <= 4 …
 KPAT_CYCLE_MIN_SPAN = 2         # … repeated over at least 2·p + 1 consecutive keys is a pattern (R1.1 Q1-Q9: 2,4,1,3,2,4,1,3,2)
+C_KPAT_2P = True                # R1.3.1 OD-1 (owner, 2026-12-07): a 3- or 4-key cycle repeated over 2·p keys (6 / 8) is a
+#                                 pattern — the R1.3 bench's keys 1,4,2,3,1,4,2,3 (Q1-Q8) were not; period 2 keeps 2p + 1 = 5
+#                                 (1,2,1,2 is common by chance). The answer-budget builder only prefers another option
+#                                 (kpat_budget_pick), never stops. False = release 2026.12.15.
 
 
 def kpat_cycle(seq, max_period=None):
@@ -27794,7 +27890,7 @@ def kpat_cycle(seq, max_period=None):
         xs = list(seq or [])
         mp = _qf_int(max_period, KPAT_CYCLE_MAX_PERIOD) if max_period is not None else KPAT_CYCLE_MAX_PERIOD
         for p in range(2, max(2, mp) + 1):
-            need = KPAT_CYCLE_MIN_SPAN * p + 1
+            need = 2 * p if (C_KPAT_2P and p >= 3) else KPAT_CYCLE_MIN_SPAN * p + 1
             run = 0
             for i in range(len(xs)):
                 if i >= p and xs[i] not in (None, '') and xs[i] == xs[i - p] \
@@ -28540,6 +28636,28 @@ def series_registry_add(registry, paper_id, items):
     papers[str(paper_id)] = rows
     reg['papers'] = papers
     return reg
+
+
+# R1.3.1 C3 (GAP-2026-12-07-R1.3.1-PLAN rev 2, D7): cross-paper repeats are guarded by the SERIES REGISTRY (S0-OP / S0-NF
+# clone guards), not by the legacy L1 stem ledger, which Step 7 no longer fills. A-DUP (audit_canonical) and the Create
+# S3-4 registry check report that instead of "vacuous" / "inconsistent". Never fill stem_texts: generic figure stems
+# ("The major product P formed in the following reaction sequence is" — 9 of 20 on the R1.3 bench) would FAIL every
+# later figure question. False = release 2026.12.15.
+C_DEDUP_REPORT_SERIES = True
+
+
+def series_dedup_covers(registry):
+    """True when the registry's legacy stem ledger is empty and its series-registry index lists every paper of
+    papers_completed (registry.series_registry.papers / text_papers). False otherwise, or with the switch off. Pure."""
+    try:
+        if not C_DEDUP_REPORT_SERIES or not isinstance(registry, dict) or registry.get('stem_texts'):
+            return False
+        done = list(registry.get('papers_completed') or registry.get('mocks_completed') or [])
+        sr = registry.get('series_registry') if isinstance(registry.get('series_registry'), dict) else {}
+        have = set(str(p) for p in (sr.get('papers') or [])) | set(str(p) for p in (sr.get('text_papers') or []))
+        return bool(done) and all(str(p) in have for p in done)
+    except Exception:                                   # noqa: BLE001
+        return False
 
 
 def series_registry_rows(registry):
@@ -33120,7 +33238,7 @@ def bc_r5b_pick(versions, prefer_figure=False, slot=None, labels=None):
 def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', tolerance=None, results=None,
              findings=None, vision_compare=None, figure_proof=None, asked=None, allow_recount=True,
              max_asks=BC_ROLE_ASKS, rounds_left=None, figure_intrinsic=False, family_engine=False,
-             terminal=None):
+             terminal=None, figure_texts=None):
     """ONE step of the BATCH-COMPLETE decision of ONE question — see _bc_apply_core for the whole contract.
     R1.3 T1 (C_ADJ_DEFER_TO_DELIVERED — SHIPPED False: one _bc_apply_core call, exactly release 2026.12.14). When
     True, the step is first decided with a bc_adj_deferrable key taken as agreed; that
@@ -33129,7 +33247,8 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
     decides it (the adjudicator is asked at once). Pure; never raises."""
     kw = dict(results=results, findings=findings, vision_compare=vision_compare, figure_proof=figure_proof,
               asked=asked, allow_recount=allow_recount, max_asks=max_asks, rounds_left=rounds_left,
-              figure_intrinsic=figure_intrinsic, family_engine=family_engine, terminal=terminal)
+              figure_intrinsic=figure_intrinsic, family_engine=family_engine, terminal=terminal,
+              figure_texts=figure_texts)
     if not C_ADJ_DEFER_TO_DELIVERED:
         return _bc_apply_core(entry, target, labels, ruler, author_key, qtype, tolerance, **kw)
     tr = {}
@@ -33144,7 +33263,7 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
 def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mcq', tolerance=None, results=None,
                    findings=None, vision_compare=None, figure_proof=None, asked=None, allow_recount=True,
                    max_asks=BC_ROLE_ASKS, rounds_left=None, figure_intrinsic=False, family_engine=False,
-                   terminal=None, _defer=False, _trace=None):
+                   terminal=None, _defer=False, _trace=None, figure_texts=None):
     """ONE step of the BATCH-COMPLETE decision of ONE question (S4-7 STEP A2; GAP §6.4). Same inputs as bv_apply
     plus rounds_left (job rounds the batch may still issue), figure_intrinsic / family_engine (R10, injected by the
     I/O shell) and terminal (BC_TERMINAL). entry['bv'] keeps {'rule': 'BC1', 'rung', 'attempt' (= rung + 1, for the
@@ -33468,7 +33587,7 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
             _cl0 = r3_claims(solvers) if r3_entry_mode(e) != R3_MODE_LEGACY else []
             _kd0 = bc_key_decision(author_key, solvers, (bvs.get('adj') if isinstance(bvs.get('adj'), dict) else None),
                                    qt, tolerance, asks_exhausted=solve_exhausted,
-                                   item_text=bc_assumption_item_text(e))        # R1.2 F-T1
+                                   item_text=bc_assumption_item_text(e, figure_texts))        # R1.2 F-T1
             _adj0 = (bvs.get('adj') is None and _can('adjudicator')
                      and (_kd0['state'] == 'need_adjudicator' or (bool(_cl0) and _kd0['state'] == 'settled')))
             bvs['recount'] = {'state': 'due', 'kind': 'placement',
@@ -33495,10 +33614,10 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
     if kd is None:
         kd = bc_key_decision(author_key, solvers, (bvs.get('adj') if isinstance(bvs.get('adj'), dict) else None), qt,
                              tolerance, asks_exhausted=solve_exhausted,
-                             item_text=bc_assumption_item_text(e))              # R1.2 F-T1
+                             item_text=bc_assumption_item_text(e, figure_texts))              # R1.2 F-T1
         if kd['state'] == 'need_adjudicator' and _defer and _kd_hold is None and bvs.get('adj') is None \
                 and not (r3_claims(solvers) if r3_entry_mode(e) != R3_MODE_LEGACY else []) \
-                and bc_adj_deferrable(author_key, solvers, qt, tolerance, item_text=bc_assumption_item_text(e)):
+                and bc_adj_deferrable(author_key, solvers, qt, tolerance, item_text=bc_assumption_item_text(e, figure_texts)):
             # R1.3 T1: kept only when this step rewrites the text (bc_apply); otherwise decided again without it
             if isinstance(_trace, dict):
                 _trace['deferred'] = True
@@ -36351,6 +36470,61 @@ def _r3_item_text_parity(e):
     if rg:
         parts.append('[conditions: ' + '; '.join(rg)[:300] + ']')
     return '\n'.join(p for p in parts if p)
+
+
+# release 2026.12.17 R1.3.2 R2-3 (GAP-2026-12-07-R1.3.2-PLAN rev 2) — BUILT OFF (an R1.4 A/B decides it). 52% of the
+# ranking text in the R1.3 bench's 36 reviewer packets repeats inside its own packet (the same past questions anchor
+# several questions of one job). With the switch on, a packet carries each text ONCE in 'rank_texts' {T1: text, …}
+# (numbered by first appearance) and every rank_items entry names it by 'ref' — the question's own text included, so the
+# packet shape never marks which item is new; labels, the shuffle and the map are untouched; no anchor id appears.
+C_RANK_TEXT_TABLE = False
+RANK_TEXT_TABLE_NOTE = " (with a rank_texts table, an item's text is rank_texts[ref])"
+
+
+def r3_rank_text_table(packet):
+    """R2-3 — the packet with its rank_items texts moved into one rank_texts table (refs T1, T2, … by first
+    appearance). Returns the packet unchanged when there is nothing to move. Pure; never raises."""
+    try:
+        p = packet if isinstance(packet, dict) else None
+        if not p or not isinstance(p.get('items'), list):
+            return packet
+        table, ref_of = {}, {}
+        items = []
+        for it in p['items']:
+            if not isinstance(it, dict) or not isinstance(it.get('rank_items'), list):
+                items.append(it)
+                continue
+            ri = []
+            for x in it['rank_items']:
+                if not isinstance(x, dict) or 'text' not in x:
+                    ri.append(x)
+                    continue
+                t = str(x['text'])
+                if t not in ref_of:
+                    ref_of[t] = f'T{len(ref_of) + 1}'
+                    table[ref_of[t]] = t
+                ri.append(dict({k: v for k, v in x.items() if k != 'text'}, ref=ref_of[t]))
+            items.append(dict(it, rank_items=ri))
+        if not table:
+            return packet
+        return dict(p, items=items, rank_texts=table)
+    except Exception:                                   # noqa: BLE001
+        return packet
+
+
+def r3_rank_text_resolve(packet):
+    """R2-3 — the inverse (a test helper and the reviewer's own reading): every ref replaced by its text. Pure."""
+    p = packet if isinstance(packet, dict) else {}
+    tb = p.get('rank_texts') if isinstance(p.get('rank_texts'), dict) else None
+    if not tb:
+        return packet
+    items = []
+    for it in p.get('items') or []:
+        if isinstance(it, dict) and isinstance(it.get('rank_items'), list):
+            it = dict(it, rank_items=[dict({k: v for k, v in x.items() if k != 'ref'}, text=tb.get(x.get('ref')))
+                                      if isinstance(x, dict) and 'ref' in x else x for x in it['rank_items']])
+        items.append(it)
+    return dict({k: v for k, v in p.items() if k != 'rank_texts'}, items=items)
 
 
 def r3_reviewer_rows(rows, tasks_by_q):

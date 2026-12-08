@@ -58,8 +58,17 @@ import re
 import shutil
 import sys
 
-VERSION = '1.0'
+VERSION = '1.1'
 GAP_ID = 'GAP-2026-11-27-ATTACHMENT-INPUT-LANE'
+# v1.1 — release 2026.12.16 R1.3.1 P-A1 (GAP-2026-12-07-R1.3.1-PLAN rev 2, D9). The R1.3 bench (2026-12-07) lost every
+# staged input at a Final Assembly session start: /mnt/project was briefly EMPTY while the platform re-materialised it
+# (back about a minute later, twice), the build took the empty scan as the truth and deleted the tray, and require()
+# HARD STOPPED [HS:INPUT]. Now a shrink of the Project Files lane is re-scanned (bounded) and, when no new name took a
+# missing one's place, the staged copies are KEPT (a paper's inputs are a snapshot). A rename or a replacement under a
+# new name is today's rule. scan() also skips a file that vanishes between listing and stat (it raised before).
+C_TRAY_KEEP_ON_SHRINK = True     # False = the v1.0 build, byte for byte (the scan hardening stays: it only ever raised)
+TRAY_RESCAN_TRIES = 3            # re-scans of a shrunk Project Files lane, ...
+TRAY_RESCAN_WAIT_S = 5           # ... this many seconds apart: at most 15 s, only when the lane shrank; never a stop
 LAW = 'INPUT-SOURCE-LAW'
 
 INPUT_DIR = '/tmp/fw_inputs'
@@ -221,7 +230,10 @@ def scan(project=None, attach=None):
             p = os.path.join(project, f)
             if f.startswith('.') or not os.path.isfile(p):
                 continue
-            st = os.stat(p)
+            try:
+                st = os.stat(p)
+            except OSError:                              # v1.1: vanished between listing and stat (a refresh)
+                continue
             prj[f] = (p, st.st_size, st.st_mtime_ns)
     att = {}
     for d in attach:
@@ -234,7 +246,10 @@ def scan(project=None, attach=None):
                 name = plain_name(f)
                 if name.startswith('.') or not os.path.isfile(p):    # a dot-file stays hidden, prefixed or not
                     continue
-                st = os.stat(p)
+                try:
+                    st = os.stat(p)
+                except OSError:                          # v1.1: vanished between listing and stat
+                    continue
                 att.setdefault(name, []).append((p, st.st_size, st.st_mtime_ns))
     return prj, att
 
@@ -277,14 +292,64 @@ def build(project=None, attach=None, out=None, view=None):
             fcntl.flock(lk, fcntl.LOCK_UN)
 
 
-def _build_locked(project, attach, out, view):
+_SHRINK_SHOWN = set()
+
+
+def _project_names(prj):
+    return {n for n in prj if not is_spec(n)}
+
+
+def _rescan_shrunk(project, attach, prev, prj, att, sleep=None):
+    """v1.1 — re-scan a Project Files lane that lost names of `prev` (TRAY_RESCAN_TRIES x TRAY_RESCAN_WAIT_S at most):
+    stop when a scan holds every name of `prev` or two consecutive scans are identical. Returns the last (prj, att)."""
+    import time as _t
+    sleep = _t.sleep if sleep is None else sleep
+    last = None
+    for _i in range(max(0, int(TRAY_RESCAN_TRIES))):
+        if prev <= _project_names(prj):
+            break
+        sig_now = _signature(prj, att)
+        if last is not None and sig_now == last:
+            break
+        last = sig_now
+        sleep(max(0, TRAY_RESCAN_WAIT_S))
+        prj, att = scan(project, attach)
+    return prj, att
+
+
+def _rec_version():
+    return VERSION if C_TRAY_KEEP_ON_SHRINK else '1.0'
+
+
+def _cached(rec, sig, out, view):
+    return bool(rec and rec.get('signature') == sig and rec.get('version') == _rec_version()
+                and all(os.path.isfile(os.path.join(out, n)) for n in rec.get('files', {}))
+                and all(os.path.isfile(os.path.join(view, n)) for n, v in rec.get('files', {}).items()
+                        if v.get('lane') == LANE_ATTACHMENT))
+
+
+def _build_locked(project, attach, out, view, _sleep=None):
     prj, att = scan(project, attach)
-    sig = _signature(prj, att)
     rec = _load_record(out)
-    if (rec and rec.get('signature') == sig and rec.get('version') == VERSION
-            and all(os.path.isfile(os.path.join(out, n)) for n in rec.get('files', {}))
-            and all(os.path.isfile(os.path.join(view, n)) for n, v in rec.get('files', {}).items()
-                    if v.get('lane') == LANE_ATTACHMENT)):
+    kept = {}
+    if (C_TRAY_KEEP_ON_SHRINK and rec and isinstance(rec.get('files'), dict)
+            and not _cached(rec, _signature(prj, att), out, view)):
+        prev = {n for n, v in rec['files'].items() if isinstance(v, dict) and v.get('lane') == LANE_PROJECT}
+        if prev - _project_names(prj):
+            prj, att = _rescan_shrunk(project, attach, prev, prj, att, sleep=_sleep)
+            now = _project_names(prj)
+            gone, new = prev - now, now - prev
+            if gone and not new:
+                # (b) a pure shrink (the empty folder included): keep every staged copy that no attachment replaces
+                for n in sorted(gone):
+                    if n in att or not os.path.isfile(os.path.join(out, n)):
+                        continue
+                    kept[n] = dict(rec['files'][n], kept=True)
+            elif gone:
+                print(f'INPUT SOURCES ({LAW}): removed from Project Files (renamed or replaced): '
+                      + ', '.join(sorted(gone)))
+    sig = _signature(prj, att)
+    if _cached(rec, sig, out, view):
         rec['cached'] = True
         return rec
     pl = plan(prj, att)
@@ -311,14 +376,29 @@ def _build_locked(project, attach, out, view):
                 info['project'] = ('same' if _sha(e['project_src']) == info['sha256']
                                    else 'differs')
         files[name] = info
+    for name, info in kept.items():                     # v1.1 (b): the staged copy stays, nothing re-copied
+        files[name] = info
     for folder, keep in ((out, set(files) | {RECORD_NAME}),
                          (view, {n for n, v in files.items() if v['lane'] == LANE_ATTACHMENT})):
         for f in os.listdir(folder):
             p = os.path.join(folder, f)
             if f not in keep and os.path.isfile(p):
                 os.unlink(p)
-    rec = {'law': LAW, 'version': VERSION, 'signature': sig, 'files': files,
+    rec_old_t = (rec or {}).get('built_at') if isinstance(rec, dict) else None
+    rec = {'law': LAW, 'version': _rec_version(), 'signature': sig, 'files': files,
            'invalid': invalid, 'ignored_specs': pl['ignored'], 'cached': False}
+    if C_TRAY_KEEP_ON_SHRINK:
+        import time as _tm
+        rec['built_at'] = _tm.strftime('%Y-%m-%dT%H:%M:%SZ', _tm.gmtime())
+        if kept:
+            rec['source_shrink_kept'] = {'t': rec['built_at'], 'kept': sorted(kept),
+                                         'scan_count': len(_project_names(prj))}
+            key = tuple(sorted(kept))
+            if key not in _SHRINK_SHOWN:
+                _SHRINK_SHOWN.add(key)
+                print(f'INPUT SOURCES ({LAW}): {len(kept)} file(s) are missing from Project Files right now '
+                      f'(platform refresh, or removed during the run) — kept the copies staged at '
+                      f'{rec_old_t or "the last build"}; never a stop.')
     with open(os.path.join(out, RECORD_NAME), 'w', encoding='utf-8') as fh:
         json.dump(rec, fh, indent=1, sort_keys=True)
     return rec
@@ -566,11 +646,18 @@ def self_test():
                 os.environ.pop('FW_INPUT_DIR', None)
             else:
                 os.environ['FW_INPUT_DIR'] = old
-        # a file that vanished from both lanes leaves the folder
+        # a file that vanished from both lanes leaves the folder (v1.0 rule: the v1.1 switch off)
+        global C_TRAY_KEEP_ON_SHRINK, TRAY_RESCAN_WAIT_S
+        _sw, _wt = C_TRAY_KEEP_ON_SHRINK, TRAY_RESCAN_WAIT_S
         os.unlink(os.path.join(prj, 'EX_section_rules.md'))
-        rec6 = build(**kw)
+        try:
+            C_TRAY_KEEP_ON_SHRINK, TRAY_RESCAN_WAIT_S = False, 0
+            rec6 = build(**kw)
+        finally:
+            C_TRAY_KEEP_ON_SHRINK, TRAY_RESCAN_WAIT_S = _sw, _wt
         ck('io-stale-removed', 'EX_section_rules.md' not in rec6['files']
            and not os.path.exists(os.path.join(out, 'EX_section_rules.md')))
+        ck('io-v10-record-when-off', rec6.get('version') == '1.0' and 'built_at' not in rec6)
         # no project dir at all (cloud surface) still builds from attachments
         rec7 = build(project=os.path.join(td, 'absent'), attach=(up,), out=out, view=view)
         ck('io-no-project-dir', rec7['files'].get('EX_registry.json', {}).get('lane')
@@ -592,6 +679,92 @@ def self_test():
                     os.environ.pop(k, None)
                 else:
                     os.environ[k] = v
+        # ── v1.1 (R1.3.1 P-A1): a shrunk Project Files lane keeps its staged copies ──
+        _wt = TRAY_RESCAN_WAIT_S
+        TRAY_RESCAN_WAIT_S = 0
+        try:
+            p2, o2, v2 = (os.path.join(td, x) for x in ('p2', 'o2', 'v2'))
+            os.makedirs(p2)
+            names = ['EX_a.json', 'EX_b.md', 'EX_c.json', 'EX_d.md']
+            for n in names:
+                w(os.path.join(p2, n), b'{}' if n.endswith('.json') else b'# x\n', 10)
+            kw2 = dict(project=p2, attach=(os.path.join(td, 'noatt'),), out=o2, view=v2)
+            r1 = build(**kw2)
+            stash = os.path.join(td, 'stash')
+            os.makedirs(stash)
+            for n in names:
+                os.rename(os.path.join(p2, n), os.path.join(stash, n))
+            import io as _io, contextlib as _cl
+            buf = _io.StringIO()
+            with _cl.redirect_stdout(buf):
+                r2 = build(**kw2)
+                r2b = build(**kw2)
+            staged = sorted(f for f in os.listdir(o2) if not f.startswith('.'))
+            ck('shrink-empty-keeps-all', staged == sorted(names) and r2.get('source_shrink_kept', {}).get('kept')
+               == sorted(names) and all(r2['files'][n].get('kept') for n in names))
+            ck('shrink-line-once', buf.getvalue().count('missing from Project Files right now') == 1)
+            ck('shrink-cached-no-rescan', r2b.get('cached') is True)
+            _oi = os.environ.get('FW_INPUT_DIR')
+            os.environ['FW_INPUT_DIR'] = o2
+            try:
+                ck('shrink-require-passes', require('EX', names, 'TestCreate', r2b) is r2b)
+            except SystemExit:
+                ck('shrink-require-passes', False)
+            finally:
+                if _oi is None:
+                    os.environ.pop('FW_INPUT_DIR', None)
+                else:
+                    os.environ['FW_INPUT_DIR'] = _oi
+            for n in names:
+                os.rename(os.path.join(stash, n), os.path.join(p2, n))
+            r3 = build(**kw2)
+            ck('shrink-refill-normal', 'source_shrink_kept' not in r3 and not any(
+                v.get('kept') for v in r3['files'].values()) and sorted(r3['files']) == sorted(names))
+            os.rename(os.path.join(p2, 'EX_b.md'), os.path.join(stash, 'EX_b.md'))
+            r4 = build(**kw2)
+            ck('shrink-one-kept', os.path.isfile(os.path.join(o2, 'EX_b.md'))
+               and r4['source_shrink_kept']['kept'] == ['EX_b.md'] and r4['source_shrink_kept']['scan_count'] == 3)
+            os.rename(os.path.join(p2, 'EX_c.json'), os.path.join(p2, 'EX_c2.json'))
+            r5 = build(**kw2)
+            ck('shrink-rename-today', 'EX_c.json' not in r5['files'] and 'EX_c2.json' in r5['files']
+               and not os.path.exists(os.path.join(o2, 'EX_c.json')))
+            # a refill during the re-scans: empty, then full at the first re-scan -> built from the full scan
+            seq = []
+
+            def _sl(_x):
+                seq.append(1)
+                if len(seq) == 1:
+                    for n in os.listdir(stash):
+                        os.rename(os.path.join(stash, n), os.path.join(p2, n))
+            for n in os.listdir(p2):
+                os.rename(os.path.join(p2, n), os.path.join(stash, n))
+            r6 = _build_locked(p2, (os.path.join(td, 'noatt'),), o2, v2, _sleep=_sl)
+            ck('shrink-refill-during-rescan', 'source_shrink_kept' not in r6 and len(seq) == 1
+               and 'EX_c2.json' in r6['files'] and 'EX_b.md' in r6['files'])
+            # empty, empty -> two identical scans end the re-scan (one wait), the copies are kept
+            seq2 = []
+            for n in os.listdir(p2):
+                os.rename(os.path.join(p2, n), os.path.join(stash, n))
+            r7 = _build_locked(p2, (os.path.join(td, 'noatt'),), o2, v2, _sleep=lambda _x: seq2.append(1))
+            ck('shrink-stable-empty-one-wait', len(seq2) == 1 and sorted(r7['source_shrink_kept']['kept'])
+               == sorted(f for f in os.listdir(o2) if not f.startswith('.')))
+            for n in os.listdir(stash):
+                os.rename(os.path.join(stash, n), os.path.join(p2, n))
+            # vanishing file between listdir and stat: skipped, never raised
+            _real, _realf = os.stat, os.path.isfile
+
+            def _boom(p, *a, **k):
+                if str(p).endswith('EX_a.json'):
+                    raise FileNotFoundError(p)
+                return _real(p, *a, **k)
+            os.stat, os.path.isfile = _boom, (lambda p: True if str(p).endswith('EX_a.json') else _realf(p))
+            try:
+                pr, _at = scan(p2, ())
+                ck('scan-vanishing-file-skipped', 'EX_a.json' not in pr and 'EX_d.md' in pr)
+            finally:
+                os.stat, os.path.isfile = _real, _realf
+        finally:
+            TRAY_RESCAN_WAIT_S = _wt
         # never on sys.path
         ck('never-on-sys-path', out not in sys.path and view not in sys.path
            and INPUT_DIR not in sys.path)

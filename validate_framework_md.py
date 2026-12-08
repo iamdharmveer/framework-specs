@@ -1397,7 +1397,8 @@ def check_an_shared_predicate_parity(directory):
             continue                       # only one predicate: no divergence possible
         collectors = {n.name for n in ast.walk(tree)
                       if isinstance(n, ast.FunctionDef)
-                      and ('label_paras' in n.name or 'option_paras' in n.name)}
+                      and ('label_paras' in n.name or 'option_paras' in n.name
+                           or 'option_rows' in n.name)}   # R1.3.1 P-A5: block_option_rows (trailing-set rule)
         for node in ast.walk(tree):
             if not isinstance(node, ast.FunctionDef):
                 continue

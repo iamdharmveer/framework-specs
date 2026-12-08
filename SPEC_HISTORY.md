@@ -2317,6 +2317,12 @@ Rationale moved at framework release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN r
   band.
 ```
 
+Entry v8.20 moved at framework releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2 (GAP-2026-12-07-R1.3.1-PLAN rev 2, GAP-2026-12-07-R1.3.2-PLAN rev 2; v8.21 supersedes).
+
+```
+# v8.20 — 2026-12-06 — release 2026.12.15 R1.3. Entry v8.19 moved to SPEC_HISTORY.md.
+```
+
 Entry v8.19 moved at framework release 2026.12.15 R1.3 (R1.3-TOKEN-SPEED-PLAN; v8.20 supersedes).
 
 ```
@@ -8411,6 +8417,31 @@ TRANSITION_DECLARATION_FIELDS = (
 ```
 
 ## Framework_MockTestOrchestrate.md
+
+O0-1 rationale moved at framework release 2026.12.16 R1.3.1 (GAP-2026-12-07-R1.3.1-PLAN rev 2 §9.4; SPEC-READ-GROWTH — a "why" paragraph the orchestrator reads on every run; its two rules stay in O0-1 as one line). Verbatim:
+
+```
+## O0-1 — Why this spec exists
+
+The Step 7 route (Framework_MockTestCreate.md, Framework_DeliveryFooter.md, this spec; v1.9.0: Framework_MockReview.md
+is no longer routed — its legacy S13-2G review never runs on this release) is read before the first question is written; `audit_specs_ext` SPEC-CAPACITY computes its
+size from SESSION_BUDGET.json `bytes_per_token` (v1.9.0: about 312,000 tokens in about 40 read calls for a FINAL
+read: v1.7.0 — the code a worker runs by ID, MTC RUN-BLOCKs, is not read).
+SESSION_BUDGET.json `_measured` records what a session holds: a large model held the whole route and
+answered every read-back check; a context that keeps growing is summarised by the platform without
+notice (compaction), after which the session works from a summary of the specification, not from its
+text. Two controls follow: (1) READ-RETENTION — every read is proved
+present at fixed points (O3-3); (2) WORKER MODE — the paper is written by worker sub-agents whose size
+the orchestrator sees and replaces before compaction; the user's chat stays small for any paper size
+and the run finishes in the chat where it started (owner requirement R-ONE, OD-2026-11-06).
+```
+
+Entry v1.20.0 moved at framework releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2 (GAP-2026-12-07-R1.3.1-PLAN rev 2, GAP-2026-12-07-R1.3.2-PLAN rev 2; v1.21.0 supersedes).
+
+```
+# v1.20.0 — 2026-12-06 — release 2026.12.15 R1.3 (jobs_start --jobs, standby test, jobs_tokens). Entry v1.19.0
+#   moved to SPEC_HISTORY.md.
+```
 
 Entry v1.19.0 moved at framework release 2026.12.15 R1.3 (R1.3-TOKEN-SPEED-PLAN; v1.20.0 supersedes).
 

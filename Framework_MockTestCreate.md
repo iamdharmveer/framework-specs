@@ -1,5 +1,5 @@
-# Framework_MockTestCreate v8.20
-# v8.20 — 2026-12-06 — release 2026.12.15 R1.3. Entry v8.19 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.21
+# v8.21 — 2026-12-07 — releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2. Entry v8.20 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -2878,7 +2878,12 @@ action: the same paper, the same two files, the same "continue".
   # during generation, and committed back to reg['axis2_window'] at Final Assembly (S13-4).
 
   # NON-BLOCKING — inconsistent registry → WARN, proceed with dedup_partition:
-  if len(q_hashes) != expected_cnt:
+  try:                                   # R1.3.1 C3: dedup is the series registry's (bc.series_dedup_covers)
+      import blueprint_core as _bc_c3
+      _c3_series = bool(_bc_c3.series_dedup_covers(reg)) and not q_hashes
+  except Exception:
+      _c3_series = False
+  if len(q_hashes) != expected_cnt and not _c3_series:
       print(f"WARN: Registry inconsistent ({len(q_hashes)} hashes, "
             f"expected {expected_cnt}). G-DUP will be environment-WARN only.")
 
@@ -3955,7 +3960,8 @@ action: the same paper, the same two files, the same "continue".
       K-BAL: 20-30% per option globally, 15-35% per section.
       K-PAT: max run of 2 consecutive identical answers GLOBALLY
              (including cross-section boundaries); v8.19: and no repeating key cycle of period
-             <= 4 over 2p+1 keys (bc.kpat_cycle), avoided without touching K-BAL.
+             <= 4 over 2p+1 keys (bc.kpat_cycle), avoided without touching K-BAL; v8.21 (R1.3.1 OD-1):
+             a 3- or 4-key cycle over 2p keys (bc.C_KPAT_2P).
       v4.5: MSQ (answer_cardinality=='multi') Q positions are EXCLUDED from the single-position
       pool exactly like fixed_set positions — their answer is a SET, so single-position
       K-BAL share and K-PAT "run of identical answers" are undefined for them. The MSQ
@@ -4255,6 +4261,10 @@ action: the same paper, the same two files, the same "continue".
   if batch_plan:
       batch_plan[-1]['is_final'] = True
 
+  try:                                      # R1.3.1 C1: the engine switch (never a stop)
+      _R131_FC = bool(getattr(__import__('bootstrap'), 'C_FEATURE_CUTS_R131', False))
+  except Exception:
+      _R131_FC = False
   batch_state = {
       'exam_code': EXAM,
       'mock_n': N,
@@ -4334,6 +4344,14 @@ action: the same paper, the same two files, the same "continue".
       # yes; only an explicit False lets bootstrap --read leave S10-7 out of a worker's read (unknown -> served).
       'figures_possible': bool(globals().get('figural_present')) or bool(
           (globals().get('OP_SCOPE') or {'exam_organic': True}).get('exam_organic', True)),
+      # R1.3.1 C1: can this paper carry a stimulus set or a NAT item? Only an explicit False lets bootstrap --read leave
+      # those sections out of a worker's read (bootstrap._absent_features; unknown -> served). Written only while
+      # bootstrap.C_FEATURE_CUTS_R131 is on. Both use the S3-2a DERIVED truth too (allocation formats, numerical
+      # answer types, a NAT marking scheme), never the declared flag alone.
+      **({'features_possible': {
+          'nat': bool(globals().get('nat_present')) or bool((globals().get('_derived') or {}).get('nat_present')),
+          'stimulus': bool(globals().get('passage_present') or globals().get('di_present'))}}
+         if _R131_FC else {}),
       'figural_qs': {}               # v5.13: {qnum_str: {subtopic_id, image_role, rendered: bool}}
                                       # Populated at S3-18 from the figural manifest scan.
                                       # At generation time: set rendered=true after
@@ -15805,7 +15823,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.20
+# END OF Framework_MockTestCreate v8.21
 # Version: 5.8 | Date: 2026-07-04
 # (Full per-version rationale was RELOCATED 2026-07-31 to CHANGELOG.md, section
 #  'ARCHIVE — Framework_MockTestCreate' — that archive is authoritative for history.

@@ -1,5 +1,108 @@
 # Changelog
 
+## 2026.12.17 — GAP-2026-12-07-R1.3.2-PLAN rev 2 (R1.3.2): one room rule, a wider review wave on request, job durations — every exam
+
+(over release 2026.12.16, built and verified with it; deploy both together over 2026.12.15. Owner go-ahead 2026-12-07:
+OD-5 fix the room mismatch now; OD-6 wide waves built off, measured on one acceptance bench; OD-7 shared text table
+built off for the R1.4 A/B. bootstrap; final_assembly v1.37.0; blueprint_core v2.23; Framework_MockTestOrchestrate
+v1.21.0; SESSION_BUDGET.json parallel_jobs_try (new, not a measurement). No new hard stop, loop, job type or review
+round; no change to a gate, the key rule, quorum, BV_MAX_ROUNDS, the ladder, rendering or LEAN_AGENT_DEFS.)
+
+**Evidence (R1.3 bench, 2026-12-07).** 06:09:53 the room line said REUSE (W 512,751, GRADE RETURNED R 0) and the worker
+rotated on its own guess (its rule: room below work_unit_tokens); RESEND, a second ROTATE, a fresh worker. b1/r3 and b2/r3
+put 8 questions in each reviewer job (waves 4.9 / 4.1 min) while 2 of 6 slots idled (bv_round_job_caps(6, 1) = 1).
+52 % of the ranking text in the 36 reviewer packets repeats inside its own packet.
+
+**Shipped.**
+- R2-1 (C_ROOM_ONE_RULE): GRADE RETURNED needs one worker turn of room (ROOM_GRADE_TURN_TOKENS = ROOM_TURN_TOKENS
+  60,000; 2026.12.16: 0); a REUSE by the numbers prints `send as: ROOM CHECKED: REUSE (W … + R … <= …)` and the worker
+  prompt / O3-4 say such a turn never ROTATEs for room; a READY standby takes any message the numbers send to a fresh
+  worker. 130,000 (plan rev 1) was rejected in the build: the R1 bench's three needless fresh workers would return
+  (R1.1 fix 1 self-test: 566,913 + 130,000 > 660,000).
+- R2-2 (C_WAVE_WIDE; OFF unless the run turns it on): `bootstrap.py --wide-waves on` (a trigger carrying
+  `--wide-waves`, O2-1) lets a round use waves of parallel_jobs_try (8) only where the wave cap forced a reviewer job
+  above review_qs_per_job and the wider wave makes the largest job smaller (bench: b1/r3, b2/r3 8 -> 5 + 3; every
+  other round unchanged); show prints a WAVE line; a refused wave steps down by one (`--wave-refused`), never below
+  parallel_jobs_max. Written after this run's run_start, so a previous run's choice never carries over. A bare
+  `--wide-waves` means on; pasted onto another command it is ignored with one line (never an argument error).
+- R2-3 (C_RANK_TEXT_TABLE = False, built off): reviewer packets may carry each ranking text once (rank_texts / ref,
+  lossless, no item marked); the R1.4 bench A/B decides it.
+- R2-4 (C_JOB_MS): `--agent-tokens "kind=<tokens>@<duration_ms>"`; durations kept in their own event field
+  (agent_ms — token rows stay pairs); the run report prints the slowest / median job per wave.
+
+**Expected effect** (a run like the bench, after 2026.12.16): as shipped −0.5 to −1 min, −10 to −30k tokens (the ROTATE
+turns and the resend); with wide waves on about −3 to −4 min for about +0.07 M; R2-3 (after its A/B) −0.11 to −0.14 M.
+
+**Verification:** see the 2026.12.16 entry (one build, one verification).
+
+## 2026.12.16 — GAP-2026-12-07-R1.3.1-PLAN rev 2 (R1.3.1): no input wipe, input stops healed once, the right option count, the right standby batch — every exam
+
+(over release 2026.12.15. Owner go-ahead 2026-12-07: all items of the plan; OD-1 yes (the answer-balance check
+passed, below); OD-2 close T3; OD-4 yes; OD-3 at R1.4. input_tray v1.1; bootstrap; final_assembly v1.37.0;
+blueprint_core v2.23; audit_canonical v2.52; spec_sections; validate_framework_md (CHECK AN collector list);
+Framework_MockTestOrchestrate v1.21.0; Framework_MockTestCreate v8.21 (engine-run blocks S3-4, S3-13 comment, S3-16
+record; header); SKILL.md / mocktestframework_SKILL.md (Step 0, rule 2a). No new hard stop or unbounded loop; no
+change to a hard gate, the key rule, quorum, the Hard certification rule, BV_MAX_ROUNDS, the ladder, rendering,
+LEAN_AGENT_DEFS or STEP_CONTRACTS.json. Every engine change behind a named constant that restores 2026.12.15.)
+
+**Correction (R-5).** The 2026.12.15 entry's "Not shipped" line names T2 / T3 / F-T8 / T4 / T7 / T8 with the meanings of
+R1.3-TOKEN-SPEED-PLAN §3 (ideas left out). In that plan's §2 they are: T2 pre-check question gates only (= R1.2.1 A2,
+here B3), T3 F-T8 run-blocks (here OD-2, closed), T4 smaller worker read (here C1), T7 F-T1 lookup (= R1.2.1 A1, here
+B5), T8 why the first worker was replaced (here P-A4). The 2026.12.15 entry is not rewritten.
+
+**Evidence (R1.3 bench, CSIR NET Chemical Sciences, Organic Chemistry 01, 2026-12-07 — R1.3_DATA, failure log).**
+Final Assembly 17.4 min (07:12:45 -> 07:30:11): /mnt/project empty at its session start (refilled about a minute
+later, twice), the input tray deleted, HS:INPUT, a 6-min user wait, a fresh worker (389,865 tokens, 4.4-min read).
+First worker: "no .verified" in /tmp/fw_effective (58,612 tokens, 51 s). Q8 / Q10 (statements (A)-(D), options 1-4):
+A-DISTRACTOR "3 mechanisms recorded, 7 required" — 16 pre-review tries, both reopened and rebuilt at rung 3. The
+standby test never ran in batch 1 (K = batches completed) and said "already reading" after a promotion. b1/r4 written,
+never started, Q4 redrawn: 7 adjudications re-asked alone (87,812 tokens; 43,220 grouped). 5 pre-review tries on
+A-SHAPEMIX. 8 of 16 stated-assumption quotes not found (separators, dash forms, figure-only text).
+
+**Shipped (IDs of GAP-2026-12-07-R1.3.1-PLAN rev 2).**
+- P-A1 (D9; input_tray C_TRAY_KEEP_ON_SHRINK): a shrunk Project Files lane is re-scanned (3 x 5 s at most) and, when no
+  new name took a missing one's place (the empty folder included), the staged copies are KEPT (source_shrink_kept,
+  one line); a rename / replacement is today's rule. scan() skips a file that vanishes between listing and stat.
+- P-A2 (D11; bootstrap C_INPUT_HEAL; Orchestrate O2-3): `--stage-status --settle` waits at most 12 x 10 s for a folder
+  that is not empty, unchanged at two polls and holds every staged tray name; the orchestrator heals an HS:INPUT stop
+  once per run (input_heal) by following the lines --settle prints. The ENGINE holds both bounds: a second input_heal
+  since run_start is refused before polling; a chat that staged its own inputs is told to re-stage ONCE per run
+  (input_restage logged); a mounted Projects folder is never written to.
+- P-A3 (D10; C_INPUT_STOP_REUSE; O2-5, O3-8): worker reports keep stop_code (the LAST [HS:] tag) and show prints STOP
+  CODE; after an input heal the stopped worker may be reused by the numbers, the work prefixed `INPUTS RESTORED:`
+  (with a room prefix too: ONE send-as string, `ROOM CHECKED: REUSE (…) INPUTS RESTORED: <the work>`).
+- P-A4 (D4 / T8; C_ENSURE_EFFECTIVE_VERIFIED; SKILL Step 0 + 2a; O2-1): the overlay is verified (full gate, under a
+  lock) before a worker prompt and before a read inside it; the orchestrator works in /tmp/fw_effective.
+- P-A5 (D1; audit_canonical C_OPTION_ROWS_TRAILING): block_option_rows — A-DISTRACTOR, A-ITEMRULE, A-OPTDISTINCT text
+  path, A-OPTREF and A-MATCH-TABLE read the options by the one trailing-set rule; A-NAT-NOOPT counts option-family
+  labels only. OD-4: A-ITEMRULE / A-OPTREF may now report a real defect the statement lines hid.
+- B1 (D12 / T5-fix; C_STANDBY_HINT_K_FIX; O2-11): the standby test uses batch K + 1; a used START does not block a
+  new test; a promoted standby is not "reading"; the read state is found in the overlay (READY, reading, status).
+- B2 (C_STANDBY_AFTER_ROTATE; O2-5): after a ROTATE a READY standby takes any message.
+- B3 (T2 = R1.2.1 A2; final_assembly C_PREREVIEW_SKIP_COMPOSITION): no pre-review send-back for a composition gate no
+  rewrite of that question can fix — an explicit list: A-AXIS2, A-CLASSMIX, A-SUBJBAND, A-SHAPEMIX. A-OPTPART ("one part
+  of Qn identifies the key") and A-ALLOC (re-tag / re-author to the allocated subtopic) name a fix of that question and
+  stay gaps, with A-INTRADUP and A-KEYLEAK (final review 2026-12-07: no effect on a question's difficulty or key).
+- B4 (D3; C_UNASK_UNDISPATCHED): a round written, never started, whose question changed is un-asked (no _switch).
+- B5 (T7 = R1.2.1 A1; blueprint_core C_ASSUME_FIGURE_TEXT): figure text, dash / separator unification, and one retry
+  with hyphens BETWEEN LETTERS removed ('Ti(Oi-Pr)4' = 'Ti(OiPr)4'). A minus before a digit and the spaces between
+  numbers are never erased ('charge -1' never matches 'charge 1').
+- B6 (T6-gap / D5): the room line prints the amount added (C_ROOM_LINE_FIX); a rotated-out worker's last total is
+  carried, printed ">=" (C_ROTATE_CARRY_TOTAL); O2-3 worker=<W> wording; bv.precheck_log (C_PRECHECK_LOG).
+- C1 (T4; bootstrap C_FEATURE_CUTS_R131): 'stimulus' and 'nat' feature cuts (Create S3-16 features_possible, from the
+  declared AND the S3-2a derived flags; a cut needs an explicit False and an empty stimulus plan / no numerical key). The S10-4
+  OMML library is NOT cut (G-MATH-RESIDUE blocks on every paper; its repair lives there). Migration: already not served.
+- C2 (D2; C_ESCALATION_WORDING): a LAW-BC-8 escalation already seen in batch pre-review says so.
+- C3 (D7; blueprint_core C_DEDUP_REPORT_SERIES): A-DUP / Create S3-4 report dedup by the series registry; stem_texts
+  is never filled.
+- OD-1 (D6; blueprint_core C_KPAT_2P): K-PAT counts a 3- or 4-key cycle over 2p keys; period 2 keeps 2p + 1.
+- Spec read: Orchestrate O0-1 rationale and the v1.20.0 / Create v8.20 header entries moved to SPEC_HISTORY.md;
+  TestCreate / MockCreate FINAL read under the limit 796,637 (no baseline raised).
+
+**Not shipped:** T1 (owner: R1.4, OD-3); T3 / F-T8 closed (OD-2: 86 of 95 Create python blocks already run, the 9
+others are judgment code); R1.2.1 A4 / A6 and F-T4 (R1.3 plan D2 / D3). D8 of R1.3-BENCH-1-ANALYSIS: not named in the
+plan — owner to name it.
+
 ## 2026.12.15 — R1.3-TOKEN-SPEED-PLAN (R1.3): less waiting, better token logs; decisions exactly as 2026.12.14 — every exam
 
 (over release 2026.12.14. Owner rulings 2026-12-06: Q1 no, Q2 B (adjudicate once, on the delivered text), Q8 fine;

@@ -1,20 +1,11 @@
-# Framework_MockTestOrchestrate v1.20.0
-# v1.20.0 — 2026-12-06 — release 2026.12.15 R1.3 (jobs_start --jobs, standby test, jobs_tokens). Entry v1.19.0
-#   moved to SPEC_HISTORY.md.
+# Framework_MockTestOrchestrate v1.21.0
+# v1.21.0 — 2026-12-07 — releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2 (input heal, reuse after it, room rule, wide
+#   waves, job durations). Entry v1.20.0 moved to SPEC_HISTORY.md.
 
 ## O0-1 — Why this spec exists
 
-The Step 7 route (Framework_MockTestCreate.md, Framework_DeliveryFooter.md, this spec; v1.9.0: Framework_MockReview.md
-is no longer routed — its legacy S13-2G review never runs on this release) is read before the first question is written; `audit_specs_ext` SPEC-CAPACITY computes its
-size from SESSION_BUDGET.json `bytes_per_token` (v1.9.0: about 312,000 tokens in about 40 read calls for a FINAL
-read: v1.7.0 — the code a worker runs by ID, MTC RUN-BLOCKs, is not read).
-SESSION_BUDGET.json `_measured` records what a session holds: a large model held the whole route and
-answered every read-back check; a context that keeps growing is summarised by the platform without
-notice (compaction), after which the session works from a summary of the specification, not from its
-text. Two controls follow: (1) READ-RETENTION — every read is proved
-present at fixed points (O3-3); (2) WORKER MODE — the paper is written by worker sub-agents whose size
-the orchestrator sees and replaces before compaction; the user's chat stays small for any paper size
-and the run finishes in the chat where it started (owner requirement R-ONE, OD-2026-11-06).
+Why: SPEC_HISTORY.md "Framework_MockTestOrchestrate.md", O0-1 (moved at 2026.12.16). Two controls: READ-RETENTION (O3-3)
+and WORKER MODE — workers write the paper; the orchestrator replaces them before compaction (R-ONE, OD-2026-11-06).
 
 ## O0-2 — Scope, precedence and names
 
@@ -61,6 +52,8 @@ Besides that it reads only bootstrap output, SESSION_BUDGET.json and worker repo
 Framework_MockTestCreate.md, Framework_MockReview.md or Framework_DeliveryFooter.md; never opens the
 paper, a sidecar, the registry, the BATCH STATE, a review folder or a verdict file; never authors,
 repairs or checks a question; never prints question content (MTC MANDATE 0 binds the whole run).
+v1.21.0: run every bootstrap command in /tmp/fw_effective; a trigger with `--wide-waves`: `bootstrap.py --wide-waves on`
+after `run_start`.
 Before the first worker, in this order: Step 0 passed in this chat; STAGING COMPLETE was printed when
 bootstrap printed SURFACE; this spec was read in full and its retention check printed `RETENTION: PASS`;
 v1.10.1: `python3 bootstrap.py --install-agents` was run, then `python3 bootstrap.py --lean-agents yes` if this chat's
@@ -163,11 +156,11 @@ is an earlier turn's and is handled as a turn that ended without that line (belo
   cannot run them together, one after another. v1.19.0: STEP A2 reads `jobs_start` to tell an unstarted round from
   an unreturned one — a STEP A2 "NOT started" line names the SAME folders: start them. Run `python3 bootstrap.py
   --timing-log jobs_start --jobs <n> --agent-tokens "worker=<W>"` before the first wave (n = the job folders this
-  request starts; W as in O2-5 — REQUIRED on every jobs_start and on a replacing `worker_start` (the replaced worker's
-  W), also on `jobs_return` / `delivered` when the tool reported one; none since the worker's last return: leave
-  `worker=` out) and `--timing-log jobs_return --agent-tokens "<kind>=<n> ..."` after the last: one item per returned
+  request starts; v1.21.0: `worker=<W>` on the next event whenever a result or notification reported a total, never
+  estimated) and `--timing-log jobs_return --agent-tokens "<kind>=<n>@<ms> ..."` after the last: one item per returned
   job, kind `reviewer`, `adjudicator` (`_adj` folder) or `switch` (`_switch` folder), n = the total tokens the tool
-  reported for it (none: left out, never estimated). Measurement only (O2-5 unchanged). v1.20.0: jobs_start prints the
+  reported for it (none: left out, never estimated), `@<ms>` its duration_ms. v1.21.0: a `WAVE:` line sets the wave;
+  a refused wave above `parallel_jobs_max`: `--wave-refused <n>`. Measurement only (O2-5 unchanged). v1.20.0: jobs_start prints the
   O2-10 standby test — act on `ROOM standby: START` (O2-10 step 1); a `TOKENS: k of n` line after jobs_return: log each
   missing total with `--timing-log jobs_tokens --agent-tokens "<kind>=<n> ..."`. Model as in O2-2
   (v1.13.0: from `worker_models` only — with one entry, the same model as the worker, in a FRESH context); a folder
@@ -200,7 +193,9 @@ is an earlier turn's and is handled as a turn that ended without that line (belo
   the run (O5-1 — it reads the route itself and continues the paper from its saved state, with the message the
   retired worker was handling); print one line `STEP 7 MODE: DIRECT (no worker model holds the specification)`, log
   `direct_mode` (O2-11, v1.14.0) and carry on. Never a stop here.
-- HARD_STOP — deliver nothing; print the CHAT BLOCK verbatim; END.
+- HARD_STOP — deliver nothing; print the CHAT BLOCK verbatim; END. v1.21.0, `STOP CODE: INPUT`: log `input_heal`, run
+  `--stage-status --settle` and follow its lines (one heal per run); SETTLED: `python3 input_tray.py --build`, then
+  re-send the work (O2-5), print nothing.
 v1.7.0 (GAP-2026-11-13-STEP7-SPEED G-15) — A MODEL'S LIMIT IS NOT A WORKER FAULT. A sub-agent that cannot be started,
 or stops, with an error whose text names a usage, quota or rate limit rules that model out for the rest of the run, for
 every role (worker, standby, reviewer) at once: the next entry of `worker_models` is used. It never counts toward a
@@ -237,12 +232,13 @@ of these hold (a fresh worker is never required by the message itself: it costs 
    none beyond the batch it holds (R = 0). When the platform reports no token count, this condition is instead: it
    has completed at most 1 batch since its start;
 3. (retired v1.7.0 — `max_batches_per_worker` no longer replaces a Step 7 worker: room decides, condition 2);
-4. its last report is not RETENTION_FAIL or HARD_STOP.
+4. its last report is not RETENTION_FAIL or HARD_STOP (v1.21.0: or HARD_STOP whose code is INPUT after an input heal).
 v1.17.0: run `python3 bootstrap.py --worker-room <continue|last-continue|user-message|final-assembly|review-returned|
-grade-returned> --w <W>` and follow its line (REUSE / STANDBY / FRESH; condition 1 stays yours).
-Otherwise: for `continue — delivery confirmed` and `USER MESSAGE: ...`, the WARM STANDBY when
-`python3 bootstrap.py --standby-status` prints `STANDBY: READY` (O2-10); in every other case a fresh worker (O2-2)
-with the message: the paper's state is on disk and the worker resumes it (O3-7).
+grade-returned> --w <W>` and follow its line (REUSE / STANDBY / FRESH; condition 1 stays yours). v1.21.0: send a REUSE with
+the prefix its line names (`ROOM CHECKED: REUSE …`, `INPUTS RESTORED:`).
+Otherwise: for any message (v1.21.0), the WARM STANDBY when `python3 bootstrap.py --standby-status` prints `STANDBY:
+READY` (O2-10); in every other case a fresh worker (O2-2) with the message: the paper's state is on disk and the worker
+resumes it (O3-7).
 
 ## O2-6 — The user's messages
 
@@ -343,7 +339,7 @@ Assembly; a window over its SESSION_BUDGET.json target becomes one FRAMEWORK NOT
 adds it, O3-4). Never a stop, never a question to the user.
 v1.14.0 (GAP-2026-11-23-TOKEN-TELEMETRY, Phase 1A) — USAGE. The orchestrator also logs: `worker_start --agent worker
 --reason <why>` before every fresh worker (O2-2) and `worker_start --agent standby` before every warm standby (O2-10);
-`standby_used` when a READY standby takes the message (O2-10); `retention_fail`, `model_limit`, `no_model` and
+`standby_used` when a READY standby takes the message (O2-10; never `worker_start`); `retention_fail`, `model_limit`, `no_model` and
 `direct_mode` when O2-3 handles them (v1.16.0: `lean_fallback` is logged by `--lean-failure` itself when it drops the
 lean types — O2-3); and `--agent-tokens "<kind>=<n> ..."` (kinds worker, standby, reviewer,
 adjudicator, switch; n = the total tokens the sub-agent tool reported, never an estimate) on the `delivered`,
@@ -459,7 +455,8 @@ call. K = the number of batch ids in batches_completed; M = the number of batche
 - REVIEW_REQUEST: S13-2G phase 2 is reached (O3-6);
 - GRADE_REQUEST: S4-7 STEP A2 printed JOBS OUT (O3-9; v1.3.0);
 - ROTATE: the worker's remaining room is below SESSION_BUDGET.json `work_unit_tokens` (or it cannot tell and has
-  finished at least one batch since its start) — its state is saved; never a HARD STOP for room (v1.3.0);
+  finished at least one batch since its start) — its state is saved; never a HARD STOP for room (v1.3.0); never in a
+  turn whose message starts `ROOM CHECKED:` (v1.21.0: the orchestrator measured its room);
 - PAPER_DELIVERED: S13-9 and its footer are written;
 - RETENTION_FAIL: O3-3; HARD_STOP: O3-8.
 
@@ -570,6 +567,8 @@ example, writing question text at Final Assembly, LAW-BC-8) does not compose a s
 the law-compliant branch the executed block offers, and records ONE FRAMEWORK NOTE naming the law and the site (Create
 S13-2F v8.4 has no branch that writes text or opens a chain on a BATCH-COMPLETE paper, so this cannot recur there).
 Only a "HARD STOP [...]" the executed block itself raises ends the turn.
+v1.21.0: a message carrying `INPUTS RESTORED: <m>` (after any `ROOM CHECKED:` prefix) follows your HARD STOP [HS:INPUT]:
+run the turn again from MTC S3-1 / S4-12, then <m>.
 v1.12.0 (GAP-2026-11-21-A3-OMML-PARITY): "STEP A3: REFUSED ..." (MTC S4-7) is an instruction, never a stop. The worker
 performs the repair each refused question names (run STEP A2; or rebuild the block from its sidecar with the S10-3
 builders, then STEP B) and runs STEP A3 again in the same turn. A text mismatch is refused at most ONCE per reviewed
@@ -653,4 +652,4 @@ defect: the paper continues on the PREVIOUS verified production release (Step 0 
 framework incident naming the stop site is recorded in difficulty_state['incidents']. A worker report that is
 missing, stale or for the wrong part is answered with a fresh worker that resumes the saved state.
 
-# END OF Framework_MockTestOrchestrate v1.20.0
+# END OF Framework_MockTestOrchestrate v1.21.0

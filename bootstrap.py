@@ -453,7 +453,7 @@ lines `python3 bootstrap.py --timing-show --notes-once` prints, directly above t
 adding --review-parts "<dir1>,<dir2>" for REVIEW_REQUEST and GRADE_REQUEST (the job folders); --files ""
 when the turn has no present_files call. STATE is one of BATCH_DELIVERED, FINAL_BATCH_BUILT, REVIEW_REQUEST,
 GRADE_REQUEST, ROTATE, PAPER_DELIVERED, RETENTION_FAIL, HARD_STOP. Room short: save state, report ROTATE (never a
-HARD STOP; a message starting ROOM CHECKED: RESEND has room — carry it out). Final message, one line:
+HARD STOP; {room_rule}). Final message, one line:
   WORKER DONE <STATE> batch K of M"""
 
 WORKER_FIRST = """THIS TURN (first worker of the run): read (O3-2), prove (a), then execute MTC for ONE
@@ -525,13 +525,19 @@ def show_legacy_section(lid, spec_path):
 FEATURE_TRIGGERS = ("MockCreate", "TestCreate")
 
 
+C_FEATURE_CUTS_R131 = True     # release 2026.12.16 R1.3.1 C1: 'stimulus' and 'nat' join 'figures' (False = 2026.12.15)
+
+
 def _absent_features(trigger, progress_path):
     """P2d: the features this paper PROVES it does not have, from its own saved state; () when anything is unknown
     (no state yet, unreadable, no plan) — the default is to read. 'figures': batch_state has a batch_plan, its
     figural_qs is an empty dict, it has no organic slot (l2_sources empty), and no question in the answer key beside
     it carries a figure (figure_files / figure_dicts / figures), AND batch_state records figures_possible False (Create
     S3-16: neither a figural blueprint nor an organic exam — a paper begun on an earlier release has no such record and
-    is served everything)."""
+    is served everything). R1.3.1 C1 — 'stimulus': batch_state features_possible.stimulus is False (Create S3-16: no
+    passage and no data-interpretation set in the blueprint), stimulus_groups is {} and passage_linked_qs /
+    cloze_linked_qs are empty; 'nat': features_possible.nat is False (nat_present false, declared AND derived) and no answer-key
+    entry is numerical (qtype nat / numerical, or an answer_type other than option). A missing record means served."""
     if trigger not in FEATURE_TRIGGERS or not progress_path or not os.path.exists(progress_path):
         return ()
     try:
@@ -540,12 +546,39 @@ def _absent_features(trigger, progress_path):
         return ()
     if not isinstance(bs, dict) or not bs.get("batch_plan"):
         return ()
+    cm = None
+    kp = progress_path.replace("_batch_state.json", "_answer_key.json")
+    if kp != progress_path and os.path.exists(kp):
+        try:
+            cm = (json.load(open(kp, encoding="utf-8")).get("concept_map") or {})
+        except (OSError, ValueError, AttributeError):
+            return ()
+        if not isinstance(cm, dict):
+            return ()
+    out = []
+    if _no_figures(bs, cm, progress_path):
+        out.append("figures")
+    if C_FEATURE_CUTS_R131:
+        fp = bs.get("features_possible") if isinstance(bs.get("features_possible"), dict) else {}
+        if (fp.get("stimulus") is False and bs.get("stimulus_groups") == {}
+                and not bs.get("passage_linked_qs") and not bs.get("cloze_linked_qs")):
+            out.append("stimulus")
+        if fp.get("nat") is False and not any(
+                isinstance(e, dict) and (str(e.get("qtype") or "").lower() in ("nat", "numerical")
+                                         or str(e.get("answer_type") or "option").lower() != "option")
+                for e in (cm or {}).values()):
+            out.append("nat")
+    return tuple(out)
+
+
+def _no_figures(bs, cm, progress_path):
+    """The 2026.11.17 'figures' proof (unchanged)."""
     if bs.get("figures_possible") is not False:        # Create S3-16 records it (figural blueprint / organic exam)
-        return ()
+        return False
     if not (isinstance(bs.get("figural_qs"), dict) and not bs["figural_qs"]):
-        return ()
+        return False
     if bs.get("l2_sources"):
-        return ()
+        return False
     _bn = os.path.basename(progress_path)
     _m = re.match(r"(.+)_M\d+_batch_state\.json$", _bn)
     if _m:
@@ -553,19 +586,13 @@ def _absent_features(trigger, progress_path):
         if os.path.exists(fmp):
             try:
                 if (json.load(open(fmp, encoding="utf-8")).get("questions") or {}):
-                    return ()
+                    return False
             except (OSError, ValueError, AttributeError):
-                return ()
-    kp = progress_path.replace("_batch_state.json", "_answer_key.json")
-    if kp != progress_path and os.path.exists(kp):
-        try:
-            cm = (json.load(open(kp, encoding="utf-8")).get("concept_map") or {})
-        except (OSError, ValueError, AttributeError):
-            return ()
-        if not isinstance(cm, dict) or any(isinstance(e, dict) and (e.get("figure_files") or e.get("figure_dicts")
-                                                                    or e.get("figures")) for e in cm.values()):
-            return ()
-    return ("figures",)
+                return False
+    if cm is not None and any(isinstance(e, dict) and (e.get("figure_files") or e.get("figure_dicts") or e.get("figures"))
+                              for e in cm.values()):
+        return False
+    return True
 
 
 def _plans(sec, specs, klass, trigger=None, drop_features=(), role=None):
@@ -855,6 +882,104 @@ def stage_doc(name, src, typed, mode=None, quiet=False):
     return 0
 
 
+# R1.3.1 P-A2 (GAP-2026-12-07-R1.3.1-PLAN rev 2, D11) — the orchestrator heals an input stop once: --stage-status
+# --settle waits (bounded) until the Project Files folder is SETTLED: not empty, the same listing at two polls in a row,
+# and every Project Files name the input tray staged is back. stage_status() alone says COMPLETE on ONE file (the R1.3
+# bench refilled 21 files in about a minute, twice). Never a stop by itself: NOT SETTLED -> Orchestrate O2-3 today's END.
+C_INPUT_HEAL = True
+SETTLE_POLL_S = 10
+SETTLE_POLLS = 12          # at most 120 s
+
+
+def _settle_listing(proj):
+    out = {}
+    for f in _held(proj):
+        try:
+            st = os.stat(os.path.join(proj, f))
+        except OSError:
+            continue
+        out[f] = (st.st_size, st.st_mtime_ns)
+    return out
+
+
+def _tray_project_names():
+    """The Project Files names the input tray staged last ({} when there is no tray record)."""
+    try:
+        import input_tray as _it
+        rec = _load_json(os.path.join(_it.input_dir(), _it.RECORD_NAME)) or {}
+        return {n for n, v in (rec.get("files") or {}).items() if isinstance(v, dict) and v.get("lane") == "project"}
+    except Exception:                                   # noqa: BLE001
+        return set()
+
+
+def _input_heals_this_run(event="input_heal"):
+    """`event` events logged since this run's last run_start (0 when there is no timing log). Never raises."""
+    try:
+        ev = [e for e in ((_load_json(_timing_path()) or {}).get("events") or []) if isinstance(e, dict)]
+        last = max([i for i, e in enumerate(ev) if e.get("event") == "run_start"], default=-1)
+        return sum(1 for e in ev[last + 1:] if e.get("event") == event)
+    except Exception:                                   # noqa: BLE001
+        return 0
+
+
+def _note_restage():
+    """Log input_restage in the run's timing log (only when one exists). True when written. Never raises."""
+    try:
+        p = _timing_path()
+        log = _load_json(p)
+        if not (isinstance(log, dict) and isinstance(log.get("events"), list)):
+            return False
+        log["events"].append({"t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "event": "input_restage"})
+        tmp = p + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(log, fh, indent=1)
+        os.replace(tmp, p)
+        return True
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
+def stage_status_settle(sleep=None, polls=None, poll_s=None):
+    if not C_INPUT_HEAL:
+        print("STAGE-STATUS: --settle is switched off in this release (C_INPUT_HEAL); use --stage-status.")
+        return 2
+    # once per run, held by the engine (Orchestrate O2-3 logs input_heal BEFORE --settle; a second heal is refused)
+    if _input_heals_this_run() > 1:
+        print("INPUT HEAL: already used in this run — Orchestrate O2-3: deliver nothing, print the CHAT BLOCK, END.")
+        return 2
+    sleep = time.sleep if sleep is None else sleep
+    polls = SETTLE_POLLS if polls is None else polls
+    poll_s = SETTLE_POLL_S if poll_s is None else poll_s
+    proj, want = project_dir(), _tray_project_names()
+    prev, why = None, "not polled"
+    for i in range(max(1, int(polls))):
+        if i:
+            sleep(poll_s)
+        cur = _settle_listing(proj)
+        missing = sorted(want - set(cur))
+        if not cur:
+            why = f"{proj} holds no file"
+        elif prev is None or cur != prev:
+            why = f"{len(cur)} file(s), listing still changing"
+        elif missing:
+            why = f"{len(cur)} file(s); not back yet: {', '.join(missing)}"
+        else:
+            print(f"STAGING SETTLED — {len(cur)} file(s) in {proj} (stable over {poll_s} s"
+                  + (f"; every one of the {len(want)} staged input name(s) is back" if want else "") + ")")
+            return 0
+        prev = cur
+    rec = _staged_record(proj)
+    if rec and _input_heals_this_run("input_restage") == 0 and _note_restage():
+        # this chat staged its inputs itself (never a mounted Projects folder): stage them again ONCE per run (logged
+        # input_restage; no timing log = no restage), then settle again
+        print(f"STAGING NOT SETTLED after {max(1, int(polls))} poll(s) — {why}. This chat staged its inputs: run "
+              f"python3 bootstrap.py --stage-inputs --trigger <Step>, follow it, then --stage-status --settle once more.")
+        return 2
+    print(f"STAGING NOT SETTLED after {max(1, int(polls))} poll(s) — {why}. Orchestrate O2-3: deliver nothing, print "
+          f"the CHAT BLOCK, END.")
+    return 2
+
+
 def stage_status():
     proj = project_dir()
     held = _held(proj)
@@ -1005,6 +1130,9 @@ def cmd_read(args):
     if not args.trigger:
         print("READ: --read needs --trigger.")
         return 2
+    if (not os.path.exists(".verified") and C_ENSURE_EFFECTIVE_VERIFIED
+            and os.path.realpath(os.getcwd()) == os.path.realpath(_overlay_dir())):
+        ensure_effective_verified()                     # R1.3.1 P-A4: verification, not Step 0 (O3-1 respected)
     if not os.path.exists(".verified"):
         fail("no .verified in this directory — run  python3 bootstrap.py --trigger "
              f"{args.trigger}  first; reads are served from the verified corpus only.")
@@ -1134,6 +1262,19 @@ def _split_paths(text):
     return out
 
 
+# R1.3.1 P-A3 (GAP-2026-12-07-R1.3.1-PLAN rev 2, D10) — a worker whose last report is HARD_STOP [HS:INPUT] may take its
+# work again after the orchestrator healed the inputs (Orchestrate O2-3 input heal, logged input_heal after the report):
+# O2-5 condition 4 is met; rooms are decided as always. The re-sent work is prefixed INPUTS RESTORED: (O3-8).
+C_INPUT_STOP_REUSE = True
+_HS_TAG_RE = re.compile(r"\[HS:([A-Z]+)\]")
+
+
+def _stop_code(block):
+    """The LAST [HS:<CODE>] tag of a chat block (the worker appends its stop text after earlier lines), else None."""
+    tags = _HS_TAG_RE.findall(str(block or ""))
+    return tags[-1] if tags else None
+
+
 def worker_report_write(a):
     if a.state not in WORKER_STATES:
         return _refuse(f"state {a.state!r} is not one of {', '.join(WORKER_STATES)}")
@@ -1164,6 +1305,8 @@ def worker_report_write(a):
            "chat_block": block,
            "review_parts": parts_given,
            "tokens_note": a.tokens_note, "written": _now()}
+    if C_INPUT_STOP_REUSE and a.state == "HARD_STOP":
+        rep["stop_code"] = _stop_code(block)              # R1.3.1 P-A3: the LAST [HS:<CODE>] tag, or None
     if a.state == "ROTATE":
         # 2026.11.11: the orchestrator never opens the BATCH STATE — bootstrap records its sha so two ROTATE
         # reports with no progress between them are visible (O2-3: handled as RETENTION_FAIL, never a loop)
@@ -1197,6 +1340,8 @@ def worker_report_show(a):
         return 2
     print(f"WORKER REPORT {rep['exam']} M{rep['paper']} — STATE {rep['state']} — batch "
           f"{rep['batch']} of {rep['of']}")
+    if C_INPUT_STOP_REUSE and rep["state"] == "HARD_STOP" and rep.get("stop_code"):
+        print(f"STOP CODE: {rep['stop_code']}")
     print("FILES TO DELIVER (in this order):")
     for f in rep["files"]:
         print(f"  {f['path']}  ({f['bytes']} B)")
@@ -1204,6 +1349,9 @@ def worker_report_show(a):
         print(f"REVIEW PARTS: {', '.join(rep['review_parts'])}")
     if rep["state"] == "GRADE_REQUEST":
         print(f"GRADE JOBS: {', '.join(rep['review_parts'])}")
+        _ww = _wide_wave_size()                         # R1.3.2 R2-2 (only after --wide-waves on in this run)
+        if _ww and len(rep["review_parts"]) > int(_session_budget().get("parallel_jobs_max", 6) or 6):
+            print(f"WAVE: start these {len(rep['review_parts'])} jobs in waves of up to {_ww} (R1.3.2 R2-2)")
     if rep["state"] == "ROTATE":
         print(f"PROGRESS: {rep.get('progress_sha', 'none')}")
     block = rep["chat_block"]
@@ -1232,12 +1380,64 @@ When a message arrives: run `python3 bootstrap.py --promote-standby` (your read 
 again (`--when after-read`), then handle the message as a --continue worker:"""
 
 
+# R1.3.1 P-A4 (GAP-2026-12-07-R1.3.1-PLAN rev 2, D4 / T8) — every worker reads in /tmp/fw_effective, but spec_source
+# copies the repo there WITHOUT .verified (deliberately: an overlay is re-verified) and Step 0 verifies only /tmp/fw. The
+# R1.3 bench's first worker read nothing ("no .verified in this directory"): 58,612 tokens, 51 s. The overlay is now
+# verified (the full gate, provenance overrides included) before a worker prompt is printed and when a read in the
+# overlay finds no marker — under an exclusive lock, because a verify run deletes .verified first and writes it last.
+C_ENSURE_EFFECTIVE_VERIFIED = True
+
+
+def _overlay_dir():
+    return os.environ.get("FW_OVERLAY_DIR") or "/tmp/fw_effective"
+
+
+def ensure_effective_verified(out=print):
+    """0 when the overlay holds .verified (or verifies now, or does not exist — O2-7 decides that), 1 when its
+    verification fails (Step 0's own stop for that condition, moved earlier). Never raises."""
+    if not C_ENSURE_EFFECTIVE_VERIFIED:
+        return 0
+    ov = _overlay_dir()
+    try:
+        if not os.path.isdir(ov) or os.path.exists(os.path.join(ov, ".verified")):
+            return 0
+        import fcntl, subprocess
+        with open(ov.rstrip("/") + ".verify.lock", "a") as lk:
+            fcntl.flock(lk, fcntl.LOCK_EX)
+            try:
+                if os.path.exists(os.path.join(ov, ".verified")):
+                    return 0                            # another process verified it while this one waited
+                _bs = os.path.join(ov, "bootstrap.py")      # the overlay's own gate (a copy of this release's)
+                r = subprocess.run([sys.executable, _bs if os.path.isfile(_bs) else os.path.abspath(__file__)],
+                                   cwd=ov, capture_output=True, text=True, timeout=900)
+                if r.returncode == 0 and os.path.exists(os.path.join(ov, ".verified")):
+                    try:
+                        fv = (_load_json(os.path.join(ov, ".verified")) or {}).get("framework_version")
+                    except Exception:                   # noqa: BLE001
+                        fv = None
+                    out(f"VERIFY: {ov} had no .verified — verified now ({fv})")
+                    return 0
+                out((r.stdout or "")[-3000:] + (r.stderr or "")[-1000:])
+                out(f"STEP 0: {ov} failed verification — run Step 0 again (SKILL rule 1)")
+                return 1
+            finally:
+                fcntl.flock(lk, fcntl.LOCK_UN)
+    except Exception as e:                              # noqa: BLE001
+        out(f"VERIFY: could not verify {ov} ({type(e).__name__}: {e}) — run Step 0 again (SKILL rule 1)")
+        return 1
+
+
 def worker_prompt(trigger_text, cont, standby=False):
+    if ensure_effective_verified() != 0:
+        return 2
     body = (WORKER_STANDBY.format(home=home_dir()) + "\n" + WORKER_CONTINUE.format(home=home_dir())
             .replace("THIS TURN (--continue: the paper is in progress on disk): read (O3-2) and prove (a) first.\n", "")
             if standby else WORKER_CONTINUE.format(home=home_dir()) if cont else WORKER_FIRST)
     print(WORKER_PROMPT.format(trigger_text=trigger_text, proj=project_dir(), up=uploads_dir(),
-                               home=home_dir(), body=body))
+                               home=home_dir(), body=body,
+                               room_rule=("a message starting ROOM CHECKED: has room for this whole turn — carry it out "
+                                          "and never report ROTATE for room in it" if C_ROOM_ONE_RULE
+                                          else "a message starting ROOM CHECKED: RESEND has room — carry it out")))
     return 0
 
 
@@ -1262,10 +1462,35 @@ def standby_ready(args):
     return 0
 
 
+def _read_state_dirs():
+    """B1 — where a standby's read state can be: this folder's .read_state, then the overlay's (the orchestrator may run
+    in /tmp/fw while every worker and standby reads in /tmp/fw_effective). Switched off: this folder only."""
+    dirs = [READ_STATE_DIR]
+    if C_STANDBY_HINT_K_FIX:
+        ov = os.path.join(_overlay_dir(), READ_STATE_DIR)
+        if os.path.realpath(ov) != os.path.realpath(READ_STATE_DIR):
+            dirs.append(ov)
+    return dirs
+
+
+def _standby_state():
+    """(ready, pointer_exists, rec) for the warm standby, from the first read-state folder that knows it."""
+    pointer, first = False, None
+    for d in _read_state_dirs():
+        rec = _load_json(os.path.join(d, STANDBY_FILE))
+        p = os.path.join(d, "current_standby")
+        rid = open(p, encoding="utf-8").read().strip() if os.path.exists(p) else None
+        pointer = pointer or bool(rid)
+        st = _load_json(os.path.join(d, f"{rid}.json")) if rid else None
+        if rec and st and st.get("read_id") == rec.get("read_id"):
+            return True, pointer, rec
+        first = first or rec
+    return False, pointer, None
+
+
 def standby_status(args):
-    rec = _load_json(os.path.join(READ_STATE_DIR, STANDBY_FILE))
-    st = _load_read("standby", False, None)
-    if rec and st and st.get("read_id") == rec.get("read_id"):
+    _ready, _ptr, rec = _standby_state()
+    if _ready and rec:
         print(f"STANDBY: READY {rec['read_id']} ({rec.get('class')} read, ready {rec.get('ready')})")
         return 0
     print("STANDBY: NONE")
@@ -1314,12 +1539,30 @@ def timing_log(args):
         ev["agent"] = args.agent
     if getattr(args, "reason", None):
         ev["reason"] = str(args.reason)
-    _ag, _bad = parse_agent_tokens(getattr(args, "agent_tokens", None))
+    _ms = []
+    _ag, _bad = parse_agent_tokens(getattr(args, "agent_tokens", None), _ms)
     if _ag:
         ev["agents"] = _ag
+    if _ms:
+        ev["agent_ms"] = _ms                            # R1.3.2 R2-4: per-job durations (measurement only)
     if _bad:
         print(f"TIMING: ignored --agent-tokens item(s) {_bad} (expected <kind>=<tokens>, kind one of "
               f"{', '.join(USAGE_AGENT_KINDS)}) — logged the rest; never a stop.")
+    if (C_ROTATE_CARRY_TOTAL and ev["event"] == "worker_start" and str(ev.get("reason") or "") == "rotate"
+            and not _ag and str(ev.get("agent") or "worker") != "standby"):
+        # R1.3.1 B6.2: the rotated-out worker reported no final total — carry its newest known one (printed "≥")
+        try:
+            _ct = None
+            _evs_b6 = [e for e in (log.get("events") or []) if isinstance(e, dict)]
+            _last_b6 = max([i for i, e in enumerate(_evs_b6) if e.get("event") == "run_start"], default=0)
+            for _e in _room_life(_evs_b6[_last_b6:]):
+                _w = _room_worker_total(_e)
+                if _w is not None:
+                    _ct = _w
+            if _ct is not None:
+                ev["carried_total"], ev["basis"] = _ct, "last_known"
+        except Exception:                               # noqa: BLE001
+            pass
     _nj = _jobs_count(getattr(args, "jobs", None))      # R1.3 T6: the jobs this request started (jobs_start only)
     if _nj is not None and ev["event"] == "jobs_start":
         ev["jobs"] = _nj
@@ -1383,9 +1626,12 @@ def standby_hint(events, out=print):
             return None
         b0 = max([i for i, e in enumerate(evs) if i >= last and e.get("event") in ("run_start", "continue", "delivered")],
                  default=last)
-        if any(e.get("event") == "room_check" and str(e.get("message")) == "standby" and e.get("decision") == "START"
-               for e in evs[b0:]):
-            return None                                 # the test already said START this batch: never twice
+        _win = evs[b0:]
+        for _i, _e in enumerate(_win):
+            if _e.get("event") == "room_check" and str(_e.get("message")) == "standby" and _e.get("decision") == "START":
+                # never twice in a batch — R1.3.1 B1: unless that standby was since used (B2 promoted it mid-batch)
+                if not (C_STANDBY_HINT_K_FIX and any(x.get("event") == "standby_used" for x in _win[_i + 1:])):
+                    return None
         import glob as _gl
         fs = sorted(_gl.glob(os.path.join(home_dir(), "*_worker_report.json")), key=os.path.getmtime)
         rep = _load_json(fs[-1]) if fs else None
@@ -1397,9 +1643,16 @@ def standby_hint(events, out=print):
             if os.path.getmtime(fs[-1]) + 1 < _cal.timegm(time.strptime(t0, "%Y-%m-%dT%H:%M:%SZ")):
                 return None                             # a report older than this run: never trusted
         k, m = int(str((rep or {}).get("batch"))), int(str((rep or {}).get("of")))
-        if not (1 <= k < m):
-            return None
-        nm = "last-continue" if k + 1 == m else "continue"
+        if C_STANDBY_HINT_K_FIX:
+            # R1.3.1 B1: K = batches COMPLETED (O3-4), so this batch is K + 1 and the next one K + 2
+            c = k + 1
+            if c + 1 > m:
+                return None
+            nm = "last-continue" if c + 1 == m else "continue"
+        else:
+            if not (1 <= k < m):
+                return None
+            nm = "last-continue" if k + 1 == m else "continue"
         worker_room("standby", None, nm, out=out)
         return nm
     except Exception:                                   # noqa: BLE001
@@ -1587,15 +1840,26 @@ USAGE_EVENTS = ("worker_start", "standby_used", "retention_fail", "model_limit",
 RUN_REPORT_FILE = "{exam}_M{n}_run_report.json"
 
 
-def parse_agent_tokens(text):
+C_JOB_MS = True     # release 2026.12.17 R1.3.2 R2-4: 'kind=<tokens>@<duration_ms>' also logs the job's duration
+
+
+def parse_agent_tokens(text, ms_out=None):
     """'worker=486000 reviewer=65000 reviewer=71000' -> ([[kind, n], ...], [bad items]). Kinds: USAGE_AGENT_KINDS;
-    a count is a non-negative integer (a thousands separator ',' or '_' is accepted). Never raises."""
+    a count is a non-negative integer (a thousands separator ',' or '_' is accepted). R1.3.2 R2-4: 'reviewer=65000@182000'
+    also appends [kind, ms] to ms_out (a list) — the token row stays two items (usage_summary, worker_totals_by_event and
+    _room_worker_total unpack pairs). Never raises."""
     good, bad = [], []
     for it in str(text or "").replace(";", " ").split():
         k, _, v = it.partition("=")
+        ms = None
+        if C_JOB_MS and "@" in v:
+            v, _, ms = v.partition("@")
+            ms = ms.strip().replace(",", "").replace("_", "")
         k, v = k.strip().lower(), v.strip().replace(",", "").replace("_", "")
-        if k in USAGE_AGENT_KINDS and v.isdigit():
+        if k in USAGE_AGENT_KINDS and v.isdigit() and (ms is None or ms.isdigit()):
             good.append([k, int(v)])
+            if ms is not None and isinstance(ms_out, list):
+                ms_out.append([k, int(ms)])
         else:
             bad.append(it)
     return good, bad
@@ -1611,6 +1875,9 @@ def usage_summary(events):
     for e in events or []:
         ev = str(e.get("event") or "")
         prev = cur                                      # R0.5a T5: worker=<W> on worker_start is the replaced worker's
+        if ev == "worker_start" and e.get("carried_total") is not None and prev is not None:
+            prev["peak"] = max(prev["peak"] or 0, int(e["carried_total"]))     # R1.3.1 B6.2: a lower bound
+            prev["ge"] = True
         if ev == "worker_start":
             if str(e.get("agent") or "worker") == "standby":
                 stand_started += 1
@@ -1644,10 +1911,11 @@ def usage_summary(events):
     for w in fresh:
         _why[w["reason"]] = _why.get(w["reason"], 0) + 1
     _pk = [w["peak"] for w in workers if w.get("peak")]
+    _pk_txt = [("≥ " if w.get("ge") else "") + f"{w['peak']:,}" for w in workers if w.get("peak")]
     out.append(f"USAGE workers: {len(fresh)} fresh started"
                + (f" ({', '.join(f'{k} {v}' for k, v in sorted(_why.items()))})" if _why else "")
                + f"; standbys {stand_started} started, {stand_used} used, {max(stand_started - stand_used, 0)} unused"
-               + (f"; peak reported tokens {', '.join(f'{p:,}' for p in _pk)}" if _pk else "; no token totals logged"))
+               + (f"; peak reported tokens {', '.join(_pk_txt)}" if _pk else "; no token totals logged"))
     for k in ("reviewer", "adjudicator", "switch"):
         v = jobs[k]
         if v:
@@ -1795,6 +2063,38 @@ ROOM_TURN_TOKENS = 60000        # R1.1 fix 1: one unlogged mid-batch worker turn
 ROOM_AUTHORING_TOKENS = 130000  # R1.1 fix 1: the first turn after a continue / batch start / standby use, or the first
 #                                 turn of a worker life with no total (SESSION_BUDGET _work_unit: authoring ~129,000)
 ROOM_AUTHORING_AFTER = ("continue", "batch_start", "standby_used", "user_message", "run_start")
+# R1.3.1 (GAP-2026-12-07-R1.3.1-PLAN rev 2) — B1 (D12 / T5-fix): the standby test names the right batch (K is batches
+# COMPLETED), a promoted standby is no longer "reading", and the read state is found in the overlay; B2: a READY standby
+# takes ANY message after a ROTATE; B6.1: the room line prints the amount actually added. False = 2026.12.15.
+C_STANDBY_HINT_K_FIX = True
+C_STANDBY_AFTER_ROTATE = True
+C_ROOM_LINE_FIX = True
+# release 2026.12.17 R1.3.2 R2-1 (GAP-2026-12-07-R1.3.2-PLAN rev 2; R1.3.1 OD-5): ONE room rule. A GRADE RETURNED turn
+# needs one worker turn of room (ROOM_TURN_TOKENS — the same charge the estimate adds for an unlogged turn; plain turns
+# measured on the R1.3 bench +2k..+31k), not 0; and a REUSE by the numbers is sent prefixed "ROOM CHECKED: REUSE (W … + R
+# … <= …)": the worker then never ROTATEs for room on its own guess (R1.3 bench 06:09: the room line said REUSE at W
+# 512,751 and the worker rotated anyway). 130,000 was rejected: the R1 bench's three needless fresh workers (R1.1 fix 1)
+# would come back (566,913 + 130,000 > 660,000). rotate 660,000 + one turn stays far under compaction_floor_tokens
+# 780,000. A READY standby takes any message the numbers send to a fresh worker. False = release 2026.12.16.
+C_ROOM_ONE_RULE = True
+ROOM_GRADE_TURN_TOKENS = ROOM_TURN_TOKENS
+C_ROTATE_CARRY_TOTAL = True      # B6.2: a rotated-out worker's newest known total is carried on the replacing worker_start
+STANDBY_START_GRACE_S = 120      # a standby started this recently may not have reached its first read yet
+
+
+def _room_add_text(wt, k, we, unit):
+    """B6.1 — the estimate's added part as the line prints it."""
+    if C_ROOM_LINE_FIX:
+        return f"{wt:,} + {we - wt:,} for {k} unlogged return(s)"
+    return f"{wt:,} + {k} x {unit:,}"
+
+
+def _ev_age_s(e, now=None):
+    try:
+        import calendar as _cal
+        return (time.time() if now is None else now) - _cal.timegm(time.strptime(str(e.get("t")), "%Y-%m-%dT%H:%M:%SZ"))
+    except Exception:                                   # noqa: BLE001
+        return None
 
 
 def worker_room_estimate(events, w_given=None):
@@ -1851,7 +2151,7 @@ def worker_room_estimate(events, w_given=None):
 
 
 def worker_room_decide(events, message, last_state=None, w_given=None, standby_ready=False, next_message=None,
-                       after_rotate=False):
+                       after_rotate=False, standby_pointer=None, now=None):
     """R1-9 — the O2-5 (or, for message 'standby', the O2-10 start) decision as a dict {'decision', 'line', ...}.
     decision: REUSE / STANDBY / FRESH for a message; START / NOT NEEDED for 'standby'. Pure; never raises."""
     b = _session_budget()
@@ -1859,7 +2159,7 @@ def worker_room_decide(events, message, last_state=None, w_given=None, standby_r
     fa = int(b.get("fa_work_unit_tokens", 60000) or 60000)
     rot = int(b.get("rotate_tokens", 660000) or 660000)
     room_r = {"continue": unit, "user-message": unit, "last-continue": unit + fa, "final-assembly": fa,
-              "review-returned": fa, "grade-returned": 0}
+              "review-returned": fa, "grade-returned": ROOM_GRADE_TURN_TOKENS if C_ROOM_ONE_RULE else 0}
     msg = str(message or "").strip().lower()
     evs = [e for e in (events or []) if isinstance(e, dict)]
     any_total = any(_room_worker_total(e) is not None for e in evs) or w_given is not None
@@ -1870,7 +2170,14 @@ def worker_room_decide(events, message, last_state=None, w_given=None, standby_r
         r = room_r.get(nm, unit)
         wt, k, we, basis = worker_room_estimate(evs, w_given)
         life = _room_life(evs)
-        reading = any(str(e.get("event")) == "worker_start" and str(e.get("agent")) == "standby" for e in life)
+        _sb = [e for e in life if str(e.get("event")) == "worker_start" and str(e.get("agent")) == "standby"]
+        if C_STANDBY_HINT_K_FIX and standby_pointer is not None:
+            # B1: a standby worker_start (life starts after the last standby_used, so none was used since) counts as
+            # reading only while its read pointer exists, or while it is too young to have reached its first read
+            reading = any(standby_pointer or ((_ev_age_s(e, now) is not None) and _ev_age_s(e, now) < STANDBY_START_GRACE_S)
+                          for e in _sb)
+        else:
+            reading = bool(_sb)
         if standby_ready or reading:
             return {"decision": "NOT NEEDED", "line": "ROOM standby: NOT NEEDED — a standby of this run is already "
                                                       + ("READY" if standby_ready else "reading")}
@@ -1879,59 +2186,122 @@ def worker_room_decide(events, message, last_state=None, w_given=None, standby_r
                                                       "(O2-5 no-count rule decides at the next message)"}
         need = we + r > rot
         return {"decision": "START" if need else "NOT NEEDED", "W_t": wt, "k": k, "W_est": we, "R": r,
-                "line": f"ROOM standby: {'START' if need else 'NOT NEEDED'} — W {we:,} ({basis}: {wt:,} + {k} x "
-                        f"{unit:,}) + R {r:,} ({nm}) {'>' if need else '<='} rotate {rot:,}"}
-    if str(last_state or "").upper() in ("RETENTION_FAIL", "HARD_STOP"):
-        return {"decision": "FRESH", "line": f"ROOM: FRESH — the worker's last report is {str(last_state).upper()} "
+                "line": f"ROOM standby: {'START' if need else 'NOT NEEDED'} — W {we:,} ({basis}: "
+                        f"{_room_add_text(wt, k, we, unit)}) + R {r:,} ({nm}) {'>' if need else '<='} rotate {rot:,}"}
+    _ls, _healed = _room_last_norm(last_state), False
+    if _ls["state"] == "HARD_STOP" and C_INPUT_STOP_REUSE and _ls["stop_code"] == "INPUT" \
+            and _input_heal_after(evs, _ls["mtime"]):
+        _healed = True                                  # R1.3.1 P-A3: O2-5 condition 4 met after an input heal
+    elif _ls["state"] in ("RETENTION_FAIL", "HARD_STOP"):
+        return {"decision": "FRESH", "line": f"ROOM: FRESH — the worker's last report is {_ls['state']} "
                                              "(O2-5 condition 4)"}
     r = room_r[msg]
     if after_rotate:
-        # R1.1 fix 2: the worker reported ROTATE. With room by the numbers it gets the same message ONCE more
-        # (RESEND); a second ROTATE of the same worker life — or no room — starts a fresh worker as before.
-        if any(str(e.get("event")) == "rotate_resend" for e in _room_life(evs)):
-            return {"decision": "FRESH", "line": "ROOM after ROTATE: FRESH — this worker was already given its message "
-                                                 "once more after a ROTATE (Orchestrate O2-3)"}
-        if not any_total:
-            return {"decision": "FRESH", "line": "ROOM after ROTATE: FRESH — no token totals reported in this run"}
-        wt, k, we, basis = worker_room_estimate(evs, w_given)
-        if basis != "reported now":
-            k, we = k + 1, we + ROOM_TURN_TOKENS        # the ROTATE turn itself is never logged with a total
-        ok = we + r <= int(b.get("rotate_tokens", 660000) or 660000)
-        return {"decision": "RESEND" if ok else "FRESH", "W_t": wt, "k": k, "W_est": we, "R": r,
-                "line": f"ROOM after ROTATE: {'RESEND' if ok else 'FRESH'} — W {we:,} ({basis}: {wt:,} + {k} return(s)) "
-                        f"+ R {r:,} ({msg}) {'<=' if ok else '>'} rotate {int(b.get('rotate_tokens', 660000) or 660000):,}"
-                        + ("; send the same message to the SAME worker once, then log rotate_resend" if ok else "")}
+        d = _after_rotate_decide(evs, msg, r, b, any_total, w_given)
+        if d["decision"] == "FRESH" and C_STANDBY_AFTER_ROTATE and standby_ready:
+            d = dict(d, decision="STANDBY", line=d["line"].replace("ROOM after ROTATE: FRESH", "ROOM after ROTATE: STANDBY", 1)
+                     + " — a READY standby takes this message (R1.3.1 B2): log standby_used, send it to the standby")
+        return d
+    return _room_decide_message(evs, msg, r, b, unit, rot, any_total, w_given, standby_ready, _healed)
+
+
+def _after_rotate_decide(evs, msg, r, b, any_total, w_given):
+    """R1.1 fix 2 (unchanged; moved out of worker_room_decide for R1.3.1 B2): RESEND or FRESH after a ROTATE."""
+    # R1.1 fix 2: the worker reported ROTATE. With room by the numbers it gets the same message ONCE more
+    # (RESEND); a second ROTATE of the same worker life — or no room — starts a fresh worker as before.
+    if any(str(e.get("event")) == "rotate_resend" for e in _room_life(evs)):
+        return {"decision": "FRESH", "line": "ROOM after ROTATE: FRESH — this worker was already given its message "
+                                             "once more after a ROTATE (Orchestrate O2-3)"}
+    if not any_total:
+        return {"decision": "FRESH", "line": "ROOM after ROTATE: FRESH — no token totals reported in this run"}
+    wt, k, we, basis = worker_room_estimate(evs, w_given)
+    if basis != "reported now":
+        k, we = k + 1, we + ROOM_TURN_TOKENS        # the ROTATE turn itself is never logged with a total
+    ok = we + r <= int(b.get("rotate_tokens", 660000) or 660000)
+    return {"decision": "RESEND" if ok else "FRESH", "W_t": wt, "k": k, "W_est": we, "R": r,
+            "line": f"ROOM after ROTATE: {'RESEND' if ok else 'FRESH'} — W {we:,} ({basis}: {wt:,} + {k} return(s)) "
+                    f"+ R {r:,} ({msg}) {'<=' if ok else '>'} rotate {int(b.get('rotate_tokens', 660000) or 660000):,}"
+                    + ("; send the same message to the SAME worker once, then log rotate_resend" if ok else "")}
+
+
+def _room_decide_message(evs, msg, r, b, unit, rot, any_total, w_given, standby_ready, _healed):
     if not any_total:
         done = sum(1 for e in _room_life(evs) if str(e.get("event")) == "delivered")
         ok = done <= 1
         dec = "REUSE" if ok else ("STANDBY" if (standby_ready and msg in ("continue", "last-continue", "user-message"))
                                   else "FRESH")
-        return {"decision": dec, "line": f"ROOM: {dec} — no token totals reported in this run: O2-5 no-count rule "
-                                         f"({done} batch(es) completed since this worker started; reuse allows 1)"}
+        return _room_healed({"decision": dec, "line": f"ROOM: {dec} — no token totals reported in this run: O2-5 "
+                                                      f"no-count rule ({done} batch(es) completed since this worker "
+                                                      f"started; reuse allows 1)"}, _healed)
     wt, k, we, basis = worker_room_estimate(evs, w_given)
     if we + r <= rot:
         dec = "REUSE"
-    elif standby_ready and msg in ("continue", "last-continue", "user-message"):
-        dec = "STANDBY"
+    elif standby_ready and (msg in ("continue", "last-continue", "user-message") or C_ROOM_ONE_RULE):
+        dec = "STANDBY"                                 # R1.3.2 R2-1: a READY standby takes any message
     else:
         dec = "FRESH"
-    return {"decision": dec, "W_t": wt, "k": k, "W_est": we, "R": r,
-            "line": f"ROOM: {dec} — W {we:,} ({basis}: {wt:,} + {k} x {unit:,}) + R {r:,} ({msg}) "
-                    f"{'<=' if we + r <= rot else '>'} rotate {rot:,}; O2-5 condition 1 (the tool can still resume "
-                    f"this worker) is yours to check — if it cannot, start a fresh worker"}
+    return _room_healed({"decision": dec, "W_t": wt, "k": k, "W_est": we, "R": r,
+                         "line": f"ROOM: {dec} — W {we:,} ({basis}: {_room_add_text(wt, k, we, unit)}) + R {r:,} ({msg}) "
+                                 f"{'<=' if we + r <= rot else '>'} rotate {rot:,}; O2-5 condition 1 (the tool can "
+                                 f"still resume this worker) is yours to check — if it cannot, start a fresh worker"
+                                 + (f" — send as: ROOM CHECKED: REUSE (W {we:,} + R {r:,} <= {rot:,})"
+                                    if C_ROOM_ONE_RULE and dec == "REUSE" else "")},
+                        _healed)
 
 
 def _room_last_state(exam=None, paper=None):
+    """The newest worker report as {'state', 'stop_code', 'mtime'} (R1.3.1 P-A3), or None. Never raises."""
     try:
         if exam and paper:
-            rep = _load_json(_report_path(exam, str(paper).lstrip("Mm")))
+            p = _report_path(exam, str(paper).lstrip("Mm"))
         else:
             import glob as _gl
             fs = sorted(_gl.glob(os.path.join(home_dir(), "*_worker_report.json")), key=os.path.getmtime)
-            rep = _load_json(fs[-1]) if fs else None
-        return (rep or {}).get("state")
+            p = fs[-1] if fs else None
+        rep = _load_json(p) if p else None
+        if not isinstance(rep, dict):
+            return None
+        return {"state": rep.get("state"), "stop_code": rep.get("stop_code"),
+                "mtime": os.path.getmtime(p) if os.path.exists(p) else None}
     except Exception:                                   # noqa: BLE001
         return None
+
+
+def _room_last_norm(last_state):
+    """last_state as a string (before 2026.12.16) or the _room_last_state dict -> {'state', 'stop_code', 'mtime'}."""
+    if isinstance(last_state, dict):
+        return {"state": str(last_state.get("state") or "").upper(), "stop_code": last_state.get("stop_code"),
+                "mtime": last_state.get("mtime")}
+    return {"state": str(last_state or "").upper(), "stop_code": None, "mtime": None}
+
+
+def _input_heal_after(events, mtime):
+    """True when an input_heal event (Orchestrate O2-3) was logged at or after the report's mtime. Event times are
+    whole UTC seconds, so one second of tolerance (as standby_hint). Never raises."""
+    try:
+        import calendar as _cal
+        if mtime is None:
+            return False
+        for e in events or []:
+            if isinstance(e, dict) and e.get("event") == "input_heal" and e.get("t"):
+                if _cal.timegm(time.strptime(str(e["t"]), "%Y-%m-%dT%H:%M:%SZ")) + 1 >= float(mtime):
+                    return True
+        return False
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
+def _room_healed(d, healed):
+    """After an input heal (P-A3), a REUSE carries the INPUTS RESTORED: prefix the worker law (O3-8) names."""
+    if healed and d.get("decision") == "REUSE":
+        if "send as: ROOM CHECKED: REUSE (" in d["line"]:
+            # both prefixes: ONE send-as string, ROOM CHECKED first (O3-4 reads the message's start), then the heal's
+            d = dict(d, healed=True, line=d["line"] + " INPUTS RESTORED: <the work> (input heal, O3-8; a worker with no "
+                                                      "message yet: <the work> = run the turn again)")
+        else:
+            d = dict(d, healed=True, line=d["line"] + " — input heal: send the work prefixed INPUTS RESTORED: (O3-8; a "
+                                                      "worker with no message yet: INPUTS RESTORED: run the turn again)")
+    return d
 
 
 def worker_room(message, w_given=None, next_message=None, exam=None, paper=None, out=print, after_rotate=False):
@@ -1944,11 +2314,10 @@ def worker_room(message, w_given=None, next_message=None, exam=None, paper=None,
         evs = evs[last:]
     except Exception:                                   # noqa: BLE001
         evs = []
-    rec = _load_json(os.path.join(READ_STATE_DIR, STANDBY_FILE))
-    st = _load_read("standby", False, None)
-    ready = bool(rec and st and st.get("read_id") == rec.get("read_id"))
+    ready, pointer, _rec = _standby_state()
     d = worker_room_decide(evs, message, None if after_rotate else _room_last_state(exam, paper), w_given, ready,
-                           next_message, after_rotate=after_rotate)
+                           next_message, after_rotate=after_rotate,
+                           standby_pointer=pointer if C_STANDBY_HINT_K_FIX else None)
     out(d["line"])
     try:
         _timing_append({"event": "room_check", "message": str(message), "decision": d["decision"]})
@@ -2244,6 +2613,7 @@ def run_report(exam, paper, home=None, out=print):
     lines.extend(tokens_logged(bs, evs[last:]))            # R1 F-4
     lines.extend(shallow_report(bs))                       # R1 R1-1 / R1-4
     lines.extend(adj_deferred_report(bs))                  # R1.3 T1
+    lines.extend(wave_report(evs[last:]))                  # R1.3.2 R2-4
     for x in lines:
         out(x)
     try:
@@ -2253,6 +2623,87 @@ def run_report(exam, paper, home=None, out=print):
     except OSError:
         pass
     return 0
+
+
+def wave_report(events):
+    """R1.3.2 R2-4 — [line] per review wave that logged job durations (kind=<tokens>@<ms>): the jobs started (jobs_start
+    --jobs), the durations logged, the slowest and the median job. A report line; never blocks. Pure."""
+    out, started = [], None
+    try:
+        for e in events or []:
+            if not isinstance(e, dict):
+                continue
+            if e.get("event") == "jobs_start":
+                started = _jobs_count(e.get("jobs"))
+            elif e.get("event") in ("jobs_return", "jobs_tokens") and isinstance(e.get("agent_ms"), list):
+                ms = sorted(int(x[1]) for x in e["agent_ms"] if isinstance(x, (list, tuple)) and len(x) == 2
+                            and str(x[1]).isdigit())
+                if ms:
+                    out.append(f"WAVE {e.get('t', '?')}: {started if started is not None else '?'} job(s) started, "
+                               f"{len(ms)} duration(s) — slowest {ms[-1] / 60000:.1f} min, median "
+                               f"{ms[len(ms) // 2] / 60000:.1f} min")
+    except Exception:                                   # noqa: BLE001
+        return out
+    return out
+
+
+# R1.3.2 R2-2 — the wider review wave is a RUN choice: `--wide-waves on` (Orchestrate O2-1, when the trigger carries
+# --wide-waves) writes <home>/fw_wave.json after this run's run_start; final_assembly.bv_wave_size reads it. A refused
+# wave steps down by one (`--wave-refused <n>`), never below parallel_jobs_max (then O2-3 G-15's halving applies).
+WAVE_FILE = "fw_wave.json"
+
+
+def wide_waves(on, out=print):
+    b = _session_budget()
+    pmax = int(b.get("parallel_jobs_max", 6) or 6)
+    tr = int(b.get("parallel_jobs_try", pmax) or pmax)
+    rec = {"enabled": bool(on), "size": tr, "t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    try:
+        os.makedirs(home_dir(), exist_ok=True)
+        with open(os.path.join(home_dir(), WAVE_FILE), "w", encoding="utf-8") as fh:
+            json.dump(rec, fh)
+    except OSError as e:
+        out(f"WAVE: not recorded ({e}) — waves of {pmax} (today's rule); never a stop.")
+        return 0
+    out(f"WAVE: wide waves {'ON — a round may use waves of up to ' + str(tr) if on else 'OFF — waves of ' + str(pmax)} "
+        f"(R1.3.2 R2-2; this run only)")
+    return 0
+
+
+def wave_refused(n, out=print):
+    b = _session_budget()
+    pmax = int(b.get("parallel_jobs_max", 6) or 6)
+    try:
+        n = int(str(n))
+    except ValueError:
+        out("WAVE: --wave-refused needs the number of jobs the tool refused to start together.")
+        return 0
+    if n <= pmax:
+        out(f"WAVE: {n} <= parallel_jobs_max {pmax} — Orchestrate O2-3 G-15 applies (halve the wave for this run).")
+        return 0
+    rec = _load_json(os.path.join(home_dir(), WAVE_FILE)) or {}
+    size = max(pmax, n - 1)
+    rec.update({"size": size})
+    try:
+        with open(os.path.join(home_dir(), WAVE_FILE), "w", encoding="utf-8") as fh:
+            json.dump(rec, fh)
+    except OSError:
+        pass
+    out(f"WAVE: the tool refused {n} at once — start the same jobs again in waves of {size} (R1.3.2 R2-2).")
+    return 0
+
+
+def _wide_wave_size():
+    """The wave size bootstrap prints with GRADE JOBS: final_assembly's rule (this run's fw_wave.json), else None."""
+    try:
+        if (_load_json(os.path.join(home_dir(), WAVE_FILE)) or {}).get("enabled") is not True:
+            return None                                 # cheap path: no wide waves this run (no engine import)
+        import final_assembly as _fa
+        w = _fa.bv_wave_size(home_dir())
+        pmax = int(_session_budget().get("parallel_jobs_max", 6) or 6)
+        return w if w > pmax else None
+    except Exception:                                   # noqa: BLE001
+        return None
 
 
 PROGRESS_HELP = ("the step's progress file — decides SESSION CLASS and the read plan. "
@@ -2966,6 +3417,10 @@ def main():
                     help="R1-9: the O2-5 / O2-10 room decision for continue | last-continue | user-message | "
                          "final-assembly | review-returned | grade-returned | standby")
     ap.add_argument("--w", default=None, metavar="TOKENS", help="with --worker-room: the worker total just reported")
+    ap.add_argument("--wide-waves", choices=("on", "off"), nargs="?", const="on", default=None,
+                    help="R1.3.2 R2-2: this run may use review waves of up to parallel_jobs_try (Orchestrate O2-1)")
+    ap.add_argument("--wave-refused", default=None, metavar="N",
+                    help="R1.3.2 R2-2: the tool refused N jobs at once — step the wave down by one")
     ap.add_argument("--after-rotate", action="store_true",
                     help="with --worker-room: the worker just reported ROTATE (R1.1 fix 2) — prints RESEND or FRESH")
     ap.add_argument("--next", dest="next_message", default=None, metavar="MESSAGE",
@@ -2984,6 +3439,8 @@ def main():
     ap.add_argument("--from", dest="from_path", default=None, metavar="PATH")
     ap.add_argument("--typed", action="store_true")
     ap.add_argument("--stage-status", action="store_true")
+    ap.add_argument("--settle", action="store_true",
+                    help="R1.3.1 P-A2: with --stage-status, wait (at most 120 s) until the Project Files folder is settled")
     ap.add_argument("--stage-project-docs", action="store_true")
     ap.add_argument("--worker-report", choices=("write", "show"), default=None)
     ap.add_argument("--checkpoint", choices=("make", "restore", "drop", "status"), default=None,
@@ -3021,6 +3478,14 @@ def main():
     ap.add_argument("--grader-model", default=None)
     ap.add_argument("--spec", default=None, metavar="FILE")
     args = ap.parse_args()
+    # R1.3.2 R2-2 (review 2026-12-07): --wide-waves / --wave-refused are commands of their OWN. Copied onto another
+    # command (a trigger's options pasted into --session-start / --trigger) they are ignored with one line, never
+    # taking that command's place and never an argument error.
+    _ww_own = {"--wide-waves", "--wave-refused", "on", "off"}
+    if (args.wide_waves is not None or args.wave_refused is not None) and not all(
+            a in _ww_own or a.isdigit() for a in sys.argv[1:]):
+        print("WAVE: --wide-waves / --wave-refused run on their own (Orchestrate O2-1, O2-3) — ignored in this command.")
+        args.wide_waves = args.wave_refused = None
     if args.make_cache:
         # 2026.11.10 (G-14 row 1): the project-cached verified release — every top-level file of this clone (what a
         # git clone gives: specs, engines, bootstrap, manifests; never .git / caches); Step 0 extracts it and this
@@ -3048,7 +3513,7 @@ def main():
     if args.stage_project_docs:
         sys.exit(stage_project_docs())
     if args.stage_status:
-        sys.exit(stage_status())
+        sys.exit(stage_status_settle() if args.settle else stage_status())
     if args.checkpoint:
         sys.exit(checkpoint_cmd(args))
     if args.show_section:
@@ -3099,6 +3564,10 @@ def main():
         sys.exit(promote_standby(args))
     if args.run_report:
         sys.exit(run_report(args.exam, args.paper))
+    if args.wide_waves is not None:
+        sys.exit(wide_waves(args.wide_waves == "on"))
+    if args.wave_refused is not None:
+        sys.exit(wave_refused(args.wave_refused))
     if args.worker_room is not None:
         sys.exit(worker_room(args.worker_room, args.w, args.next_message, args.exam, args.paper,
                              after_rotate=bool(args.after_rotate)))
@@ -3259,6 +3728,175 @@ def main():
         print("\n" + notice)
 
 
+def _r131_self_test(check, fx, tmp, env, run):
+    """R1.3.1 P-A2 (settle), P-A3 (stop code, reuse after an input heal), P-A4 (overlay verified before a worker)."""
+    import subprocess
+    global C_INPUT_HEAL, C_INPUT_STOP_REUSE, C_ENSURE_EFFECTIVE_VERIFIED, C_ROOM_ONE_RULE
+    old = {k: os.environ.get(k) for k in ("FW_PROJECT_DIR", "FW_INPUT_DIR", "FW_HOME", "FW_OVERLAY_DIR")}
+    td = os.path.join(tmp, "r131")
+    os.makedirs(td, exist_ok=True)
+    try:
+        # P-A2: --stage-status --settle
+        pj, tray = os.path.join(td, "proj"), os.path.join(td, "tray")
+        os.makedirs(pj); os.makedirs(tray)
+        os.environ.update(FW_PROJECT_DIR=pj, FW_INPUT_DIR=tray)
+        out = []
+        import contextlib as _cl, io as _io
+
+        def settle(sleep, polls=4):
+            buf = _io.StringIO()
+            with _cl.redirect_stdout(buf):
+                rc = stage_status_settle(sleep=sleep, polls=polls, poll_s=0)
+            return rc, buf.getvalue()
+        rc0, o0 = settle(lambda _x: None)
+        names = ["EX_a.json", "EX_b.md", "EX_c.json", "EX_d.md"]
+        for n in names:
+            open(os.path.join(pj, n), "w").write("{}")
+        rc1, o1 = settle(lambda _x: None)
+        for n in names[2:]:
+            os.remove(os.path.join(pj, n))
+        step = []
+
+        def halves(_x):
+            step.append(1)
+            if len(step) == 2:
+                for n in names[2:]:
+                    open(os.path.join(pj, n), "w").write("{}")
+        json.dump({"files": {n: {"lane": "project"} for n in names}}, open(os.path.join(tray, ".input_sources.json"), "w"))
+        rc2, o2 = settle(halves, polls=6)
+        os.remove(os.path.join(pj, "EX_d.md"))
+        rc3, o3 = settle(lambda _x: None)
+        C_INPUT_HEAL = False
+        rc4, o4 = settle(lambda _x: None)
+        C_INPUT_HEAL = True
+        check("R1.3.1 P-A2: --settle — empty is NOT SETTLED; a stable full folder SETTLED; a refill in halves settles "
+              "only when whole and stable; a tray name still missing is NOT SETTLED; switched off refuses",
+              rc0 == 2 and "NOT SETTLED" in o0 and rc1 == 0 and "STAGING SETTLED — 4 file(s)" in o1
+              and rc2 == 0 and len(step) >= 3 and "every one of the 4" in o2
+              and rc3 == 2 and "EX_d.md" in o3 and rc4 == 2 and "switched off" in o4)
+        # review 2026-12-07: once per run and the one restage are held by the engine (never by the orchestrator's memory)
+        hm = os.path.join(td, "home_heal"); os.makedirs(hm)
+        os.environ["FW_HOME"] = hm
+        for n in os.listdir(pj):
+            os.remove(os.path.join(pj, n))
+        rc5, o5 = settle(lambda _x: None)                           # no timing log, no record: END line
+        json.dump({"EX_a.json": {"name": "EX_a.json", "mode": "attachment"}}, open(os.path.join(pj, STAGED_RECORD), "w"))
+        rc6, o6 = settle(lambda _x: None)                           # record but no timing log: no restage
+        tl = os.path.join(hm, TIMING_FILE)
+        json.dump({"events": [{"t": "2026-12-07T07:00:00Z", "event": "input_heal"},
+                              {"t": "2026-12-07T07:01:00Z", "event": "run_start"},
+                              {"t": "2026-12-07T07:15:00Z", "event": "input_heal"}]}, open(tl, "w"))
+        rc7, o7 = settle(lambda _x: None)                           # first NOT SETTLED this run: restage once
+        rc8, o8 = settle(lambda _x: None)                           # again: END
+        _l = json.load(open(tl))
+        _l["events"].append({"t": "2026-12-07T07:20:00Z", "event": "input_heal"})
+        json.dump(_l, open(tl, "w"))
+        rc9, o9 = settle(lambda _x: None)                           # a second heal this run: refused before polling
+        check("review: --settle — the restage instruction comes once per run (input_restage logged), only for a chat-"
+              "staged record with a timing log; a second input_heal this run is refused; every other end is the END line",
+              rc5 == 2 and "CHAT BLOCK, END" in o5 and "--stage-inputs" not in o5
+              and rc6 == 2 and "--stage-inputs" not in o6
+              and rc7 == 2 and "--stage-inputs --trigger <Step>" in o7
+              and sum(1 for e in json.load(open(tl))["events"] if e.get("event") == "input_restage") == 1
+              and rc8 == 2 and "CHAT BLOCK, END" in o8 and "--stage-inputs" not in o8
+              and rc9 == 2 and "already used in this run" in o9 and "NOT SETTLED" not in o9
+              and _input_heals_this_run() == 2)
+        # P-A3: stop code + reuse after an input heal
+        os.environ["FW_HOME"] = td
+        blk = os.path.join(td, "blk.md")
+        open(blk, "w").write("earlier line [HS:PROSE] note\nHARD STOP [HS:INPUT] (INPUT-SOURCE-LAW) — 4 files\n")
+        import argparse as _ap
+        ns = _ap.Namespace(state="HARD_STOP", exam="EXA", paper="1", batch="2", of="2", files="", chat_file=blk,
+                           review_parts=None, tokens_note=None)
+        with _cl.redirect_stdout(_io.StringIO()):
+            worker_report_write(ns)
+            buf = _io.StringIO()
+            with _cl.redirect_stdout(buf):
+                worker_report_show(_ap.Namespace(exam="EXA", paper="1", part=1))
+        shown = buf.getvalue()
+        rep_ = json.load(open(_report_path("EXA", "1")))
+        mt = os.path.getmtime(_report_path("EXA", "1"))
+        tstr = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(mt))
+        base = [{"event": "run_start"}, {"event": "worker_start", "agent": "standby"}, {"event": "standby_used"},
+                {"event": "jobs_return", "agents": [["worker", 535428]]}]
+        heal = base + [{"event": "input_heal", "t": tstr}]
+        ls = _room_last_state("EXA", "1")
+        d_heal = worker_room_decide(heal, "final-assembly", ls, w_given=566282)
+        d_noheal = worker_room_decide(base, "final-assembly", ls, w_given=566282)
+        d_infra = worker_room_decide(heal, "final-assembly", dict(ls, stop_code="INFRA"), w_given=566282)
+        d_none = worker_room_decide(heal, "final-assembly", dict(ls, stop_code=None), w_given=566282)
+        d_old = worker_room_decide(heal, "final-assembly", "HARD_STOP", w_given=566282)
+        d_before = worker_room_decide(base + [{"event": "input_heal", "t": "2001-01-01T00:00:00Z"}],
+                                      "final-assembly", ls, w_given=566282)
+        d_full = worker_room_decide(heal, "continue", ls, w_given=566282)
+        C_INPUT_STOP_REUSE = False
+        d_off = worker_room_decide(heal, "final-assembly", ls, w_given=566282)
+        C_INPUT_STOP_REUSE = True
+        C_ROOM_ONE_RULE = False
+        try:
+            d_heal_r1 = worker_room_decide(heal, "final-assembly", ls, w_given=566282)
+        finally:
+            C_ROOM_ONE_RULE = True
+        _hl = d_heal["line"]
+        check("review: both prefixes form ONE send-as string, ROOM CHECKED first, then INPUTS RESTORED; without the "
+              "room prefix the heal line names INPUTS RESTORED alone",
+              "send as: ROOM CHECKED: REUSE (" in _hl and " — input heal:" not in _hl
+              and _hl.index("INPUTS RESTORED:") > _hl.index("ROOM CHECKED:")
+              and "ROOM CHECKED" not in d_heal_r1["line"] and "prefixed INPUTS RESTORED:" in d_heal_r1["line"])
+        check("R1.3.1 P-A3: stop_code is the LAST [HS:] tag and STOP CODE is shown after the STATE line; a healed "
+              "INPUT stop with room REUSEs (INPUTS RESTORED:); no heal / a heal before the report / INFRA / no code / "
+              "an old string state / the switch off -> FRESH; no room -> not REUSE",
+              rep_.get("stop_code") == "INPUT" and shown.splitlines()[1] == "STOP CODE: INPUT"
+              and d_heal["decision"] == "REUSE" and "INPUTS RESTORED:" in d_heal["line"]
+              and d_noheal["decision"] == "FRESH" and d_infra["decision"] == "FRESH"
+              and d_none["decision"] == "FRESH" and d_old["decision"] == "FRESH" and d_before["decision"] == "FRESH"
+              and d_full["decision"] != "REUSE" and d_off["decision"] == "FRESH"
+              and _stop_code("no tag") is None)
+        # P-A4: the overlay is verified before a worker prompt and before a read inside it
+        ov = os.path.join(td, "fw_effective")
+        shutil.copytree(fx, ov, ignore=shutil.ignore_patterns(".verified", ".read_state", "__pycache__"))
+        env2 = dict(env, FW_OVERLAY_DIR=ov)
+
+        def run2(cwd, *argv):
+            r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bootstrap.py")]
+                               + list(argv), cwd=cwd, env=env2, capture_output=True, text=True)
+            return r.returncode, r.stdout + r.stderr
+        rcp, op = run2(tmp, "--worker-prompt", "--trigger-text", "TestCreate EX M2")
+        ok_p = rcp == 0 and "verified now" in op and "TestCreate EX M2" in op and os.path.exists(os.path.join(ov, ".verified"))
+        rcq, oq = run2(tmp, "--worker-prompt", "--trigger-text", "TestCreate EX M2")
+        os.remove(os.path.join(ov, ".verified"))
+        rcr, orr = run2(ov, "--trigger", "TestCreate", "--read", "1")
+        ok_r = rcr == 0 and "verified now" in orr and "[HARD STOP]" not in orr and "=== READ " in orr
+        os.remove(os.path.join(ov, ".verified"))
+        ps = [subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bootstrap.py"),
+                                "--worker-prompt", "--trigger-text", "T"], cwd=tmp, env=env2,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for _ in range(2)]
+        outs = [p.communicate()[0] for p in ps]
+        ok_c = all(p.returncode == 0 for p in ps) and sum(o.count("verified now") for o in outs) == 1
+        os.remove(os.path.join(ov, ".verified"))
+        with open(os.path.join(ov, "Framework_MockTestCreate.md"), "a", encoding="utf-8") as fh:
+            fh.write("tamper\n")
+        rct, ot = run2(tmp, "--worker-prompt", "--trigger-text", "T")
+        ok_t = rct == 2 and "failed verification" in ot and "Step 7 WORKER" not in ot \
+            and not os.path.exists(os.path.join(ov, ".verified"))
+        env2["FW_OVERLAY_DIR"] = os.path.join(td, "absent")
+        rca, oa = run2(tmp, "--worker-prompt", "--trigger-text", "T")
+        check("R1.3.1 P-A4: --worker-prompt verifies an overlay without .verified first; a read inside it verifies "
+              "then serves; two at once verify once; a tampered overlay fails like Step 0 and prints no prompt; no "
+              "overlay is O2-7's (prompt printed)",
+              ok_p and rcq == 0 and "verified now" not in oq and ok_r and ok_c and ok_t and rca == 0 and "T" in oa)
+        C_ENSURE_EFFECTIVE_VERIFIED = False
+        check("R1.3.1 P-A4: switched off -> a no-op", ensure_effective_verified(out=lambda *_: None) == 0)
+        C_ENSURE_EFFECTIVE_VERIFIED = True
+    finally:
+        C_INPUT_HEAL, C_INPUT_STOP_REUSE, C_ENSURE_EFFECTIVE_VERIFIED = True, True, True
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
 def self_test():
     """Hermetic (D11): a tiny fixture corpus in a temp dir — its own routes.json,
     SPEC_SECTIONS.json built by spec_sections, SESSION_BUDGET.json and a MANIFEST.json
@@ -3281,7 +3919,8 @@ def self_test():
     tmp = tempfile.mkdtemp(prefix="bootstrap_st_")
     env = dict(os.environ, FW_PROJECT_DIR=os.path.join(tmp, "project"),
                FW_UPLOADS_DIR=os.path.join(tmp, "uploads"),
-               FW_ATTACH_DIR=os.path.join(tmp, "attach"), FW_HOME=os.path.join(tmp, "home"))
+               FW_ATTACH_DIR=os.path.join(tmp, "attach"), FW_HOME=os.path.join(tmp, "home"),
+               FW_OVERLAY_DIR=os.path.join(tmp, "no_overlay"))   # R1.3.1 P-A4: never the session's real overlay
 
     def run(cwd, *argv):
         r = subprocess.run([sys.executable, os.path.join(here, "bootstrap.py")] + list(argv),
@@ -3490,6 +4129,27 @@ def self_test():
           and _afw(dict(_nf), None, {"questions": {}}) == ("figures",)
           and _absent_features("PYQScan", _afb) == () and _absent_features("TestCreate", None) == ()
           and _absent_features("TestCreate", os.path.join(_af, "missing.json")) == ())
+    # R1.3.1 C1: stimulus and NAT, each on its own proof
+    global C_FEATURE_CUTS_R131
+    _fp = {"batch_plan": _plan1, "figures_possible": True, "stimulus_groups": {}, "passage_linked_qs": [],
+           "cloze_linked_qs": [], "features_possible": {"nat": False, "stimulus": False}}
+    _c1_both = _afw(dict(_fp), {"1": {"qtype": "mcq", "answer_type": "option"}, "2": {"stem_text": "x"}})
+    _c1_nat_item = _afw(dict(_fp), {"1": {"qtype": "nat"}})
+    _c1_numeric = _afw(dict(_fp), {"1": {"qtype": "mcq", "answer_type": "numerical"}})
+    _c1_group = _afw(dict(_fp, stimulus_groups={"G1": [1, 2]}))
+    _c1_linked = _afw(dict(_fp, passage_linked_qs=[3]))
+    _c1_norec = _afw({k: v for k, v in _fp.items() if k != "features_possible"})
+    _c1_true = _afw(dict(_fp, features_possible={"nat": True, "stimulus": True}))
+    _c1_nogroups = _afw({k: v for k, v in _fp.items() if k != "stimulus_groups"})
+    _c1_all = _afw(dict(_fp, figures_possible=False, figural_qs={}), {"1": {"stem_text": "x"}})
+    C_FEATURE_CUTS_R131 = False
+    _c1_off = _afw(dict(_fp, figures_possible=False, figural_qs={}), {"1": {"stem_text": "x"}})
+    C_FEATURE_CUTS_R131 = True
+    check("R1.3.1 C1: stimulus / NAT left out only on proof (record False, no group or linked item, no numerical "
+          "answer); unknown / True / missing stimulus_groups -> served; off -> figures only",
+          _c1_both == ("stimulus", "nat") and _c1_nat_item == ("stimulus",) and _c1_numeric == ("stimulus",)
+          and _c1_group == ("nat",) and _c1_linked == ("nat",) and _c1_norec == () and _c1_true == ()
+          and _c1_nogroups == ("nat",) and _c1_all == ("figures", "stimulus", "nat") and _c1_off == ("figures",))
     open(_afb, "w").write("{not json")
     check("P2d an unreadable state serves everything", _absent_features("MockCreate", _afb) == ())
 
@@ -4093,13 +4753,29 @@ def self_test():
           and worker_room_decide(_c4a, "last-continue")["decision"] == "REUSE"
           and worker_room_decide(_c4b, "last-continue")["decision"] == "FRESH")
     _over = _w0 + [{"event": "delivered", "agents": [["worker", 520000]]}]
+    global C_ROOM_ONE_RULE
+    C_ROOM_ONE_RULE = False                             # the 2026.12.16 rule (R1.3.2 R2-1 below)
+    _r19_old = worker_room_decide(_w0 + [{"event": "jobs_start", "agents": [["worker", 700000]]}], "grade-returned",
+                                  standby_ready=True)["decision"]
+    _r19_r0 = worker_room_decide(_w0 + [{"event": "jobs_start", "agents": [["worker", 655000]]}], "grade-returned")
+    C_ROOM_ONE_RULE = True
+    _r21_sb = worker_room_decide(_w0 + [{"event": "jobs_start", "agents": [["worker", 700000]]}], "grade-returned",
+                                 standby_ready=True)["decision"]
+    _r21_r = worker_room_decide(_w0 + [{"event": "jobs_start", "agents": [["worker", 655000]]}], "grade-returned")
+    _r21_ok = worker_room_decide(_w0 + [{"event": "jobs_start", "agents": [["worker", 512751]]}], "grade-returned")
+    _r21_nc = worker_room_decide(_w0 + [{"event": "delivered"}], "grade-returned")
+    check("R1.3.2 R2-1: GRADE RETURNED needs one turn (60,000; 2026.12.16: 0); a REUSE by the numbers carries the ROOM "
+          "CHECKED: REUSE prefix (none under the no-count rule); a READY standby takes any message",
+          _r19_old == "FRESH" and _r19_r0["decision"] == "REUSE" and "ROOM CHECKED" not in _r19_r0["line"]
+          and _r21_sb == "STANDBY" and _r21_r["decision"] == "FRESH" and _r21_r["R"] == 60000
+          and _r21_ok["decision"] == "REUSE" and "send as: ROOM CHECKED: REUSE (W 512,751 + R 60,000 <= 660,000)"
+          in _r21_ok["line"] and _r21_nc["decision"] == "REUSE" and "ROOM CHECKED" not in _r21_nc["line"])
     check("worker room (R1-9): over the room -> STANDBY when one is ready for a continue, else FRESH; GRADE RETURNED R=0",
           worker_room_decide(_over, "continue")["decision"] == "FRESH"
           and worker_room_decide(_over, "continue", standby_ready=True)["decision"] == "STANDBY"
           and worker_room_decide(_over, "user-message", standby_ready=True)["decision"] == "STANDBY"
           and worker_room_decide(_over, "final-assembly", standby_ready=True)["decision"] == "REUSE"
-          and worker_room_decide(_w0 + [{"event": "jobs_start", "agents": [["worker", 700000]]}],
-                                 "grade-returned", standby_ready=True)["decision"] == "FRESH"
+          and _r19_old == "FRESH"
           and worker_room_decide(_over, "grade-returned")["decision"] == "REUSE")
     _stale = _w0 + [{"event": "jobs_start", "agents": [["worker", 381032]]}, {"event": "jobs_return"},
                     {"event": "jobs_start", "agents": [["worker", 381032]]}, {"event": "jobs_return"},
@@ -4337,6 +5013,61 @@ def self_test():
     check("session class unchanged for every existing case",
           got == [(t, want) for t, _, want in table])
 
+    # ── R1.3.2 R2-2 / R2-4 ──
+    _ms = []
+    _ag24, _bad24 = parse_agent_tokens("reviewer=36554@182000 adjudicator=1 reviewer=2@x worker=500000", _ms)
+    _ag24b, _ = parse_agent_tokens("reviewer=36554@182000")
+    global C_JOB_MS
+    C_JOB_MS = False
+    _ag24o, _bad24o = parse_agent_tokens("reviewer=36554@182000", [])
+    C_JOB_MS = True
+    _evw = [{"event": "jobs_start", "jobs": 3}, {"event": "jobs_return", "t": "T1", "agents": [["reviewer", 1]],
+                                                   "agent_ms": [["reviewer", 60000], ["reviewer", 180000], ["adjudicator", 30000]]}]
+    _wl = wave_report(_evw)
+    check("R1.3.2 R2-4: kind=<tokens>@<ms> logs the duration apart (token rows stay pairs); a bad @ is refused; off -> "
+          "refused as before; the run report prints the slowest / median job per wave",
+          _ag24 == [["reviewer", 36554], ["adjudicator", 1], ["worker", 500000]] and _bad24 == ["reviewer=2@x"]
+          and _ms == [["reviewer", 182000]] and _ag24b == [["reviewer", 36554]]
+          and _ag24o == [] and _bad24o == ["reviewer=36554@182000"]
+          and _wl == ["WAVE T1: 3 job(s) started, 3 duration(s) — slowest 3.0 min, median 1.0 min"]
+          and worker_room_estimate([{"event": "run_start"}, {"event": "jobs_return", "agents": [["worker", 400000]],
+                                     "agent_ms": [["worker", 9]]}])[0] == 400000)
+    _old_h22 = os.environ.get("FW_HOME")
+    _h22 = os.path.join(tmp, "home22")
+    os.makedirs(_h22, exist_ok=True)
+    os.environ["FW_HOME"] = _h22
+    try:
+        _o22 = []
+        wide_waves(True, out=_o22.append)
+        _r1 = _load_json(os.path.join(_h22, WAVE_FILE))
+        wave_refused(8, out=_o22.append)
+        _r2 = _load_json(os.path.join(_h22, WAVE_FILE))
+        wave_refused(7, out=_o22.append)
+        _r3 = _load_json(os.path.join(_h22, WAVE_FILE))
+        wave_refused(6, out=_o22.append)
+        check("R1.3.2 R2-2: --wide-waves on records this run's choice; a refused wave steps down by one, never below "
+              "parallel_jobs_max; at 6 the O2-3 halving applies",
+              _r1.get("enabled") is True and _r1.get("size") == 8 and _r2.get("size") == 7 and _r3.get("size") == 6
+              and "halve" in _o22[-1] and "waves of 7" in _o22[1])
+        # review 2026-12-07: a bare --wide-waves means on; pasted onto another command it is ignored with one line
+        _e22 = dict(os.environ, FW_HOME=_h22)
+        _p1 = subprocess.run([sys.executable, os.path.abspath(__file__), "--wide-waves"], capture_output=True, text=True,
+                             env=_e22)
+        _p2 = subprocess.run([sys.executable, os.path.abspath(__file__), "--timing-log", "probe22", "--wide-waves", "off"],
+                             capture_output=True, text=True, env=_e22)
+        _r4 = _load_json(os.path.join(_h22, WAVE_FILE))
+        check("review: a bare --wide-waves is ON; copied onto another command it is ignored (one line, that command runs, "
+              "no argument error)",
+              _p1.returncode == 0 and "wide waves ON" in _p1.stdout and _p2.returncode == 0
+              and "ignored in this command" in _p2.stdout and "TIMING logged: probe22" in _p2.stdout
+              and _r4.get("enabled") is True)
+    finally:
+        if _old_h22 is None:
+            os.environ.pop("FW_HOME", None)
+        else:
+            os.environ["FW_HOME"] = _old_h22
+    # ── R1.3.1 Part A (GAP-2026-12-07-R1.3.1-PLAN rev 2), on the fixture corpus before it is removed ──
+    _r131_self_test(check, fx, tmp, env, run)
     shutil.rmtree(tmp, ignore_errors=True)
     # 2026.11.13 — the python session (--session-start / --run-block)
     _ns_ok, _ns_bad = ns_self_test()
@@ -4390,9 +5121,13 @@ def self_test():
     # R1.3 T5: the O2-10 standby test runs at every jobs_start (next batch from the newest worker report)
     import tempfile as _tf13
     _old_home = os.environ.get("FW_HOME")
+    _old_ov13 = os.environ.get("FW_OVERLAY_DIR")
     _td13 = _tf13.mkdtemp()
+    global C_STANDBY_HINT_K_FIX
     try:
         os.environ["FW_HOME"] = _td13
+        os.environ["FW_OVERLAY_DIR"] = os.path.join(_td13, "no_overlay")
+        C_STANDBY_HINT_K_FIX = False                    # the R1.3 T5 checks below are the 2026.12.15 rule
         _ev13 = [{"event": "run_start"}, {"event": "worker_start", "agent": "worker", "reason": "first"},
                  {"event": "delivered", "agents": [["worker", 381944]]}, {"event": "continue", "batch": "1"},
                  {"event": "jobs_start"}]
@@ -4434,7 +5169,82 @@ def self_test():
               and _n2 == "last-continue" and _l2 and _l2[0].startswith("ROOM standby: NOT NEEDED")
               and _n3 is None and _n4 is None and _n5 == "continue" and _n6 is None and _n7 is None
               and _n8 == "continue" and _n9 is None and _n10 == "continue")
+        # ── R1.3.1 B1: K = batches completed; a used START does not block; a promoted standby is not "reading" ──
+        C_STANDBY_HINT_K_FIX = True
+        _o = []
+        _rep13(0, 2); _k02 = standby_hint(_ev13, out=_o.append)
+        _rep13(1, 2); _k12 = standby_hint(_ev13, out=_o.append)
+        _rep13(0, 3); _k03 = standby_hint(_ev13, out=_o.append)
+        _rep13(1, 3); _k13 = standby_hint(_ev13, out=_o.append)
+        _rep13(0, 1); _k01 = standby_hint(_ev13, out=_o.append)
+        _rep13(0, 2)
+        _used = _ev13[:-1] + [{"event": "room_check", "message": "standby", "decision": "START"},
+                              {"event": "standby_used"}, {"event": "jobs_start"}]
+        _kus = standby_hint(_used, out=_o.append)
+        _unused = _ev13[:-1] + [{"event": "room_check", "message": "standby", "decision": "START"}, {"event": "jobs_start"}]
+        _kun = standby_hint(_unused, out=_o.append)
+        _t_old = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 3600))
+        _t_new = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 30))
+        _prom = [{"event": "run_start"}, {"event": "delivered", "agents": [["worker", 443620]]},
+                 {"event": "standby_used"}, {"event": "worker_start", "agent": "standby", "t": _t_old},
+                 {"event": "jobs_return", "agents": [["worker", 471906]]}]
+        _d_prom = worker_room_decide(_prom, "standby", next_message="continue", standby_pointer=False)
+        _d_young = worker_room_decide(_prom[:3] + [{"event": "worker_start", "agent": "standby", "t": _t_new}],
+                                      "standby", next_message="continue", standby_pointer=False)
+        _d_ptr = worker_room_decide(_prom, "standby", next_message="continue", standby_pointer=True)
+        _d_legacy = worker_room_decide(_prom, "standby", next_message="continue")
+        check("R1.3.1 B1: K of M is batches completed — K 0 of 2 tests for last-continue, K 1 of 2 (the last batch) and "
+              "a 1-batch paper are silent, K 0 / 1 of 3 test continue / last-continue; a START whose standby was used "
+              "tests again; a promoted standby (old worker_start, no read pointer) is not reading, a young one or one "
+              "with a pointer is",
+              _k02 == "last-continue" and _k12 is None and _k03 == "continue" and _k13 == "last-continue"
+              and _k01 is None and _kus == "last-continue" and _kun is None
+              and "already reading" not in _d_prom["line"] and "already reading" in _d_young["line"]
+              and "already reading" in _d_ptr["line"] and "already reading" in _d_legacy["line"])
+        # B1: the orchestrator in another folder still sees the overlay's READY standby
+        _ovd = os.path.join(_td13, "ovl", READ_STATE_DIR)
+        os.makedirs(_ovd)
+        os.environ["FW_OVERLAY_DIR"] = os.path.join(_td13, "ovl")
+        with open(os.path.join(_ovd, STANDBY_FILE), "w") as _fh:
+            json.dump({"read_id": "r9", "class": "NON-FINAL", "ready": "x"}, _fh)
+        with open(os.path.join(_ovd, "current_standby"), "w") as _fh:
+            _fh.write("r9")
+        with open(os.path.join(_ovd, "r9.json"), "w") as _fh:
+            json.dump({"read_id": "r9"}, _fh)
+        _cwd13 = os.getcwd()
+        os.chdir(_td13)
+        try:
+            _rdy = _standby_state()
+            C_STANDBY_HINT_K_FIX = False
+            _rdy_off = _standby_state()
+            C_STANDBY_HINT_K_FIX = True
+        finally:
+            os.chdir(_cwd13)
+        check("R1.3.1 B1: the overlay's READY standby is seen from another working folder (off: not seen)",
+              _rdy[0] is True and _rdy[1] is True and _rdy_off[0] is False)
+        # B2: after a ROTATE, a READY standby takes ANY message; B6.1: the line prints what was added
+        _rot = [{"event": "run_start"}, {"event": "delivered", "agents": [["worker", 382751]]}, {"event": "continue"},
+                {"event": "jobs_start"}, {"event": "jobs_return"}, {"event": "rotate_resend"}]
+        _b2 = worker_room_decide(_rot, "grade-returned", standby_ready=True, after_rotate=True)
+        _b2n = worker_room_decide(_rot, "grade-returned", standby_ready=False, after_rotate=True)
+        global C_STANDBY_AFTER_ROTATE, C_ROOM_LINE_FIX
+        C_STANDBY_AFTER_ROTATE = False
+        _b2o = worker_room_decide(_rot, "grade-returned", standby_ready=True, after_rotate=True)
+        C_STANDBY_AFTER_ROTATE = True
+        _ln = worker_room_decide(_rot[:5], "standby", next_message="last-continue")["line"]
+        C_ROOM_LINE_FIX = False
+        _ln_off = worker_room_decide(_rot[:5], "standby", next_message="last-continue")["line"]
+        C_ROOM_LINE_FIX = True
+        check("R1.3.1 B2 / B6.1: ROTATE + READY standby -> STANDBY (none -> FRESH; switch off -> FRESH); the room line "
+              "prints the 130,000 actually added (off: the 2026.12.15 'x 220,000' text)",
+              _b2["decision"] == "STANDBY" and _b2n["decision"] == "FRESH" and _b2o["decision"] == "FRESH"
+              and "382,751 + 130,000 for 1 unlogged return(s)" in _ln and "382,751 + 1 x 220,000" in _ln_off)
     finally:
+        C_STANDBY_HINT_K_FIX = True
+        if _old_ov13 is None:
+            os.environ.pop("FW_OVERLAY_DIR", None)
+        else:
+            os.environ["FW_OVERLAY_DIR"] = _old_ov13
         if _old_home is None:
             os.environ.pop("FW_HOME", None)
         else:

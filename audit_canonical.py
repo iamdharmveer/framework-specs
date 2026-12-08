@@ -15,6 +15,12 @@
 # section_rules.md / subtopic_manifest.json / registry.json. The SAME script
 # audits any exam with valid Step 0/1/2 outputs.
 #
+# v2.52 — 2026-12-07 — GAP-2026-12-07-R1.3.1-PLAN rev 2 (release 2026.12.16 R1.3.1): P-A5 — every option gate reads the
+#   option rows by the ONE trailing-set rule (block_option_rows; A-DISTRACTOR, A-ITEMRULE, A-OPTDISTINCT text path,
+#   A-OPTREF, A-MATCH-TABLE; A-NAT-NOOPT counts option-family labels only), so statement lines are never options;
+#   C2 — a LAW-BC-8 escalation already seen in batch pre-review says so; C3 — A-DUP reports cross-paper dedup by the
+#   series registry when the legacy stem ledger is empty. Switches C_OPTION_ROWS_TRAILING, C_ESCALATION_WORDING,
+#   C_DEDUP_REPORT_SERIES (False = v2.51).
 # v2.51 — 2026-12-05 — GAP-2026-12-05-R1.2-PLAN rev 2 (release 2026.12.14 R1.2, OD-10; with blueprint_core v2.21):
 #   A-AXIS2 compares a chemistry subject (or any subject whose targets name an organic-only ask format) in the one
 #   normalised vocabulary, on the formats the text measure can detect (bc.nf_axis2_measurable) — an organic-only target
@@ -1130,6 +1136,13 @@ def load_sources(args):
         # PER-BATCH audit too (no registry entry exists before S13-4) — from the sidecar if
         # it carries one, else from the sibling batch_state the Create session keeps beside
         # it ([ExamCode]_M[N]_answer_key.json -> [ExamCode]_M[N]_batch_state.json).
+        if C_ESCALATION_WORDING:                       # v2.52 C2: the batch pre-review record (sibling batch_state)
+            _bs_c2 = str(args.key).replace('_answer_key.json', '_batch_state.json')
+            if _bs_c2 != str(args.key) and Path(_bs_c2).exists():
+                try:
+                    src['prereview_seen'] = prereview_seen_from_state(json.load(open(_bs_c2, encoding='utf-8')) or {})
+                except (OSError, ValueError):
+                    pass
         _rd_k = _key_data.get('quality_readiness')
         if not isinstance(_rd_k, dict):
             _bs_p = str(args.key).replace('_answer_key.json', '_batch_state.json')
@@ -2325,9 +2338,13 @@ def gate_nat(blocks, src):
     # fails LOUD, surfacing the missing ND6 contract rather than silently passing.
     if nat_present and obq:
         bad_opt = []
+        _fam_nat = option_label_family(src.get('opt_label_fmt'))
         for b in blocks:
-            if obq.get(str(b.qnum)) == 0 and len(_label_paras(b)) != 0:
-                bad_opt.append(f'Q{b.qnum}:{len(_label_paras(b))}')
+            # v2.52 P-A5: only labels of the OPTION family count — '(A)' statements under numeric options are not
+            # options; a statement family equal to the option family still counts (a NAT item never shows options)
+            _nl = [x for x in _label_paras(b) if (not C_OPTION_ROWS_TRAILING or _fam_of(x[0]) == _fam_nat)]
+            if obq.get(str(b.qnum)) == 0 and len(_nl) != 0:
+                bad_opt.append(f'Q{b.qnum}:{len(_nl)}')
         (_ok if not bad_opt else _fail)('A-NAT-NOOPT',
             'every numerical Q renders zero options.' if not bad_opt
             else 'numerical Q carries options: ' + _flist(bad_opt))
@@ -2568,8 +2585,8 @@ def gate_match_table(blocks, src):
     for b in blocks:
         if b.qnum in linked:          # LINKED outranks MATCH (S6-1b); A-STIMORPHAN covers it
             continue
-        labs = _label_paras(b)
-        opts = [x[2] for x in (labs[-oc:] if len(labs) >= oc else labs)]
+        opts = [x[2] for x in (block_option_rows(b, oc) if C_OPTION_ROWS_TRAILING   # v2.52: the shared rule
+                               else (lambda _l: _l[-oc:] if len(_l) >= oc else _l)(_label_paras(b)))]
         if _block_is_match(block_stem_text(b), opts):
             if not b.tables:
                 missing.append(f'Q{b.qnum}')
@@ -3652,7 +3669,7 @@ def gate_optref(blocks, src):
         # reported as referencing an ABSENT option and FAIL A-OPTREF on a correct
         # paper. o[2] is the text AFTER the label in both helpers, so the escape
         # token search is unchanged — and now cannot match the label itself.
-        opts = [o[2].lower() for o in _label_paras(b)]
+        opts = [o[2].lower() for o in _option_rows_for(b, src)]   # v2.52 P-A5: escape options among the real options
         for tok in tokens:
             # MODE 1: a select/mark/choose verb near the escape token in the stem.
             triggered = bool(re.search(r'(select|mark|choose).{0,40}' + tok, stem, re.I))
@@ -3756,6 +3773,11 @@ def gate_dup(blocks, src):
     absent) or a registry with no ledgers at all → the pre-v2.31 rule, unchanged."""
     reg = src['registry']; tq = src['total_questions']
     stems_all = reg.get('stem_texts', [])
+    if not stems_all and _qq_bc().series_dedup_covers(reg):     # v2.52 C3 (R1.3.1)
+        _ok('A-DUP', 'cross-paper dedup by the series registry (F-06/F-07) for '
+                     f"{len(reg.get('papers_completed') or [])} earlier paper(s); the L1 stem ledger is not used by "
+                     'Step 7.')
+        return
     if not stems_all or tq is None:
         _warn('A-DUP', 'registry stem_texts empty or total_questions unknown; '
                        'cross-mock dedup skipped.')
@@ -4099,8 +4121,46 @@ def block_option_count(b, oc=0):
       2 stem points + 4 opts,  oc=4 -> 4   (v2.21 fix; trailing clamp, parity A-OPTN)
       any count,               oc=0 -> raw (defensive; no clamp target available)
     """
+    return len(block_option_rows(b, oc))      # v2.52: the ONE trailing-set rule, shared with block_option_rows
+
+
+# v2.52 — release 2026.12.16 R1.3.1 P-A5 (GAP-2026-12-07-R1.3.1-PLAN rev 2, D1). The option gates below judged a
+# statement_combination item's 8 label paragraphs ('(A)'..'(D)' statements + options 1..4) as 8 options: A-DISTRACTOR
+# demanded 7 mechanisms (R1.3 bench: 16 pre-review tries that could not succeed, Q8 / Q10 reopened and rebuilt).
+# Every option gate now reads the option rows by the SAME trailing-set rule block_option_count counts with.
+C_OPTION_ROWS_TRAILING = True
+
+
+def block_option_rows(b, oc=0):
+    """The option label paragraphs of block b — (token, full_text, text_after_label) — by the trailing-set rule of
+    block_option_count: the last oc labels when the block has at least oc, otherwise every label (a short set still
+    FAILs A-OPTN; oc 0 = no clamp, the defensive raw set)."""
     labs = _label_paras(b)                    # OPT_LABEL_RE — bare-label tolerant
-    return oc if (oc and len(labs) >= oc) else len(labs)
+    n = oc if (oc and len(labs) >= oc) else len(labs)
+    return labs[-n:] if n else []
+
+
+def _option_rows_for(b, src):
+    """v2.52 — the option rows of question b for an option gate: [] for a question the registry contract marks 0-option
+    (NAT); otherwise block_option_rows with the question's expected count (registry options_by_q, else the section
+    rules' options_count). With C_OPTION_ROWS_TRAILING off: every label paragraph (2026.12.15)."""
+    if not C_OPTION_ROWS_TRAILING:
+        return _label_paras(b)
+    obq = src.get('options_by_q') or {}
+    q = str(b.qnum)
+    if q in obq:
+        try:
+            oc = int(obq[q])
+        except (TypeError, ValueError):
+            oc = 0
+        if oc == 0:
+            return []
+    else:
+        try:
+            oc = int(src.get('options_count') or 0)
+        except (TypeError, ValueError):
+            oc = 0
+    return block_option_rows(b, oc)
 
 
 def gate_dossier(blocks, src, dossier, why=None):
@@ -5195,6 +5255,42 @@ def _qq_reconcile_unresolved(phase):
                           + ' stamped; paper NOT CERTIFIED) — ' + str(msg))
 
 
+C_ESCALATION_WORDING = True     # v2.52 C2 (R1.3.1, D2): an escalation already seen in batch pre-review says so
+
+
+def _prereview_seen_count(src, qs, code):
+    """v2.52 C2 — how many batch pre-review tries named gate `code` for every question of qs (0 when any of them was
+    never named there, or nothing is recorded): src['prereview_seen'] {q: {gate: tries}} from the sibling batch_state's
+    bv.prereview_log and bv_history[*].prereview_log. Pure."""
+    seen = src.get('prereview_seen') if isinstance(src.get('prereview_seen'), dict) else {}
+    n = 0
+    for q in qs or ():
+        c = int(((seen.get(str(q)) or {}).get(str(code))) or 0)
+        if c <= 0:
+            return 0
+        n += c
+    return n
+
+
+def prereview_seen_from_state(bs):
+    """{q: {gate: tries}} from a batch_state's bv.prereview_log and bv_history[*].prereview_log (gap texts 'GATE: …').
+    Never raises."""
+    out = {}
+    try:
+        logs = [(bs.get('bv') or {}).get('prereview_log')] + [
+            (h or {}).get('prereview_log') for h in (bs.get('bv_history') or {}).values() if isinstance(h, dict)]
+        for lg in logs:
+            for q, rungs in (lg or {}).items() if isinstance(lg, dict) else []:
+                for tries in (rungs or {}).values() if isinstance(rungs, dict) else []:
+                    for t in tries or []:
+                        for g in {str(x).split(':', 1)[0].strip() for x in (t or {}).get('gaps') or []}:
+                            if g:
+                                out.setdefault(str(q), {})[g] = out.setdefault(str(q), {}).get(g, 0) + 1
+    except Exception:                                   # noqa: BLE001
+        return {}
+    return out
+
+
 def _lb_reconcile_disclosed(src):
     """v2.39 (OD-2026-11-09) — an item whose quality_status is 'DISCLOSED(<gates>)' AND whose recorded
     slot chain (concept_map[q].slot_chain) is EXHAUSTED (bc.slot_chain_exhausted — re-derived from the
@@ -5237,7 +5333,11 @@ def _lb_reconcile_disclosed(src):
                 qs |= gq
         if qs and qs <= disc:
             hit |= qs
-            _why = ('AMBER — ESCALATED (LAW-BC-8: first seen at Final Assembly — an engine defect, P0 recorded; '
+            _seen = _prereview_seen_count(src, qs, code) if C_ESCALATION_WORDING else 0
+            _why = (('AMBER — ESCALATED (LAW-BC-8: seen in batch pre-review %d time(s); not fixable by a rewrite — '
+                     'engine defect, P0 recorded; delivered with this disclosure, never repaired there) items ' % _seen)
+                    if _seen else
+                    'AMBER — ESCALATED (LAW-BC-8: first seen at Final Assembly — an engine defect, P0 recorded; '
                     'delivered with this disclosure, never repaired there) items ') if qs <= esc else (
                     'AMBER — DISCLOSED (OD-2026-11-09: every replacement route exhausted; '
                     'delivered with this disclosure) items ')
@@ -5514,7 +5614,7 @@ def gate_optdistinct(blocks, src):
     options: bc.text_identity over the DELIVERED option text. On a figural paper with
     NO figure record the gate FAILs (never dormant — LAW F3.3). dHash never decides."""
     bc = _qq_bc()
-    opts_by_q = _qq_options_by_q(src)
+    fig_rows_by_q = _qq_options_by_q(src)              # v2.52: the FIGURE option records (not the registry counts)
     fig_qs = src.get('figural_qs') or set()
     bad, bad_warn, checked = [], [], 0
     sig = src.get('subtopic_sig_fig') or {}
@@ -5522,8 +5622,8 @@ def gate_optdistinct(blocks, src):
         q = str(b.qnum)
         cm = _qq_cm(src).get(q) or {}
         sigf = bool(sig.get(cm.get('subtopic_id'))) if isinstance(sig, dict) else False
-        if q in opts_by_q:
-            rows = opts_by_q[q]
+        if q in fig_rows_by_q:
+            rows = fig_rows_by_q[q]
             kinds = {k for _l, k, _p in rows}
             if len(kinds) == 1 and None not in kinds:
                 r = bc.option_distinct_check([p for _l, _k, p in rows], rows[0][1], sig_fig_sensitive=sigf)
@@ -5534,7 +5634,7 @@ def gate_optdistinct(blocks, src):
                     bad_warn.append(f"Q{q} options {w['pair'][0] + 1}/{w['pair'][1] + 1}: {w['reason']}")
                     _amber_item('A-OPTDISTINCT', q, f"options {w['pair'][0] + 1}/{w['pair'][1] + 1}: {w['reason']}")
             continue
-        texts = [t for _tok, _full, t in _label_paras(b)]
+        texts = [t for _tok, _full, t in _option_rows_for(b, src)]   # v2.52 P-A5
         if texts and all(texts):
             r = bc.option_distinct_check(texts, 'TEXT', sig_fig_sensitive=sigf)
             checked += 1
@@ -5797,14 +5897,13 @@ def gate_distractor(blocks, src):
     [J] parts (existence, text-option class) are the reviewer's (A-REVIEW)."""
     bc = _qq_bc()
     cm = _qq_cm(src)
-    opts_by_q = _qq_options_by_q(src)
+    fig_rows_by_q = _qq_options_by_q(src)               # v2.52: the FIGURE option records (not the registry counts)
     bad, checked, reviewer = [], 0, []
     rekeyed = []                                        # v2.49 (release 2026.12.08, K1)
     for b in blocks:
         q = str(b.qnum)
         rec = cm.get(q) or {}
-        labs = _label_paras(b)
-        n_opts = len(opts_by_q.get(q) or labs)
+        n_opts = len(fig_rows_by_q.get(q) or _option_rows_for(b, src))   # v2.52 P-A5: the real options
         if n_opts == 0:
             continue
         mech = rec.get('distractor_mechanisms')
@@ -5820,7 +5919,7 @@ def gate_distractor(blocks, src):
                                             rec.get('mechanism_family') or 'chemistry')
             if rr['state'] == 'FAIL':
                 bad.append(f"Q{q} record: {rr['reason']}")
-        rows = opts_by_q.get(q)
+        rows = fig_rows_by_q.get(q)
         if rows and all(k == 'STRUCTURE' for _l, k, _p in rows):
             smiles = [p for _l, _k, p in rows]
             kidx = _qq_key_index(src, q, len(smiles))
@@ -5956,7 +6055,7 @@ def gate_itemrule(blocks, src):
         if bc.item_rule_suspended(ir, rid):
             suspended.append(rid)
     for b in blocks:
-        labs = _label_paras(b)
+        labs = _option_rows_for(b, src)                  # v2.52 P-A5: the real options, never statement lines
         texts = [t for _tok, _full, t in labs]
         if not texts or not all(texts):
             continue
@@ -7666,7 +7765,7 @@ def gate_cert(src, args):
 # cert_contract before writing). Readers: gate_cert / gate_cert_late (S13-4c). A new quality_status prefix MUST be
 # added to QUALITY_STATUS_PREFIXES and CERT_OUTCOME in the same release, with a writer->reader round-trip self-test
 # naming it (CI gate CERT-CONTRACT, mock_sync_audit MS-CERT).
-AUDITOR_ID = 'audit_canonical v2.51'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
+AUDITOR_ID = 'audit_canonical v2.52'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
 CERT_SCHEMAS = (2, 3)                              # 2: v2.35-v2.43 writers (still read); 3: v2.44+
 QUALITY_STATUS_PREFIXES = ('CERTIFIED', 'UNRESOLVED', 'DISCLOSED', 'ESCALATED')
 # The certificate outcome of each stamp prefix: 'none' (no accepted finding), 'uncertified' (uncertified_items ->
@@ -14101,6 +14200,140 @@ def self_test():
         check('A-STEREODECL-agree', _lv('A-STEREODECL') == ['OK'] and 'agree' in _msg('A-STEREODECL'))
     _reset(); gate_stereodecl(_src35(figural_semantic_objects={}))
     check('A-STEREODECL-dormant', _lv('A-STEREODECL') == ['OK'] and 'dormant' in _msg('A-STEREODECL'))
+    # ---- v2.52 P-A5 (R1.3.1): statement lines are never options -------------------
+    global C_OPTION_ROWS_TRAILING
+    def _bst(d):
+        # Q1: the R1.3 bench Q8 shape — statements (A)-(D), options 1-4; Q2: options a-d with statements 1-4 as the
+        # stem points; Q3: a NAT item with statements; Q4: an ordinary text item (no extra labels)
+        d.add_paragraph('Q.1  Consider the statements about the product Y.')
+        for t in ('(A) Y is aromatic.', '(B) Y has a carbonyl group.', '(C) Treatment of Y with acid gives 1-naphthol.',
+                  '(D) Y is chiral.'):
+            d.add_paragraph(t)
+        for i, t in enumerate(('A and B only', 'B and C only', 'A and C only', 'B and D only'), 1):
+            d.add_paragraph(f'{i}.  {t}')
+        d.add_paragraph('')
+        d.add_paragraph('Q.2  Which of the following select the escape option? Choose none of these if no statement holds.')
+        for t in ('1. first point long text here', '2. second point', '3. third point', '4. none of these points'):
+            d.add_paragraph(t)
+        for l, t in zip('abcd', ('alpha', 'beta', 'gamma', 'delta')):
+            d.add_paragraph(f'({l})  {t}')
+        d.add_paragraph('')
+        d.add_paragraph('Q.3  Compute the value for the statements below.')
+        for t in ('(A) x = 1', '(B) y = 2'):
+            d.add_paragraph(t)
+        d.add_paragraph('')
+        _add_q(d, 4, opts=('the much much longer correct key option text', 'b', 'c', 'd'), stem='Pick one.')
+    _blst = parse_blocks(Document(_mini_doc(tmp, _bst)))[1]
+    _mech3 = ['alternative_pathway', 'stereoisomer_diastereomer', 'alternative_pathway']
+    _cmst = {'1': {'distractor_mechanisms': _mech3, 'mechanism_family': 'chemistry', 'correct_option': 3},
+             '4': {'correct_option': 1}}
+    def _sst(**kw):
+        return _src35(concept_map=_cmst, **kw)
+    check('P-A5-option-rows-trailing', [t for t, _f, _x in block_option_rows(_blst[0], 4)] == ['1', '2', '3', '4']
+          and len(_label_paras(_blst[0])) == 8 and block_option_count(_blst[0], 4) == 4
+          and block_option_rows(_blst[3], 4) == _label_paras(_blst[3]) and block_option_rows(_blst[0], 0) == _label_paras(_blst[0]))
+    _reset(); gate_distractor(_blst[:1], _sst())
+    _pa5_on = [f for f in ITEM_FINDINGS if f['gate'] == 'A-DISTRACTOR']
+    _cm2 = dict(_cmst, **{'1': dict(_cmst['1'], distractor_mechanisms=_mech3[:2])})
+    _reset(); gate_distractor(_blst[:1], _src35(concept_map=_cm2))
+    _pa5_two = _msg('A-DISTRACTOR')
+    C_OPTION_ROWS_TRAILING = False
+    try:
+        _reset(); gate_distractor(_blst[:1], _sst())
+        _pa5_off = _msg('A-DISTRACTOR')
+    finally:
+        C_OPTION_ROWS_TRAILING = True
+    check('P-A5-distractor-statement-item', not _pa5_on and '2 mechanisms recorded, 3 required' in _pa5_two
+          and '3 mechanisms recorded, 7 required' in _pa5_off)
+    # A-ITEMRULE reads the real options: Q4 (ordinary) unchanged, Q1's key index points into the options
+    _reset(); gate_itemrule(_blst[3:], _src35(concept_map=_cmst))
+    _ir4 = _lv('A-ITEMRULE')
+    _cm_lk = {'1': {'correct_option': 2}}
+    def _blk(d):
+        d.add_paragraph('Q.1  Consider the statements.')
+        for t in ('(A) a much longer statement text than any other line here', '(B) b', '(C) c', '(D) d'):
+            d.add_paragraph(t)
+        for i, t in enumerate(('A only', 'A, B and C together with D', 'C only', 'D only'), 1):
+            d.add_paragraph(f'{i}.  {t}')
+    _bllk = parse_blocks(Document(_mini_doc(tmp, _blk)))[1]
+    _reset(); gate_itemrule(_bllk, _src35(concept_map=_cm_lk))
+    _ir_on = _lv('A-ITEMRULE')
+    C_OPTION_ROWS_TRAILING = False
+    try:
+        _reset(); gate_itemrule(_bllk, _src35(concept_map=_cm_lk))
+        _ir_off = _lv('A-ITEMRULE')
+    finally:
+        C_OPTION_ROWS_TRAILING = True
+    check('P-A5-itemrule-real-options', _ir4 == ['FAIL'] and _ir_on == ['FAIL'] and _ir_off == ['OK'])
+    # A-OPTREF: an escape token only in a stem point (Q2) is not an escape OPTION -> FAIL (OD-4); today it passes
+    _s_ref = _src35(rules_txt='')
+    _reset(); gate_optref(_blst[1:2], _s_ref)
+    _ref_on = _lv('A-OPTREF')
+    C_OPTION_ROWS_TRAILING = False
+    try:
+        _reset(); gate_optref(_blst[1:2], _s_ref)
+        _ref_off = _lv('A-OPTREF')
+    finally:
+        C_OPTION_ROWS_TRAILING = True
+    check('P-A5-optref-real-options', _ref_on == ['FAIL'] and _ref_off == ['OK'])
+    # A-NAT-NOOPT: '(A)' statements under numeric options are not options; a same-family label still counts
+    _s_nat = _src35(nat_present=True, options_by_q={'3': 0})
+    _reset(); gate_nat(_blst[2:3], _s_nat)
+    _nat_on = _lv('A-NAT-NOOPT')
+    _reset(); gate_nat(_blst[2:3], dict(_s_nat, opt_label_fmt='A/B/C/D'))
+    _nat_same = _lv('A-NAT-NOOPT')
+    C_OPTION_ROWS_TRAILING = False
+    try:
+        _reset(); gate_nat(_blst[2:3], _s_nat)
+        _nat_off = _lv('A-NAT-NOOPT')
+    finally:
+        C_OPTION_ROWS_TRAILING = True
+    check('P-A5-nat-noopt-family', _nat_on == ['OK'] and _nat_same == ['FAIL'] and _nat_off == ['FAIL'])
+    # A-OPTDISTINCT text path: a statement equal to an option text no longer reads as a duplicate option
+    def _bdup(d):
+        d.add_paragraph('Q.1  Which is true?')
+        for t in ('(A) alpha', '(B) beta'):
+            d.add_paragraph(t)
+        for i, t in enumerate(('alpha', 'gamma', 'delta', 'epsilon'), 1):
+            d.add_paragraph(f'{i}.  {t}')
+    _bldup = parse_blocks(Document(_mini_doc(tmp, _bdup)))[1]
+    _reset(); gate_optdistinct(_bldup, _src35(figural_semantic_objects={}))
+    _od_on = _lv('A-OPTDISTINCT')
+    C_OPTION_ROWS_TRAILING = False
+    try:
+        _reset(); gate_optdistinct(_bldup, _src35(figural_semantic_objects={}))
+        _od_off = _lv('A-OPTDISTINCT')
+    finally:
+        C_OPTION_ROWS_TRAILING = True
+    check('P-A5-optdistinct-text-real-options', _od_on == ['OK'] and _od_off == ['FAIL'])
+    # ---- v2.52 C2 / C3 (R1.3.1) ---------------------------------------------------
+    global C_ESCALATION_WORDING
+    _cm_c2 = {'1': {'quality_status': 'ESCALATED(A-DISTRACTOR)', 'key_votes': {'rule': 'BC1'}}}
+    _bs_c2 = {'bv': {'prereview_log': {'1': {'3': [{'try': 1, 'gaps': ['A-DISTRACTOR: Q1 record: 3 recorded, 7 required']},
+                                                 {'try': 2, 'gaps': ['A-DISTRACTOR: x']}]}}},
+              'bv_history': {'1': {'prereview_log': {'1': {'0': [{'try': 1, 'gaps': ['A-DISTRACTOR: y', 'G-OTHER: z']}]}}}}}
+    _seen_c2 = prereview_seen_from_state(_bs_c2)
+    def _c2(seen):
+        _reset()
+        _item('A-DISTRACTOR', '1', 'A-DISTRACTOR: Q1 record', 'VOID_ITEM')
+        _fail('A-DISTRACTOR', 'ITEM DEFECT on Q1')
+        _lb_reconcile_disclosed(dict({'concept_map': _cm_c2, 'registry': {}}, **({'prereview_seen': seen} if seen else {})))
+        return _msg('A-DISTRACTOR')
+    _m_seen, _m_none = _c2(_seen_c2), _c2(None)
+    C_ESCALATION_WORDING = False
+    try:
+        _m_off = _c2(_seen_c2)
+    finally:
+        C_ESCALATION_WORDING = True
+    check('C2-escalation-seen-in-prereview', _seen_c2 == {'1': {'A-DISTRACTOR': 3, 'G-OTHER': 1}}
+          and 'seen in batch pre-review 3 time(s)' in _m_seen and 'ESCALATED' in _m_seen
+          and 'first seen at Final Assembly' in _m_none and 'first seen at Final Assembly' in _m_off)
+    _reg_c3 = {'stem_texts': [], 'papers_completed': ['SUBJ:X:01'], 'series_registry': {'papers': ['SUBJ:X:01']}}
+    _reset(); gate_dup(_blst, dict(_src35(), registry=_reg_c3, total_questions=4))
+    _c3_on = (_lv('A-DUP'), _msg('A-DUP'))
+    _reset(); gate_dup(_blst, dict(_src35(), registry=dict(_reg_c3, series_registry={'papers': []}), total_questions=4))
+    _c3_gap = _lv('A-DUP')
+    check('C3-dedup-by-series-registry', _c3_on[0] == ['OK'] and 'series registry' in _c3_on[1] and _c3_gap == ['WARN'])
     # ---- A-ITEMRULE (G07) ---------------------------------------------------------
     _reset(); gate_itemrule(_bl35, _src35(concept_map={'2': {'correct_option': 1}}))
     check('A-ITEMRULE-q33-longest-key-fail', _lv('A-ITEMRULE') == ['FAIL'] and _items('A-ITEMRULE') == ['2'] and 'LONGEST_KEY' in _msg('A-ITEMRULE'))

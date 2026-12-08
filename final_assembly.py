@@ -18,6 +18,17 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.37.0 — releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2 (GAP-2026-12-07-R1.3.1-PLAN rev 2, GAP-2026-12-07-R1.3.2-
+      PLAN rev 2). B3: NEW C_PREREVIEW_SKIP_COMPOSITION, BC_PREREVIEW_COMPOSITION_GATES (bc.NF_DISCLOSE_GATES minus
+      A-INTRADUP / A-KEYLEAK) — bc_prereview_gaps never sends back a paper-composition gate no rewrite of the
+      question can fix (A-AXIS2, A-CLASSMIX, A-SUBJBAND, A-SHAPEMIX; A-OPTPART / A-ALLOC / A-INTRADUP / A-KEYLEAK stay gaps). B4: NEW C_UNASK_UNDISPATCHED,
+      _bv_unask, job field ask_sha_prev — a round written, never started, whose question changed is un-asked (no _switch
+      singles). B5: NEW bv_figure_texts — the figures' printed text reaches bc_apply. B6.4: NEW C_PRECHECK_LOG,
+      bv.precheck_log (kept in bv_history). R2-2: NEW C_WAVE_WIDE, bv_wave_size, bv_wide_caps, WAVE_SPLIT_MIN_QS,
+      BV_WAVE_FILE — a wider review wave only after `bootstrap.py --wide-waves on` in this run and only where the wave cap
+      forced a job above review_qs_per_job. R2-3: packets through bc.r3_rank_text_table when bc.C_RANK_TEXT_TABLE (off).
+      _r131_fa_self_test, _r132_fa_self_test. No new stop; bounded.
+
     v1.36.0 — GAP-2026-12-05-R1.2-PLAN rev 2 (release 2026.12.14 R1.2). F-S3: NEW BV_UNDISPATCHED_MAX (4),
       bv_dispatch_seen, bv.written_at / bv.a2_calls — a round the orchestrator never started (no jobs_start in the
       timing log since it was written) is handed out again WITHOUT spending BV_REPRINT_MAX, at most 4 times, then
@@ -2358,6 +2369,134 @@ BV_A2_CALLS_KEEP = 50                # R1.2 F-S3: STEP A2 calls kept in batch_st
 BV_TIMING_FILE = 'fw_run_timing.json'   # = bootstrap.TIMING_FILE (bootstrap --timing-log writes it in the home folder)
 
 
+C_UNASK_UNDISPATCHED = True          # R1.3.1 B4: a moot round that was never started is un-asked (False = 2026.12.15)
+
+
+def _bv_unask(st, jobs):
+    """R1.3.1 B4 — withdraw the asks of a moot, never-started round: each (q, role) of each job's reasons is un-counted
+    in st['asked'] (floor 0) and its ask_sha is put back to the value it had before the ask (job 'ask_sha_prev'; a job
+    written before release 2026.12.16 has none: the counts alone are withdrawn). The jobs are marked dispatched False /
+    moot True (kept in jobs_log). The round counter is untouched, so BV_MAX_ROUNDS still bounds the batch. Never raises."""
+    try:
+        asked = st.setdefault('asked', {})
+        shas = st.setdefault('ask_sha', {})
+        for j in jobs or []:
+            if not isinstance(j, dict):
+                continue
+            prev = j.get('ask_sha_prev') if isinstance(j.get('ask_sha_prev'), dict) else None
+            for q, roles in (j.get('reasons') or {}).items():
+                for role in (roles or {}):
+                    aq = asked.setdefault(str(q), {})
+                    aq[role] = max(0, int(aq.get(role) or 0) - 1)
+                    if prev is not None and role in (prev.get(str(q)) or {}):
+                        pv = prev[str(q)][role]
+                        if pv is None:
+                            (shas.get(str(q)) or {}).pop(role, None)
+                        else:
+                            shas.setdefault(str(q), {})[role] = pv
+            j['dispatched'], j['moot'] = False, True
+    except Exception:                                   # noqa: BLE001 — never a stop; today's rule then applies
+        pass
+
+
+def bv_figure_texts(home, exam):
+    """R1.3.1 B5 — {q: [str]}: every reagent / condition line and text string a question's figures print, from
+    <home>/<EXAM>_fig_manifest.json questions[q].semantic_objects (descriptor reagent_lines / texts — the same source
+    _validated_semantic_objects reads). {} when there is no manifest or bc.C_ASSUME_FIGURE_TEXT is off. Never raises."""
+    import json as _js, os as _os
+    out = {}
+    try:
+        if not getattr(bc, 'C_ASSUME_FIGURE_TEXT', False):
+            return out
+        p = _os.path.join(home, f'{exam}_fig_manifest.json')
+        if not _os.path.isfile(p):
+            return out
+        qs = (_js.load(open(p, encoding='utf-8')) or {}).get('questions') or {}
+        for q, v in qs.items() if isinstance(qs, dict) else []:
+            got = []
+            for o in ((v or {}).get('semantic_objects') or []) if isinstance(v, dict) else []:
+                if not isinstance(o, dict):
+                    continue
+                d = o.get('descriptor') if isinstance(o.get('descriptor'), dict) else {}
+                for k in ('reagent_lines', 'texts'):
+                    for src in (d.get(k), o.get(k)):
+                        if isinstance(src, str) and src.strip():
+                            got.append(src)
+                        elif isinstance(src, list):
+                            got += [x for x in src if isinstance(x, str) and x.strip()]
+            if got:
+                out[str(q)] = got[:200]
+    except Exception:                                   # noqa: BLE001
+        return {}
+    return out
+
+
+# release 2026.12.17 R1.3.2 R2-2 (GAP-2026-12-07-R1.3.2-PLAN rev 2) — a WIDER review wave, OFF unless the run turns it
+# on (bootstrap --wide-waves on, written after this run's run_start: <home>/fw_wave.json). With one adjudicator in a
+# round, bv_round_job_caps(6, 1) gives each reviewer ONE job, so the R1.3 bench's b1/r3 and b2/r3 put 8 questions in each
+# job (waves of 4.9 / 4.1 min) while 2 slots idled. A wave of parallel_jobs_try (8) is used only where the wave cap forced
+# a reviewer job above review_qs_per_job and the wider wave makes the largest job smaller (bench: 8 -> 5 + 3; every
+# other round unchanged, since the chunker keeps today's job size whenever it fits); a refused wave steps down by one
+# (bootstrap --wave-refused), never below parallel_jobs_max. Every question is still seen by three distinct reviewers
+# with the same packet, brief and rule. C_WAVE_WIDE False = release 2026.12.16 (the file is never read).
+C_WAVE_WIDE = True
+WAVE_SPLIT_MIN_QS = 4
+BV_WAVE_FILE = 'fw_wave.json'
+
+
+def bv_wave_size(home):
+    """The wave this run may use: parallel_jobs_max, or — only when <home>/fw_wave.json was written ON after this run's
+    run_start — min(parallel_jobs_try, its recorded size), never below parallel_jobs_max. Never raises."""
+    import json as _js, os as _os
+    pmax = int(bv_budget_value('parallel_jobs_max', 6) or 6)
+    try:
+        if not C_WAVE_WIDE:
+            return pmax
+        rec = _js.load(open(_os.path.join(home, BV_WAVE_FILE), encoding='utf-8'))
+        if not (isinstance(rec, dict) and rec.get('enabled') is True and rec.get('t')):
+            return pmax
+        ev = (_js.load(open(_os.path.join(home, BV_TIMING_FILE), encoding='utf-8')) or {}).get('events') or []
+        rs = [str(e.get('t') or '') for e in ev if isinstance(e, dict) and e.get('event') == 'run_start']
+        if not rs or str(rec['t']) < max(rs):
+            return pmax                                 # written before this run: not this run's choice
+        try_ = int(bv_budget_value('parallel_jobs_try', pmax) or pmax)
+        size = int(rec.get('size') or try_)
+        return max(pmax, min(try_, size))
+    except Exception:                                   # noqa: BLE001
+        return pmax
+
+
+def bv_wide_caps(needs, entries, qs_per_job, n_adj, home, base_caps):
+    """R2-2 — reviewer jobs per reviewer for this round: base_caps (today's), or the caps of the wider wave when today's
+    caps forced a reviewer job above qs_per_job and the wider wave makes the largest job smaller. Never raises."""
+    try:
+        w = bv_wave_size(home)
+        pmax = int(bv_budget_value('parallel_jobs_max', 6) or 6)
+        if w <= pmax:
+            return base_caps
+        cand = bc.bv_round_job_caps(w, n_adj)
+        if cand <= base_caps:
+            return base_caps
+        nd = {str(q): v for q, v in (needs or {}).items()} if isinstance(needs, dict) else {}
+
+        def _largest(cap):
+            big = 0
+            for k in range(1, bc.BV_REVIEWERS + 1):
+                qk = [q for q in sorted(nd, key=lambda x: bc._qf_int(x, 0))
+                      if any(str(r).endswith(f'_{k}') for r in (nd.get(q) or []))]
+                for ch in bc.bv_job_chunks_n(qk, entries, qs_per_job, cap):
+                    big = max(big, len(ch))
+            return big
+        lb, lc = _largest(base_caps), _largest(cand)
+        # only where the WAVE CAP, not the job size, made a job big: today's caps forced a job above qs_per_job
+        # (review_qs_per_job) and the wider wave makes the largest job smaller
+        if lb > max(int(qs_per_job or 0), WAVE_SPLIT_MIN_QS - 1) and lc < lb:
+            return cand
+        return base_caps
+    except Exception:                                   # noqa: BLE001
+        return base_caps
+
+
 def bv_dispatch_seen(home, since):
     """R1.2 F-S3 — True when the run's timing log (<home>/fw_run_timing.json, bootstrap --timing-log) holds a
     'jobs_start' event at or after `since` (the round's written_at, same UTC ISO format); False when it holds none
@@ -2426,6 +2565,8 @@ def bv_gate_context(bs, home, q, entry, manifest=None, figure_plan=None, granted
                                  e.get('subtopic_id'))}
 
 
+C_PRECHECK_LOG = True                # R1.3.1 B6.4 (GAP-2026-12-07-R1.3.1-PLAN rev 2): each pre-check run's gaps are kept in
+                                     # bv.precheck_log[q][rung] (the R1.3 bench: counts reached 2 on 7 questions, no why)
 C_PRECHECK_TRIES = 2                 # R1.2 F-S4 (GAP-2026-12-05-R1.2-PLAN rev 2): author-side pre-checks per question per
 #                                     rung that print the gaps; after that the question goes on as it is (STEP B / A2 gate it)
 
@@ -2495,6 +2636,13 @@ def bv_precheck(exam, n, q, home='/home/claude', manifest=None, echo=True):
                 seen.add(str(g))
                 uniq.append(str(g)[:300])
         out['gaps'] = uniq
+        if C_PRECHECK_LOG:
+            try:                                        # R1.3.1 B6.4: measurement only; nothing reads it to decide
+                st.setdefault('precheck_log', {}).setdefault(str(q), {}).setdefault(rk, []).append(
+                    {'run': run, 'gaps': [g[:200] for g in uniq[:20]]})
+                _js.dump(bs, open(bsp, 'w', encoding='utf-8'), indent=2)
+            except Exception:                           # noqa: BLE001
+                pass
         if uniq:
             _say(f"PRECHECK Q{q} (run {run} of {C_PRECHECK_TRIES}): fix before writing the next question —")
             for g in uniq:
@@ -2753,6 +2901,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
     _tgt_bv = {str(k): v for k, v in (_bs_bv.get('difficulty_plan_target') or _bs_bv.get('difficulty_plan') or {}).items()}
     _ru_bv = ruler or {}
     _man_bv = manifest or {}
+    _figtxt_bv = bv_figure_texts(home, exam)            # R1.3.1 B5: the figures' own printed text, read once per step
     _bank_bv = bank or {}
     # release 2026.11.24 — the per-question gate context: the paper's figure plan (FG-1 / FG-5, written by Create S3;
     # built here from the blueprint when absent), the exam's measured ask form (D1) and the planned statement counts
@@ -2778,7 +2927,8 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 _bs_bv.setdefault('bv_history', {})[str(_st_bv.get('batch'))] = json.loads(json.dumps(
                     {k: _st_bv.get(k) for k in ('prereview', 'prereview_fig', 'prereview_log', 'selfcount', 'asked',
                                                 'ask_sha', 'packet_missing', 'jobs', 'jobs_log', 'ask_reasons', 'timing',
-                                                'round', 'floor_advice', 'render_missing') if k in _st_bv}, default=str))
+                                                'round', 'floor_advice', 'render_missing')
+                                     + (('precheck_log',) if C_PRECHECK_LOG else ()) if k in _st_bv}, default=str))
             except Exception as _tle:                   # noqa: BLE001
                 _say(f"TELEMETRY: bv_history not recorded ({type(_tle).__name__})")
         _st_bv.clear()
@@ -2856,6 +3006,18 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                     'pending': [], 'lines': _lines, 'reprint': _rn + 1}
         _say(f"STEP A2: {len(_out_jobs)} job(s) still without a returned line after {BV_REPRINT_MAX} reprints — "
              f"asked again as no_result")
+    # R1.3.1 B4 (GAP-2026-12-07-R1.3.1-PLAN rev 2, D3): a round written but NEVER started (no jobs_start since it was
+    # written) whose questions changed meanwhile is moot — its asks are withdrawn, so the next round asks with the real
+    # reasons (grouped adjudicators, no '_switch' singles). The R1.3 bench's b1/r4 -> r5 cost 87,812 tokens of singles
+    # against 43,220 for the same 7 questions grouped. A started round, or no timing log, keeps today's no_result rule.
+    if C_UNASK_UNDISPATCHED and _out_jobs and not (
+            all(os.path.isdir(j['dir']) for j in _out_jobs)
+            and all(_unchanged(_q) for j in _out_jobs for _q in (j.get('qs') or [j.get('q')]) if _q is not None)) \
+            and bv_dispatch_seen(home, _st_bv.get('written_at')) is False:
+        _bv_unask(_st_bv, _out_jobs)
+        _say(f"STEP A2 (job round {_st_bv.get('round')}): this round's {len(_out_jobs)} job(s) were written but never "
+             f"started and a question changed since — the round is moot: its asks are withdrawn (none re-asked as "
+             f"no_result)")
     _st_bv.pop('reprint', None)
     # 1. COLLECT every outstanding job whose fresh sub-agent returned DONE
     _res_bv = {}
@@ -2994,7 +3156,8 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
         _rr = bc.bc_apply(_e, _tgt_bv.get(_q), _labs_bv, _ru_bv, _ans_bv.get(_q), str(_e.get('qtype') or 'mcq'), _tol,
                           results=_res_bv.get(_q) or {}, findings=_fnd_bv.get(_q), vision_compare=_vcmp_bv,
                           figure_proof=_vprf_bv, asked=_asked_all.get(_q), max_asks=_mx, rounds_left=_left,
-                          figure_intrinsic=_fi, family_engine=_fe, terminal=_term)
+                          figure_intrinsic=_fi, family_engine=_fe, terminal=_term,
+                          **({'figure_texts': _figtxt_bv.get(str(_q))} if _figtxt_bv.get(str(_q)) else {}))
         if _sj_tmp is not None:
             _e.pop('subject', None)
             if isinstance(_rr, dict) and isinstance(_rr.get('entry'), dict) and _rr['entry'].get('subject') == _sj_tmp:
@@ -3219,7 +3382,15 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
             return 'no_result'
         return 'other'
 
+    _ask_prev = {}                                       # R1.3.1 B4: ask_sha before this round's asks (per q, role)
+
     def _note_ask(_qr, _role):
+        if C_UNASK_UNDISPATCHED:
+            try:
+                _ask_prev.setdefault(str(_qr), {}).setdefault(
+                    _role, ((_st_bv.get('ask_sha') or {}).get(_qr) or {}).get(_role))
+            except Exception:                           # noqa: BLE001
+                pass
         try:                                                # R0.5a T3 / T5: the text an ask was bound to
             _st_bv.setdefault('ask_sha', {}).setdefault(_qr, {})[_role] = ((_st_bv.get('items') or {}).get(_qr) or {}).get('content_sha')
         except Exception as _tle:                           # noqa: BLE001
@@ -3281,6 +3452,8 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
         _qpj = bv_review_qs_per_job(home)
         # v1.23 (P1): the round's reviewer jobs + adjudicator jobs fit in ONE wave of parallel_jobs_max
         _mjr = bc.bv_round_job_caps(bv_budget_value('parallel_jobs_max', 6), len(_adj_single) + len(_adj_groups))   # R1 S-2: jobs
+        if C_WAVE_WIDE:                                 # R1.3.2 R2-2: a wider wave only where the wave cap made a job big (bv_wide_caps)
+            _mjr = bv_wide_caps(_needs_bv, _cm_bv, _qpj, len(_adj_single) + len(_adj_groups), home, _mjr)
         for _jb in bc.bv_reviewer_jobs(_needs_bv, _cm_bv, _anc_bv, _labs_bv, _bg_bv, qs_per_job=_qpj,
                                        max_jobs_per_reviewer=_mjr):
             _kk0 = _jb['role'].rsplit('_', 1)[-1]
@@ -3295,6 +3468,12 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 _jb['brief'] = (bc.BV_BRIEF_REVIEWER_R3_FIG if bc.bv_brief_needs_fig(
                     {str(_q5): _cm_bv.get(_q5) for _q5 in _jb['qs']}, {str(_q5): bv_fig_specs_of(home, _q5) for _q5 in _jb['qs']},
                     _bs_bv.get('math_typeset'), _man_bv) else bc.BV_BRIEF_REVIEWER_R3)
+                if getattr(bc, 'C_RANK_TEXT_TABLE', False):    # R1.3.2 R2-3 (built off; R1.4 A/B)
+                    _jb['packet'] = bc.r3_rank_text_table(_jb['packet'])
+                    if 'rank_texts' in _jb['packet']:
+                        _jb['brief'] = _jb['brief'].replace('real past questions of this exam under labels A, B, C …',
+                                                            'real past questions of this exam under labels A, B, C …'
+                                                            + bc.RANK_TEXT_TABLE_NOTE, 1)
             _why = {_q3: {_rl: _ask_reason(_q3, _rl) for _rl in (_needs_bv.get(_q3) or []) if _rl.endswith('_' + _kk0)}
                     for _q3 in _jb['qs']}
             _reask = any(_w == 'no_result' for _wq in _why.values() for _w in _wq.values())   # R0.5a T3
@@ -3406,6 +3585,10 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                    if isinstance(_j, dict) and str(_j.get('dir')) not in _jl_dirs)
     except Exception as _tle:                           # noqa: BLE001
         _say(f"TELEMETRY: jobs_log not recorded ({type(_tle).__name__})")
+    if C_UNASK_UNDISPATCHED:                            # R1.3.1 B4: what each ask replaced, for a later un-ask
+        for _nj in _new_jobs:
+            _nj['ask_sha_prev'] = {str(_q): {_r: (_ask_prev.get(str(_q)) or {}).get(_r) for _r in (_rs or {})}
+                                   for _q, _rs in (_nj.get('reasons') or {}).items()}
     _st_bv['jobs'] = _new_jobs
     if _new_jobs:                                       # R1.2 F-S3: when this round's jobs were written (dispatch check)
         _st_bv['written_at'] = _time_bv.strftime('%Y-%m-%dT%H:%M:%SZ', _time_bv.gmtime())
@@ -3739,6 +3922,17 @@ BC_PREREVIEW_AMBER_GATES = ('A-FIGLABELPX', 'A-FIGLABEL', 'A-FIGLABELRASTER', 'A
                             'A-OPTDISTINCT')
 
 
+# R1.3.1 B3 (GAP-2026-12-07-R1.3.1-PLAN rev 2; R1.3 plan T2 = R1.2.1 A2): the pre-review no longer sends a question back
+# for a PAPER-COMPOSITION gate that no rewrite of that one question can fix (the R1.3 bench: 5 tries on A-SHAPEMIX alone;
+# each item's own planned shape stays G-SHAPEPLAN's, unchanged). Disclosed at Final Assembly as today (bc.NF_DISCLOSE_GATES).
+# Review 2026-12-07: an EXPLICIT list, never derived — A-OPTPART ("one part of Qn identifies the key — regenerate
+# distractors") and A-ALLOC (re-tag / re-author to the allocated subtopic) name a fix of THAT question, which bears on its
+# difficulty and correctness, so they stay gaps with A-INTRADUP and A-KEYLEAK; a gate added later is a gap until listed.
+C_PREREVIEW_SKIP_COMPOSITION = True
+BC_PREREVIEW_COMPOSITION_GATES = tuple(g for g in ('A-AXIS2', 'A-CLASSMIX', 'A-SUBJBAND', 'A-SHAPEMIX')
+                                       if g in bc.NF_DISCLOSE_GATES)
+
+
 def bc_prereview_gaps(entry, q, findings_doc=None, block_reading=None, fig_ctx=None):
     """v1.24 (GAP-2026-11-15-RUN-ANALYSIS D1-D3) — what must be fixed in question q BEFORE its reviewers are paid:
     (1) an organic structure figure whose proof fails identity / gates (computed by bc_figure_with_layout — the
@@ -3790,6 +3984,8 @@ def bc_prereview_gaps(entry, q, findings_doc=None, block_reading=None, fig_ctx=N
     doc = findings_doc if isinstance(findings_doc, dict) else {}
     for r in (doc.get('item_findings') or []):
         if isinstance(r, dict) and str(r.get('q')) == str(q):
+            if C_PREREVIEW_SKIP_COMPOSITION and r.get('gate') in BC_PREREVIEW_COMPOSITION_GATES:
+                continue                                # R1.3.1 B3: a paper-composition gate is disclosed, never re-authored
             out.append(f"{r.get('gate')}: {str(r.get('finding'))[:200]}")
     for r in (doc.get('amber_findings') or []):
         if isinstance(r, dict) and str(r.get('q')) == str(q) and r.get('gate') in BC_PREREVIEW_AMBER_GATES:
@@ -4784,6 +4980,166 @@ def _r12_fa_self_test(check):
               and _rp15['band_changes'] and all(v[1] == 'Hard' for v in _rp15['band_changes'].values()))
     check('r12_od15_never_raises', od15_rerank_jobs('ZZ', 9, home='/nonexistent', echo=False)['jobs'] == []
           and od15_rerank_report('ZZ', 9, home='/nonexistent', echo=False)['verdict'] == 'not measurable')
+
+
+def _r131_fa_self_test(check):
+    """Release 2026.12.16 R1.3.1 (GAP-2026-12-07-R1.3.1-PLAN rev 2) — B3: the pre-review sends back no paper-composition
+    gate; B4: a round written, never started, whose question changed is un-asked (no _switch); B6.4: every pre-check run's
+    gaps are logged."""
+    import tempfile as _tf, os as _os, json as _js
+    global C_UNASK_UNDISPATCHED, C_PREREVIEW_SKIP_COMPOSITION, C_PRECHECK_LOG
+    L = ['Easy', 'Medium', 'Hard']
+    # ── B3 ──
+    _fd = {'item_findings': [{'q': '1', 'gate': 'A-SHAPEMIX', 'finding': 'shape mix off plan'},
+                             {'q': '1', 'gate': 'A-OPTDISTINCT', 'finding': 'two options read the same'},
+                             {'q': '2', 'gate': 'A-INTRADUP', 'finding': 'repeats Q5'},
+                             {'q': '3', 'gate': 'A-SHAPEMIX', 'finding': 'shape mix off plan'}]}
+    _g1, _g2, _g3 = (bc_prereview_gaps({}, q, _fd) for q in ('1', '2', '3'))
+    C_PREREVIEW_SKIP_COMPOSITION = False
+    _g3_off = bc_prereview_gaps({}, '3', _fd)
+    C_PREREVIEW_SKIP_COMPOSITION = True
+    check('r131_b3_composition_gates_not_sent_back',
+          _g1 == ['A-OPTDISTINCT: two options read the same'] and _g2 == ['A-INTRADUP: repeats Q5'] and _g3 == []
+          and _g3_off == ['A-SHAPEMIX: shape mix off plan']
+          and BC_PREREVIEW_COMPOSITION_GATES == ('A-AXIS2', 'A-CLASSMIX', 'A-SUBJBAND', 'A-SHAPEMIX')
+          and bc_prereview_gaps({}, '4', {'item_findings': [
+              {'q': '4', 'gate': 'A-OPTPART', 'finding': 'one part of Q4 identifies the key'},
+              {'q': '4', 'gate': 'A-ALLOC', 'finding': 'Q4 sits on an over-filled subtopic'}]})
+          == ['A-OPTPART: one part of Q4 identifies the key', 'A-ALLOC: Q4 sits on an over-filled subtopic'])
+
+    # ── B4 ──
+    def _setup(_h, n=3):
+        _cm = {str(i): {'stem_text': f'Compute the yield of reaction number {i} in the scheme here',
+                        'option_texts': ['1', '2', '3', '4'], 'subtopic_id': f'A.b{i}', 'qtype': 'mcq'}
+               for i in range(1, n + 1)}
+        _js.dump({'concept_map': _cm, 'answers': {q: 1 for q in _cm}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': n}], 'current_batch': 1, 'difficulty_labels': L,
+                  'difficulty_plan_target': {q: 'Medium' for q in _cm}}, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+
+    def _bv(_h):
+        return _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']
+
+    def _change_q2(_h):
+        _kp = _os.path.join(_h, 'EX_M1_answer_key.json')
+        _kd = _js.load(open(_kp))
+        _kd['concept_map']['2']['stem_text'] = 'A different question about the yield of the second scheme now'
+        _js.dump(_kd, open(_kp, 'w'))
+
+    def _run(on, dispatched):
+        global C_UNASK_UNDISPATCHED
+        C_UNASK_UNDISPATCHED = on
+        try:
+            with _tf.TemporaryDirectory() as _h:
+                _setup(_h)
+                _js.dump({'events': []}, open(_os.path.join(_h, BV_TIMING_FILE), 'w'))
+                _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+                _b1 = _bv(_h)
+                if dispatched:
+                    _js.dump({'events': [{'t': _b1['written_at'], 'event': 'jobs_start'}]},
+                             open(_os.path.join(_h, BV_TIMING_FILE), 'w'))
+                _change_q2(_h)
+                _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+                _b2 = _bv(_h)
+                return _r1, _b1, _r2, _b2
+        finally:
+            C_UNASK_UNDISPATCHED = True
+    _r1, _b1, _r2, _b2 = _run(True, False)
+    _why2 = sorted({w for j in _b2['jobs'] for rq in (j.get('reasons') or {}).values() for w in rq.values()})
+    _moot = [j for j in _b2.get('jobs_log') or [] if j.get('moot')]
+    _o1, _ob1, _o2, _ob2 = _run(False, False)
+    _d1, _db1, _d2, _db2 = _run(True, True)
+    check('r131_b4_moot_undispatched_round_unasked',
+          _r1['status'] == 'jobs_out' and _r2['status'] == 'jobs_out' and _b2['round'] == _b1['round'] + 1
+          and not any(j['dir'].endswith('_switch') for j in _b2['jobs']) and _why2 == ['first']
+          and len(_moot) == len(_b1['jobs']) and all(j.get('dispatched') is False for j in _moot)
+          and all(isinstance(j.get('ask_sha_prev'), dict) for j in _b1['jobs'])
+          and any('the round is moot' in x for x in _r2['lines']))
+    check('r131_b4_switch_off_and_dispatched_round_are_todays_rule',
+          any(j['dir'].endswith('_switch') for j in _ob2['jobs']) and 'ask_sha_prev' not in _ob1['jobs'][0]
+          and any(j['dir'].endswith('_switch') for j in _db2['jobs']))
+    _st = {'asked': {'1': {'grader_1': 2}}, 'ask_sha': {'1': {'grader_1': 'new'}}}
+    _bv_unask(_st, [{'reasons': {'1': {'grader_1': 'new_content'}}, 'ask_sha_prev': {'1': {'grader_1': 'old'}}},
+                    {'reasons': {'9': {'solver_1': 'first'}}, 'ask_sha_prev': {'9': {'solver_1': None}}}, 'junk'])
+    check('r131_b4_unask_counts_and_shas', _st['asked'] == {'1': {'grader_1': 1}, '9': {'solver_1': 0}}
+          and _st['ask_sha'] == {'1': {'grader_1': 'old'}})
+    # ── B6.4 ──
+    with _tf.TemporaryDirectory() as _h:
+        _setup(_h, 2)
+        _kp = _os.path.join(_h, 'EX_M1_answer_key.json')
+        _kd = _js.load(open(_kp))
+        _kd['concept_map']['1'].update(stem_text='Match List-I with List-II and choose the correct code')
+        _js.dump(_kd, open(_kp, 'w'))
+        bv_precheck('EX', 1, 1, home=_h, echo=False)
+        bv_precheck('EX', 1, 2, home=_h, echo=False)
+        _pl = _bv(_h).get('precheck_log') or {}
+        C_PRECHECK_LOG = False
+        try:
+            bv_precheck('EX', 1, 1, home=_h, echo=False)
+            _pl_off = _bv(_h).get('precheck_log') or {}
+        finally:
+            C_PRECHECK_LOG = True
+        check('r131_b64_precheck_gaps_logged', any('list_columns' in g for g in _pl['1']['0'][0]['gaps'])
+              and _pl['1']['0'][0]['run'] == 1 and _pl['2']['0'][0]['gaps'] == []
+              and len(_pl_off['1']['0']) == 1)
+
+
+def _r132_fa_self_test(check):
+    """Release 2026.12.17 R1.3.2 (GAP-2026-12-07-R1.3.2-PLAN rev 2) — R2-2: a wider wave only after --wide-waves on in
+    THIS run, and only for a round whose wave cap forced a job above review_qs_per_job (the R1.3 bench's 8-question
+    rounds b1/r3 and b2/r3; every other bench round unchanged);
+    R2-3: the shared text table is lossless and hides no item."""
+    import tempfile as _tf, os as _os, json as _js
+    global C_WAVE_WIDE
+
+    def _needs(nq):
+        return {str(i): [f'grader_{k}' for k in (1, 2, 3)] + [f'solver_{k}' for k in (1, 2)] for i in range(1, nq + 1)}
+    _cm = {str(i): {'stem_text': 'x'} for i in range(1, 13)}
+    with _tf.TemporaryDirectory() as _h:
+        def _wave(on, t_rec='2026-12-07T06:00:00Z', t_run='2026-12-07T05:52:27Z'):
+            _js.dump({'events': [{'t': t_run, 'event': 'run_start'}]}, open(_os.path.join(_h, BV_TIMING_FILE), 'w'))
+            if on is None:
+                if _os.path.exists(_os.path.join(_h, BV_WAVE_FILE)):
+                    _os.remove(_os.path.join(_h, BV_WAVE_FILE))
+            else:
+                _js.dump({'enabled': on, 'size': 8, 't': t_rec}, open(_os.path.join(_h, BV_WAVE_FILE), 'w'))
+
+        def _caps(nq, n_adj):
+            base = bc.bv_round_job_caps(6, n_adj)
+            return bv_wide_caps(_needs(nq), _cm, 5, n_adj, _h, base)
+        # the bench rounds: (questions per reviewer, adjudicator jobs) -> widened?
+        _shapes = {'b1r3': (8, 1), 'b2r3': (8, 1), 'b2r4': (4, 2), 'b1r6': (3, 1), 'b1r2': (3, 2), 'b2r2': (2, 3),
+                   'b1r1': (10, 0), 'b2r1': (12, 0)}
+        _wave(True)
+        _on = {k: _caps(*v) for k, v in _shapes.items()}
+        _wave(None)
+        _none = {k: _caps(*v) for k, v in _shapes.items()}
+        _wave(True, t_rec='2026-12-07T05:00:00Z')                       # written before this run_start
+        _stale = _caps(8, 1)
+        _wave(False)
+        _off = _caps(8, 1)
+        _wave(True)
+        C_WAVE_WIDE = False
+        try:
+            _master_off = _caps(8, 1)
+        finally:
+            C_WAVE_WIDE = True
+        check('r132_r22_wide_wave_only_where_the_wave_cap_made_a_job_big',
+              _on == {'b1r3': 2, 'b2r3': 2, 'b2r4': 1, 'b1r6': 1, 'b1r2': 1, 'b2r2': 1, 'b1r1': 2, 'b2r1': 2}
+              and _none == {'b1r3': 1, 'b2r3': 1, 'b2r4': 1, 'b1r6': 1, 'b1r2': 1, 'b2r2': 1, 'b1r1': 2, 'b2r1': 2}
+              and _stale == 1 and _off == 1 and _master_off == 1 and bv_wave_size('/nonexistent') == 6)
+    # R2-3
+    _pk = {'items': [{'q': '1', 'rank_items': [{'label': 'A', 'text': 'past P'}, {'label': 'B', 'text': 'new Q1'},
+                                               {'label': 'C', 'text': 'past R'}]},
+                     {'q': '2', 'rank_items': [{'label': 'A', 'text': 'past R'}, {'label': 'B', 'text': 'past P'},
+                                               {'label': 'C', 'text': 'new Q2'}]},
+                     {'q': '3', 'task': 'count'}], 'labels': ['Easy']}
+    _tb = bc.r3_rank_text_table(_pk)
+    _back = bc.r3_rank_text_resolve(_tb)
+    check('r132_r23_text_table_lossless_and_blind',
+          _back == _pk and len(_tb['rank_texts']) == 4 and all('text' not in x for it in _tb['items'][:2]
+                                                               for x in it['rank_items'])
+          and all('ref' in x for it in _tb['items'][:2] for x in it['rank_items'])
+          and bc.C_RANK_TEXT_TABLE is False and bc.r3_rank_text_table({'items': [{'q': '3'}]}) == {'items': [{'q': '3'}]})
 
 
 def _r1_fa_self_test(check):
@@ -7688,6 +8044,8 @@ def self_test():
     _r1_fa_self_test(check)                  # release 2026.12.12 R1 S-2 (GAP-2026-12-03-R1-PLAN rev 7)
     _r11_fa_self_test(check)                 # release 2026.12.13 R1.1 fix 3 (GAP-2026-12-04-R1.1-PLAN)
     _r12_fa_self_test(check)                 # release 2026.12.14 R1.2 F-S3 / F-S4 (GAP-2026-12-05-R1.2-PLAN rev 2)
+    _r131_fa_self_test(check)                # release 2026.12.16 R1.3.1 B3 / B4 / B6.4 (GAP-2026-12-07-R1.3.1-PLAN rev 2)
+    _r132_fa_self_test(check)                # release 2026.12.17 R1.3.2 R2-2 / R2-3 (GAP-2026-12-07-R1.3.2-PLAN rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))

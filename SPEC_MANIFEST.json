@@ -37,10 +37,10 @@
     },
     "Framework_MockTestCreate.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
-      "lines": 15888,
-      "sha256": "3e3664a49f4fcbcf2acef444423ca6fcac67e31398c69308b3e75f5903468404",
-      "size_bytes": 1123481,
-      "version_header": "# Framework_MockTestCreate v8.20"
+      "lines": 15906,
+      "sha256": "b589d8243904ac126450fc42fb01f0250c38fc6c8176c420e36bd5ef9e8a6494",
+      "size_bytes": 1124789,
+      "version_header": "# Framework_MockTestCreate v8.21"
     },
     "Framework_MockTestExplain.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
@@ -50,11 +50,11 @@
       "version_header": "# Framework_MockTestExplain v1.57.1"
     },
     "Framework_MockTestOrchestrate.md": {
-      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.20.0",
-      "lines": 656,
-      "sha256": "7e1fdb58b95c2fd14a1928bc5968c38945e32d7aa9cc8d876d7b73b69a148502",
-      "size_bytes": 57295,
-      "version_header": "# Framework_MockTestOrchestrate v1.20.0"
+      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.21.0",
+      "lines": 655,
+      "sha256": "e75df727fbfbb10bc736a316306f370473681b60750ebff242940735110630fe",
+      "size_bytes": 57219,
+      "version_header": "# Framework_MockTestOrchestrate v1.21.0"
     },
     "Framework_NotesAudit.md": {
       "end_sentinel": "# END OF Framework_NotesAudit v3.9.0",
@@ -191,9 +191,9 @@
     },
     "audit_canonical.py": {
       "end_sentinel": "    main()",
-      "lines": 15372,
-      "sha256": "b0e09b1d8816ddcdf7a42e673dd9380ebc985c621ae966a15184c0e5c97e5dae",
-      "size_bytes": 945625,
+      "lines": 15605,
+      "sha256": "a61c8486bd013a96eb54fd82f635e8bdee248cd1e52042081b4d22aa7fa0e022",
+      "size_bytes": 959507,
       "version_header": "#!/usr/bin/env python3"
     },
     "audit_deep.py": {
@@ -233,9 +233,9 @@
     },
     "blueprint_core.py": {
       "end_sentinel": "    print(\"blueprint_core.py — shared allocation core. Run with --self-test.\")",
-      "lines": 40373,
-      "sha256": "c5e3cc85fe0051bc801fa556c249ce3da02b6170c3efc2d9b52cada4a29d0392",
-      "size_bytes": 2505169,
+      "lines": 40547,
+      "sha256": "cdc473f47b5e5c8fcdd84e99f9d284b8f781c9778b703f24e6c3a779f5cde1ae",
+      "size_bytes": 2516904,
       "version_header": "\"\"\""
     },
     "build_spec_manifest.py": {
@@ -303,9 +303,9 @@
     },
     "final_assembly.py": {
       "end_sentinel": "    print(\"final_assembly.py — Step 7 Final Assembly engine. Run with --self-test.\")",
-      "lines": 7748,
-      "sha256": "74f32f9e176ab174ec30d1c1c3b51f2ec17a6749f4f20dfeedb3ab79d69482d7",
-      "size_bytes": 541736,
+      "lines": 8106,
+      "sha256": "dca2c2280692cb1c17ce11bada9da6742234d3f616c935a68114713aef839b64",
+      "size_bytes": 564562,
       "version_header": "\"\"\""
     },
     "frequency_xlsx.py": {
@@ -324,9 +324,9 @@
     },
     "input_tray.py": {
       "end_sentinel": "    sys.exit(main(sys.argv[1:]))",
-      "lines": 620,
-      "sha256": "8fde1cc75371c3df63be723555fb41ae3719cb30f78199802bf85b08079a85bc",
-      "size_bytes": 30473,
+      "lines": 793,
+      "sha256": "890cc5122a6c60a3affbaf33103c1893179ea9c981b9a76e90ad08813efce8ab",
+      "size_bytes": 40000,
       "version_header": "\"\"\""
     },
     "manifest_to_taxonomy_xlsx.py": {
@@ -429,9 +429,9 @@
     },
     "validate_framework_md.py": {
       "end_sentinel": "    sys.exit(1 if total else 0)",
-      "lines": 2517,
-      "sha256": "354eab3cb40cbb14da96cecb449c5ab1ef05502f3e96bbffc8c96798f7437e30",
-      "size_bytes": 144896,
+      "lines": 2518,
+      "sha256": "bbd4e38e23f83b73982be27ccb8879b4173b75c081ebf6ab8271f7f39d1b8d03",
+      "size_bytes": 145005,
       "version_header": "#!/usr/bin/env python3"
     }
   },
