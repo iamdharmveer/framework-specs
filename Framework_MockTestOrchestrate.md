@@ -1,6 +1,7 @@
-# Framework_MockTestOrchestrate v1.21.0
-# v1.21.0 — 2026-12-07 — releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2 (input heal, reuse after it, room rule, wide
-#   waves, job durations). Entry v1.20.0 moved to SPEC_HISTORY.md.
+# Framework_MockTestOrchestrate v1.22.0
+# v1.22.0 — 2026-12-08 — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2): worker=<W> on every jobs_start
+#   with a known total, late totals with their duration (@<ms>), FRESH WORKER REFUSED (T-1). Entry v1.21.0 moved to
+#   SPEC_HISTORY.md.
 
 ## O0-1 — Why this spec exists
 
@@ -85,7 +86,8 @@ sub-agent this spec starts — worker, standby, reviewer, adjudicator, `_switch`
 model taken from `worker_models` and never with a model outside that list, even when the platform offers one; the
 tool's default model is used only when the tool offers no model choice at all. v1.14.0 (O2-11): right before starting a
 fresh worker run `python3 bootstrap.py --timing-log worker_start --agent worker --reason <why>` — <why> is one of
-`first` (the run's first worker), `room` (O2-5 condition 2), `rotate` (a ROTATE report), `retention_fail`, `repair`
+`first` (the run's first worker), `room` (O2-5 condition 2), `resume` (v1.22.0: O2-5 condition 1 — the tool cannot
+resume the worker), `rotate` (a ROTATE report), `retention_fail`, `repair`
 (the repair request failed) or `workdir_lost` (O2-7). One worker at a time does paper work, in
 the foreground when the tool offers it; wait until it finishes (v1.7.0: a WARM STANDBY may read in the background
 meanwhile — O2-10 — and reviewer jobs run side by side — O2-3). A message to an existing worker is sent with the tool
@@ -162,7 +164,9 @@ is an earlier turn's and is handled as a turn that ended without that line (belo
   reported for it (none: left out, never estimated), `@<ms>` its duration_ms. v1.21.0: a `WAVE:` line sets the wave;
   a refused wave above `parallel_jobs_max`: `--wave-refused <n>`. Measurement only (O2-5 unchanged). v1.20.0: jobs_start prints the
   O2-10 standby test — act on `ROOM standby: START` (O2-10 step 1); a `TOKENS: k of n` line after jobs_return: log each
-  missing total with `--timing-log jobs_tokens --agent-tokens "<kind>=<n> ..."`. Model as in O2-2
+  missing total with `--timing-log jobs_tokens --agent-tokens "<kind>=<n> ..."`. v1.22.0 (R1.3.3 T-9): `worker=<W>` is
+  REQUIRED on every jobs_start whenever the platform has reported a total for the worker (its newest; never estimated),
+  and a late total carries its duration as in jobs_return (`<kind>=<n>@<ms>`), so the wave's slowest job is measured. Model as in O2-2
   (v1.13.0: from `worker_models` only — with one entry, the same model as the worker, in a FRESH context); a folder
   whose name ends in `_switch` (v1.7.0; R0.5a: a job in which some question's role is asked again because its previous
   ask returned no usable record — reason `no_result`; `ASK_REASON.txt` in each job folder names every row's reason:
@@ -234,7 +238,11 @@ of these hold (a fresh worker is never required by the message itself: it costs 
 3. (retired v1.7.0 — `max_batches_per_worker` no longer replaces a Step 7 worker: room decides, condition 2);
 4. its last report is not RETENTION_FAIL or HARD_STOP (v1.21.0: or HARD_STOP whose code is INPUT after an input heal).
 v1.17.0: run `python3 bootstrap.py --worker-room <continue|last-continue|user-message|final-assembly|review-returned|
-grade-returned> --w <W>` and follow its line (REUSE / STANDBY / FRESH; condition 1 stays yours). v1.21.0: send a REUSE with
+grade-returned> --w <W>` and follow its line (REUSE / STANDBY / FRESH; condition 1 stays yours). v1.22.0 (R1.3.3 T-1):
+the `worker_start --agent worker --reason room` log call (O2-11), made before a fresh worker started for room, checks
+that line: when it prints `FRESH WORKER REFUSED`, start no worker and do what it says (the message goes to the worker
+on REUSE, to the READY standby on STANDBY); holding a newer worker total, run `--worker-room` again with it first. A
+fresh worker because the tool cannot resume the worker (condition 1) is logged `--reason resume` and is never refused. v1.21.0: send a REUSE with
 the prefix its line names (`ROOM CHECKED: REUSE …`, `INPUTS RESTORED:`).
 Otherwise: for any message (v1.21.0), the WARM STANDBY when `python3 bootstrap.py --standby-status` prints `STANDBY:
 READY` (O2-10); in every other case a fresh worker (O2-2) with the message: the paper's state is on disk and the worker
@@ -338,7 +346,9 @@ Workers log `read_start` / `read_end`. `python3 bootstrap.py --timing-show` prin
 Assembly; a window over its SESSION_BUDGET.json target becomes one FRAMEWORK NOTE in the next CHAT BLOCK (the worker
 adds it, O3-4). Never a stop, never a question to the user.
 v1.14.0 (GAP-2026-11-23-TOKEN-TELEMETRY, Phase 1A) — USAGE. The orchestrator also logs: `worker_start --agent worker
---reason <why>` before every fresh worker (O2-2) and `worker_start --agent standby` before every warm standby (O2-10);
+--reason <why>` before every fresh worker (O2-2) and `worker_start --agent standby` before every warm standby (O2-10)
+(v1.22.0: for `--reason room` it refuses the start when the newest room line since the last worker start decided
+REUSE or STANDBY — O2-5; never a stop);
 `standby_used` when a READY standby takes the message (O2-10; never `worker_start`); `retention_fail`, `model_limit`, `no_model` and
 `direct_mode` when O2-3 handles them (v1.16.0: `lean_fallback` is logged by `--lean-failure` itself when it drops the
 lean types — O2-3); and `--agent-tokens "<kind>=<n> ..."` (kinds worker, standby, reviewer,
@@ -652,4 +662,4 @@ defect: the paper continues on the PREVIOUS verified production release (Step 0 
 framework incident naming the stop site is recorded in difficulty_state['incidents']. A worker report that is
 missing, stale or for the wrong part is answered with a fresh worker that resumes the saved state.
 
-# END OF Framework_MockTestOrchestrate v1.21.0
+# END OF Framework_MockTestOrchestrate v1.22.0

@@ -172,6 +172,31 @@ ROLE_CUTS = {
     'Framework_MockTestOrchestrate.md': {'roles': ('session', 'standby'), 'from': '## O1-1', 'to': '## O3-1'},
 }
 
+# release 2026.12.18 R1.3.3 T-4 / T-6 (GAP-2026-12-08-R1.3.3-PLAN rev 2) — ON-DEMAND TEXT. Reference text a batch session
+# looks up only when it needs it: the S4-11 hand checklist (the engine now writes it: audit_canonical --layer1-report), the
+# §12 gate-definition catalogue and the §18 gate glossary. A read for one of ONDEMAND_TRIGGERS drops it when bootstrap
+# asks ('@ondemand'); `bootstrap.py --show-section <ID>` prints it from the verified file, `--show-section GLOSSARY:<gate>`
+# one gate's entries. Each entry is (id, where, marker): `where` is a '## ' section title prefix or a level-1 banner
+# prefix ('# §12'); the cut runs from the paragraph holding `marker` (None = the whole extent) to the extent's end (banner
+# cut for a section). A marker that is not found yields no cut (the default is to read). A RUN-BLOCK inside is cut with
+# its text: it still runs by ID (--run-section) and prints with --show-section <its ID>.
+ONDEMAND_TRIGGERS = ('MockCreate', 'TestCreate')
+ONDEMAND_CUTS = {
+    'Framework_MockTestCreate.md': (
+        ('S4-11', '## S4-11', '  v5.77: the pre-v5.77 heading scoped this checklist'),
+        ('S12', '# §12', '## GATE ADDITIONS / CHANGES (v2.0):'),
+        ('GLOSSARY', '# §18', None),
+    ),
+}
+# T-4 — RESUME SCOPE. Session-start text a worker that RESUMES from disk (bootstrap proves it from batch_state) never
+# executes: the engine ran it at the paper's session start and its results are saved. '## ' entries are whole top-level
+# sections (banner cut), '### ' entries one sub-section. Every writing / rewriting rule stays: S3-12d (the item renders
+# its assigned shape) and S3-17c (fallback subtopics render as TEXT) are NOT cut; neither are S3-1, S3-8L, S3-15L, S3-19.
+RESUME_CUTS = {
+    'Framework_MockTestCreate.md': ('## S1-1', '## S2-1', '## S3-2b', '## S3-3', '## S3-5', '## S3-8', '## S3-11',
+                                    '## S3-12b', '## S3-12c', '## S3-17', '## S3-17b', '## S3-18', '### S0-OP-0'),
+}
+
 # The view tool truncates output above ~16,000 characters INCLUDING explicitly ranged
 # reads (measured in the container, 2026-08-16).
 VIEW_TRUNCATE_CHARS = 16000
@@ -393,6 +418,70 @@ def legacy_ranges(name, lines, in_fence, spans, total_lines):
     return out
 
 
+def _banner_extent(lines, in_fence, prefix):
+    """(a, b) of the level-1 banner whose title line starts with `prefix` — from its '# ═' rule line (when directly
+    above) to the line before the next banner (its rule line excluded) — or None. 1-based, inclusive."""
+    n = len(lines)
+    t = next((i for i in range(1, n + 1) if not in_fence[i - 1] and lines[i - 1].startswith(prefix + ' ')), None)
+    if t is None:
+        return None
+    a = t - 1 if t > 1 and lines[t - 2].startswith(BANNER_RULE_PREFIX) else t
+    j = t + 1
+    while j <= n and lines[j - 1].startswith('#') and not lines[j - 1].startswith('##') and not in_fence[j - 1] \
+            and not BANNER_RE.match(lines[j - 1]):
+        j += 1                                         # the banner's own continuation / closing rule lines
+    for i in range(j, n + 1):
+        if not in_fence[i - 1] and BANNER_RE.match(lines[i - 1]):
+            return (a, (i - 2 if lines[i - 2].startswith(BANNER_RULE_PREFIX) else i - 1))
+        if not in_fence[i - 1] and lines[i - 1].startswith('# END OF '):
+            return (a, i - 1)                           # the spec's END line is never on demand
+    return (a, n)
+
+
+def ondemand_ranges(name, lines, in_fence, spans, total_lines):
+    """{id: [[a, b]]} — ONDEMAND_CUTS[name] (R1.3.3 T-4 / T-6). 1-based, inclusive."""
+    out = {}
+    for oid, where, marker in ONDEMAND_CUTS.get(name, ()):
+        if where.startswith('## '):
+            ext = next(((a, _banner_cut(lines, in_fence, a, b) - 1) for t, a, b in _top_extents(spans, total_lines)
+                        if _title_matches(t, where)), None)
+        else:
+            ext = _banner_extent(lines, in_fence, where)
+        if not ext:
+            continue
+        a, b = ext
+        if marker is not None:
+            m = next((i for i in range(a, b + 1) if not in_fence[i - 1] and lines[i - 1].startswith(marker)), None)
+            if m is None:
+                continue
+            while m > a and lines[m - 2].strip():
+                m -= 1                                  # the start of the marker's paragraph
+            a = m
+        out[oid] = [[a, b]]          # whole: a RUN-BLOCK inside still runs by ID and prints with --show-section <ID>
+    return out
+
+
+def resume_ranges(name, lines, in_fence, spans, total_lines):
+    """[[a, b]] — RESUME_CUTS[name] (R1.3.3 T-4): whole '## ' sections (banner cut) and '### ' sub-sections (to the
+    next header). An entry not found cuts nothing. RUN-BLOCK fences kept."""
+    out = []
+    for p in RESUME_CUTS.get(name, ()):
+        if p.startswith('### '):
+            for sp in spans:
+                if sp['title'].startswith('### ') and _title_matches(sp['title'], p):
+                    out.append((sp['start'], sp['end']))
+                    break
+        else:
+            for t, a, b in _top_extents(spans, total_lines):
+                if _title_matches(t, p):
+                    out.append((a, _banner_cut(lines, in_fence, a, b) - 1))
+                    break
+    rs = []
+    for a, b in sorted(out):
+        rs += _minus([(a, b)], _fence_spans(lines, a, b))
+    return [list(r) for r in rs]
+
+
 def feature_ranges(name, lines, in_fence, spans, total_lines):
     """{feature: [[a, b]]} — the whole top-level sections FEATURE_SECTIONS[name] names (P2d), banner cut."""
     out = {}
@@ -542,6 +631,8 @@ def build(repo_dir='.'):
         lg_bytes = sum(line_bytes[j - 1] for j in _lg_only)
         red_bytes -= sum(line_bytes[j - 1] for j in _lg_only
                          if not any(x <= j <= y for x, y in skip_ranges))
+        _odr = ondemand_ranges(name, lines, in_fence, spans, total_lines)
+        _od_only = {j for rs in _odr.values() for a, b in rs for j in range(a, b + 1)} - _code - _lg_lines
         doc['files'][name] = {
             'sha256': sha256_file(path),
             'lines': total_lines,
@@ -569,6 +660,12 @@ def build(repo_dir='.'):
             'trigger_ranges': trigger_ranges(name, lines, in_fence, spans, total_lines),
             'feature_ranges': feature_ranges(name, lines, in_fence, spans, total_lines),
             'role_ranges': role_ranges(name, spans, total_lines),
+            # release 2026.12.18 R1.3.3 T-4 / T-6: on-demand reference text and the resume scope (both conditional)
+            'ondemand_ranges': _odr,
+            # the bytes a read for one of ondemand_triggers does not serve (on-demand lines that are not code / legacy)
+            'ondemand_bytes': sum(line_bytes[j - 1] for j in _od_only),
+            'ondemand_triggers': list(ONDEMAND_TRIGGERS) if _odr else [],
+            'resume_ranges': resume_ranges(name, lines, in_fence, spans, total_lines),
             'final_read_bytes': total_bytes - eng_bytes - rb_bytes - lg_bytes,
             'sections': spans,
         }
@@ -592,7 +689,12 @@ def read_plan(doc, name, session_class, trigger=None, drop_features=(), role=Non
     if trigger:
         eng += list((info.get('trigger_ranges') or {}).get(trigger) or [])
     for _ft in drop_features or ():
-        eng += list((info.get('feature_ranges') or {}).get(_ft) or [])
+        if _ft == '@ondemand':                          # R1.3.3 T-4 / T-6: reference text served by --show-section
+            eng += [r for rs in (info.get('ondemand_ranges') or {}).values() for r in rs]
+        elif _ft == '@resume':                          # R1.3.3 T-4: session-start text, a resumed worker
+            eng += list(info.get('resume_ranges') or [])
+        else:
+            eng += list((info.get('feature_ranges') or {}).get(_ft) or [])
     if role:
         eng += list((info.get('role_ranges') or {}).get(role) or [])     # Phase 1B — G6 (ROLE_CUTS)
     if session_class.upper() == 'FINAL' or not info['has_read_set']:
@@ -839,6 +941,43 @@ def self_test():
           and _rp_nf - _rp_nf_nofig == _lineset(_ff) - (_lineset(_mi.get('run_block_ranges') or [])
                                                           | _lineset(_mi.get('engine_ranges') or []))
           and _rp_nf_nofig < _rp_nf)
+    # release 2026.12.18 R1.3.3 T-4 / T-6: on-demand text and the resume scope — found, exact, and only on request
+    _od = _mi.get('ondemand_ranges') or {}
+    _rr = _mi.get('resume_ranges') or []
+    _rp_od = _lineset(read_plan(doc, 'Framework_MockTestCreate.md', 'NON-FINAL', drop_features=('@ondemand',)))
+    _rp_rs = _lineset(read_plan(doc, 'Framework_MockTestCreate.md', 'FINAL', drop_features=('@resume',)))
+    _rp_fl = _lineset(read_plan(doc, 'Framework_MockTestCreate.md', 'FINAL'))
+    _code17 = _lineset(_mi.get('run_block_ranges') or []) | _lineset(_mi.get('engine_ranges') or []) | _lg(_mi)
+    _rs_heads = {_ml17[a - 1].split(' — ')[0] for a, b in _rr if _ml17[a - 1].startswith('#')}
+    check('t133_ondemand_cuts_exact',
+          set(_od) == {'S4-11', 'S12', 'GLOSSARY'}
+          and _ml17[_od['S4-11'][0][0] - 1].startswith('  v5.77: the pre-v5.77 heading scoped')
+          and _ml17[_od['S4-11'][0][1]].startswith('## S4-12 ')
+          and 'THE ENGINE WRITES THIS CHECKLIST' in '\n'.join(_ml17[j - 1] for j in _rp_od)
+          and _ml17[_od['S12'][0][0] - 1].startswith('## GATE ADDITIONS')
+          and any(_ml17[j - 1].startswith('  Every fixable WARN = blocker') for j in _rp_od)
+          and _ml17[_od['GLOSSARY'][0][0]].startswith('# §18 ') and _ml17[_od['GLOSSARY'][0][1]].startswith('# ═')
+          and _ml17[_od['GLOSSARY'][0][1] + 1].startswith('# §19 ')
+          and any(_ml17[j - 1].startswith('# §19 ') for j in _rp_od)
+          and _rp_nf - _rp_od == _lineset([r for v in _od.values() for r in v]) - _code17
+          and not any(_ml17[j - 1].startswith('# MANDATE') for j in _rp_nf - _rp_od))
+    check('t133_resume_cut_exact_and_keeps_every_writing_rule',
+          _rs_heads == {'## S1-1', '## S2-1', '## S3-2b', '## S3-3', '## S3-5', '## S3-8', '## S3-11', '## S3-12b',
+                        '## S3-12c', '## S3-17', '## S3-17b', '## S3-18', '### S0-OP-0'}
+          and all(any(_ml17[j - 1].startswith(h) for j in _rp_rs)
+                  for h in ('## S3-1 ', '## S3-12d', '## S3-17c', '## S3-19', '## S3-8L', '## S3-15L', '### S0-OP-1',
+                            '## S4-7 ', '## S4-12', '## S7-QUALITY'))
+          and _rp_fl - _rp_rs == _lineset(_rr) - _code17 and _rp_rs < _rp_fl)
+    _tl = ['## A — x', 'a', '# ═══', '# §9 — B', '# ═══', 'b', '## C — y', 'c', '# ═══', '# §10 — D', 'd',
+           '# END OF X v1', '']
+    _tf = [False] * len(_tl)
+    check('t133_banner_extent_and_missing_marker_cut_nothing',
+          _banner_extent(_tl, _tf, '# §9') == (3, 8) and _banner_extent(_tl, _tf, '# §10') == (9, 11)
+          and _banner_extent(_tl, _tf, '# §11') is None
+          and ondemand_ranges('Framework_Nothing.md', _tl, _tf, [], len(_tl)) == {}
+          and resume_ranges('Framework_Nothing.md', _tl, _tf, [], len(_tl)) == []
+          and read_plan(doc, 'Framework_MockTestCreate.md', 'FINAL', drop_features=('@nothing',))
+          == read_plan(doc, 'Framework_MockTestCreate.md', 'FINAL'))
     # 2026.12.02 (Phase 1B — G6): Orchestrate PART A is cut from the worker / standby read, never from the orchestrator's
     _oi = doc['files'].get('Framework_MockTestOrchestrate.md') or {}
     _ol = _spec_lines('Framework_MockTestOrchestrate.md')[0] if _oi else []

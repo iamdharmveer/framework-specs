@@ -1,5 +1,7 @@
-# Framework_MockTestCreate v8.21
-# v8.21 — 2026-12-07 — releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2. Entry v8.20 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.22
+# v8.22 — 2026-12-08 — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2): S4-11 written by the auditor
+#   (--layer1-report; two worker lines), the S4-11 list / §12 catalogue / §18 glossary on demand (--show-section), the
+#   resume scope (bootstrap), history moved to SPEC_HISTORY.md (T-5, audit_rule_ledger). Entry v8.21 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -5371,6 +5373,8 @@ action: the same paper, the same two files, the same "continue".
               auditor-only path is strictly weaker than the checklist.
               (G-CLUSTER reads batch_state['placement_report'] and the
               plan; it never re-derives adjacency by eye.)
+              v8.22 (R1.3.3 T-6): the auditor run of item 2 WRITES the checklist (--layer1-report — those five items
+              included); you add only the two lines S4-11 names. By hand only as S4-11 says.
            2. If AUDIT_AVAILABLE, ALSO run the audit script on the
               cumulative docx and capture STDOUT. The invocation is
               MANDATED, not left to session judgement — run with
@@ -5392,8 +5396,11 @@ action: the same paper, the same two files, the same "continue".
                   --fig-manifest /home/claude/[ExamCode]_fig_manifest.json \
                   --mockN [N] --batch [B] --through-q [last Q in the docx] \
                   --item-findings /home/claude/[ExamCode]_M[N]_batch_findings.json \
-                  --item-texts /home/claude/[ExamCode]_M[N]_item_texts.json
+                  --item-texts /home/claude/[ExamCode]_M[N]_item_texts.json \
+                  --layer1-report /home/claude/[ExamCode]_M[N]_gate_report_b[B].txt
               ```
+              --layer1-report (v8.22, auditor v2.53 — R1.3.3 T-6): writes the S4-11 checklist and this STDOUT to the
+              STEP D gate report file; prints "LAYER 1: [n] gates checked — [k] FAIL" and every non-PASS line.
               --item-texts (v8.11): the printed blocks, checked against their records at STEP A2.
               --item-findings (v7.3, D3): the per-question item findings and the figure / option AMBER findings of
               this run, read by STEP A2 (PRE-REVIEW) so a question goes to its reviewers only once they are fixed.
@@ -5606,7 +5613,8 @@ action: the same paper, the same two files, the same "continue".
            v6.4: the FULL Layer-1 checklist (every G-* line, S4-11 EMISSION LAW) and the audit script's FULL STDOUT
            are written to /home/claude/[ExamCode]_M[N]_gate_report_b[N].txt (a WORK FILE, kept with the paper);
            the chat carries only the counts and every line that is not PASS / OK — the checks themselves are
-           unchanged and every one of them still runs.
+           unchanged and every one of them still runs. v8.22 (R1.3.3 T-6): the auditor's --layer1-report writes that
+           file (S4-11); you append the two S4-11 worker lines; the "Layer 1:" chat line is its LAYER 1 count line.
 
   STEP E — DELIVER + STOP LINE:
            Call present_files with cumulative docx.
@@ -5700,6 +5708,24 @@ action: the same paper, the same two files, the same "continue".
   Registry (delivered):  [ExamCode]_registry.json
 
 ## S4-11 — Gate Checklist (Layer 1 — MANDATORY every batch)
+
+  v8.22 (R1.3.3 T-6, owner OD-8) — THE ENGINE WRITES THIS CHECKLIST EVERY BATCH. The STEP B auditor command carries
+  --layer1-report /home/claude/[ExamCode]_M[N]_gate_report_b[B].txt: the auditor runs all 65 items below from THIS
+  audit run and writes them, in this order, to the STEP D gate report file, then its own lines (Layer 2); the chat
+  shows the count and every line that is not PASS / DORMANT. A line's status is PASS (an auditor WARN is quoted; the
+  WARN itself is the STEP D Layer 2 line — S12-0 applies to it there), FAIL, DORMANT, NOT RUN (the item's auditor
+  line is absent or its check raised: check THAT item by hand), SESSION (the STEP D chat-block line of the same name: K-BAL, K-PAT, MANDATE 0 for
+  G-CONT, G-MATH-RESIDUE), SOFT (the STEP A2 pre-review owns it), WORKER, or RECORD (advisory, never fails). Below
+  the engine lines — after the batch's LAST auditor run (every run rewrites the file) — you append TWO lines of your
+  own, each PASS, FAIL or DORMANT (nothing to check) with its reason:
+    G-STEM-SUBPART — the WORKER line says what to check;
+    G-UNIQUE-JUDGE — every question of this batch has exactly ONE defensible answer (S7 CHECK 3); the engine's
+                     G-UNIQUE only proves answer_verified is recorded.
+  Items 1-62 must PASS: a FAIL is fixed in this batch, the auditor re-run, then the batch is
+  delivered — exactly as before. The engine never stops a run and never changes the audit's exit code. With no
+  auditor (AUDIT_AVAILABLE false and no repo copy), or when the engine prints "LAYER 1: report not written", run the
+  list by hand. The list below is reference, not served: python3 bootstrap.py --show-section S4-11 prints it; one
+  gate's glossary fix: --show-section GLOSSARY:<gate>; the gate definitions: --show-section S12.
 
   v5.77: the pre-v5.77 heading scoped this checklist to sessions without an
   auditor ("used when audit.py absent") while STEP B offered the auditor as a
@@ -15710,32 +15736,9 @@ WORKER MODE: the footer goes into the worker's chat block (Framework_MockTestOrc
 # APPENDIX B — M1 DEFECT LOG (permanent record for SSC_CGL_TIER1)
 # ════════════════════════════════════════════════════════════════════════
 #
-# Mock 1 (SSC_CGL_TIER1) was generated in production before v2.0 framework.
-# The following defects were confirmed and must be fixed in regeneration:
-#
-# M1-D01: All 100 questions generated in one response (batch enforcement violated)
-# M1-D02: Section headings ("SECTION: General Intelligence...") in docx body — R8 violation
-# M1-D03: Answer key page embedded at end of docx — R5/R12 violation
-# M1-D04: Font is Arial (not Calibri 11pt)
-# M1-D05: Option labels use "(1)" format (not "1.  text" format)
-# M1-D06: DI table as plain text pipe-delimited (not Word table XML)
-# M1-D07: OMML not used for math (npm docx package used — cannot produce OMML)
-# M1-D08: Figural questions delivered as text descriptions
-# M1-D09: Direction Sense absent from GIR (MANDATORY every mock)
-# M1-D10: Address Matching absent from GIR (MANDATORY every mock, 2025)
-# M1-D11: Mensuration 3D absent from QA (MANDATORY every mock)
-# M1-D12: Both Simple Interest AND Compound Interest in M1 (alternation violated)
-# M1-D13: pending_registry not used — registry written directly during generation
-# M1-D14: content_tracking L4-L18 fields absent from registry
-# M1-D15: progress.json never written (passage_linked_qs/cloze_linked_qs lost)
-# M1-D16: answer_key sidecar JSON never created
-# M1-D17: GIR pair rotation (A/B/C) not applied
-# M1-D18: Question content visible in chat (print() debug statements — MANDATE 0 violation)
-# M1-D19: MANDATE 0 violated (stem text visible in verification output)
-# M1-D20: batch_state.json built but not consulted per-batch for gated stops
-#
-# STATUS: M1 is a known-defective mock. Recommend regenerating M1 with v2.0 spec.
-# M2 onwards: follow v3.0 spec. All 20 defects addressed; batch logic hardened.
+# Moved verbatim to SPEC_HISTORY.md, section "Framework_MockTestCreate.md" (release 2026.12.18 R1.3.3, T-5 — proof:
+# audit_rule_ledger.py, RULE_LEDGER.json): the M1-D01..M1-D20 defect record of the first SSC_CGL_TIER1 mock (all
+# twenty addressed from v3.0). The M1-D ids this spec cites are defined there.
 
 # ════════════════════════════════════════════════════════════════════════
 # APPENDIX C — BATCH PROCESSING QUICK REFERENCE (v3.0)
@@ -15823,35 +15826,9 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.21
-# Version: 5.8 | Date: 2026-07-04
-# (Full per-version rationale was RELOCATED 2026-07-31 to CHANGELOG.md, section
-#  'ARCHIVE — Framework_MockTestCreate' — that archive is authoritative for history.
-#  The v1.0→v3.9 summary below is retained for continuity only.)
-# v1.0 → v2.0: 20 production gaps fixed after M1 live failure
-# v2.0 → v3.0: definitive batch-processing rewrite (§4); audit.py answer locked
-# v3.0 → v3.1: DOUBT-3 intra-mock concept-uniqueness (first pass)
-# v3.1 → v3.2: DOUBT-3 allocation-count (RULE A) + scenario-uniqueness (RULE B);
-#              10 bugs fixed
-# v3.2 → v3.3: DOUBT-3 final hardening — 7 issues fixed (L3 fix, per-Q concept_map
-#              persistence, 4 subtopic CLASSES incl. linked-stimulus & vocabulary,
-#              cross/intra-mock boundary, resume-safe ledger)
-# v3.3 → v3.4: subtopic_id contract (join blueprint↔section_rules by id, §20)
-# v3.4 → v3.5: delivery-contract hardening (§13 executable steps; closed 2-file
-#              deliverable set; G-DELIVERY-SET; R-DELIVER)
-# v3.5 → v3.6: linked-question self-containment (§9 full rewrite; Model A default
-#              stimulus-per-member; R-LINKED; G-STIMULUS-ORPHAN; S10-LINKED helper)
-# v3.6 → v3.7: Q.N-FIRST block contract — every block opens with "Q.<N>"; linked
-#              order = Q.N context → stimulus → ask; R14 generalised; G-QNUM-FIRST
-# v3.7 → v3.8: DOUBT-4 presentation-uniqueness — RULE C presentation_key (§6-3c)
-#              for CLASS 2/3; CHECK 1b in the generation loop; G-FORMATDUP;
-#              R19 anti-clustering. Fixes same-concept clones (Q.77/79, Q.78/80)
-# v3.8 → v3.9: v3.8 hardening (deep audit) — 6 integration gaps closed:
-#              classify_subtopic()+SUBTOPIC_CLASS populated; menu/family helpers
-#              defined; presentation_ledger persisted+resumed; build_question
-#              render-consistency + verify_presentation_match; G-FORMATDUP selects
-#              by class (missing-key now caught); RULE C requires distinct visible
-#              stem_format. No new gate/rule — pure closure.
+# END OF Framework_MockTestCreate v8.22
+# The v1.0 → v3.9 version summary that stood here: SPEC_HISTORY.md, section "Framework_MockTestCreate.md"
+#   (moved verbatim at release 2026.12.18 R1.3.3, T-5).
 # Total guard gates: 81 (see the §12 catalogue + §17 DoD, current through v5.70; the
 #   per-batch/Final-Assembly gate set — MSQ gates dormant unless multi_present, NAT gates
 #   dormant unless nat_present; G-GROUPMANDATE/G-MINCOUNT dormant unless their manifest

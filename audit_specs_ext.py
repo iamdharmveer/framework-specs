@@ -611,6 +611,8 @@ def check_read_growth(paths):
         for f in mds:
             info = sections.get(f, {})
             cur += int(info.get('final_read_bytes', info.get('bytes', os.path.getsize(os.path.join(root, f)))))
+            if trig in (info.get('ondemand_triggers') or []):   # R1.3.3 T-4 / T-6: text this trigger's read never serves
+                cur -= int(info.get('ondemand_bytes') or 0)
         if trig not in base:
             add('SPEC-READ-GROWTH', f'routes.json[{trig}]',
                 f'no read_growth_baseline_bytes entry (FINAL read today {cur:,} B). Add it to {SESSION_BUDGET_FILE}.')

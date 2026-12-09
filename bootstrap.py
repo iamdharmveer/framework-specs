@@ -571,6 +571,133 @@ def _absent_features(trigger, progress_path):
     return tuple(out)
 
 
+# release 2026.12.18 R1.3.3 T-4 / T-6 (GAP-2026-12-08-R1.3.3-PLAN rev 2). C_ONDEMAND_R133: a MockCreate / TestCreate read
+# leaves out the reference text spec_sections.ONDEMAND_CUTS names (the S4-11 hand checklist — the auditor's
+# --layer1-report writes it now —, the §12 gate catalogue, the §18 glossary); --show-section <ID> / GLOSSARY:<gate> prints
+# it. C_RESUME_SCOPE: a worker that RESUMES from disk is not served the session-start text spec_sections.RESUME_CUTS names
+# (the engine ran it; the results are saved). Neither applies to a project-override spec (served as written), nor to an
+# --escalate read (unchanged). False = the 2026.12.17 read.
+C_ONDEMAND_R133 = True
+C_RESUME_SCOPE = True
+
+
+def _resumed_from_disk(progress_path):
+    """True only when the paper's batch_state PROVES a finished session start: a batch_plan, a subtopic_by_qnum plan
+    and at least one completed batch. Anything else (no file, unreadable, a first life) -> False: served in full."""
+    if not progress_path or not os.path.exists(progress_path):
+        return False
+    try:
+        bs = json.load(open(progress_path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return (isinstance(bs, dict) and bool(bs.get("batch_plan")) and isinstance(bs.get("subtopic_by_qnum"), dict)
+            and bool(bs["subtopic_by_qnum"]) and isinstance(bs.get("batches_completed"), list)
+            and bool(bs["batches_completed"]))
+
+
+def _overridden_specs():
+    """The spec files a project overrides in this overlay (.spec_provenance.json project_unverified)."""
+    try:
+        prov = json.load(open(".spec_provenance.json", encoding="utf-8")) if os.path.exists(".spec_provenance.json") else {}
+        return {str((e or {}).get("file")) for e in (prov.get("project_unverified") or []) if isinstance(e, dict)}
+    except (OSError, ValueError, AttributeError):
+        return set()
+
+
+def _read_scope(trigger, progress_path, specs):
+    """R1.3.3 T-4 / T-6: the extra drop tokens of a session read — '@ondemand' and/or '@resume' — and the line that says
+    so. ((), None) for another trigger, with the switches off, or when a routed spec carrying such text is overridden."""
+    if trigger not in FEATURE_TRIGGERS:
+        return (), None
+    ss = _spec_sections()
+    cut_files = set(getattr(ss, "ONDEMAND_CUTS", {})) | set(getattr(ss, "RESUME_CUTS", {}))
+    if cut_files & _overridden_specs() & set(specs or ()):
+        return (), "READ: a project-override spec is served as written (no on-demand / resume cut)."
+    toks, say = [], []
+    if C_ONDEMAND_R133 and getattr(ss, "ONDEMAND_CUTS", None):
+        toks.append("@ondemand")
+        say.append("the S4-11 hand checklist, the §12 gate catalogue and the §18 glossary are on demand (the auditor's "
+                   "--layer1-report writes the checklist; print one with python3 bootstrap.py --show-section "
+                   "S4-11 | S12 | GLOSSARY | GLOSSARY:<gate>)")
+    if C_RESUME_SCOPE and getattr(ss, "RESUME_CUTS", None) and _resumed_from_disk(progress_path):
+        toks.append("@resume")
+        say.append("this paper resumes from disk, so the session-start sections the engine already ran are not served "
+                   "(print one with --show-section <ID>, e.g. S3-18)")
+    return tuple(toks), (("READ: " + "; ".join(say) + " (R1.3.3).") if say else None)
+
+
+def show_text_section(sid, spec_path):
+    """R1.3.3 T-4 / T-6: print reference text a read does not serve, from the verified spec. sid = an ONDEMAND id
+    (S4-11, S12, GLOSSARY), GLOSSARY:<gate> (the §18 lines naming that gate: its table rows and definition paragraphs),
+    or a '## ' / '### ' section id (e.g. S3-18, S0-OP-0). 0 printed / 2 unknown id or stale map. Never a stop."""
+    sec = _load_json("SPEC_SECTIONS.json") or {}
+    name = os.path.basename(spec_path)
+    info = (sec.get("files") or {}).get(name) or {}
+    if not os.path.exists(spec_path) or sha256(spec_path) != info.get("sha256"):
+        print(f"FW-NS: SPEC_SECTIONS.json does not describe {name} as it is on disk — run python3 bootstrap.py first.")
+        return 2
+    lines = open(spec_path, encoding="utf-8").read().split("\n")
+    od = info.get("ondemand_ranges") or {}
+    sid = str(sid).strip()
+    if sid.upper().startswith("GLOSSARY:"):
+        gate = sid.split(":", 1)[1].strip().upper()
+        rs = od.get("GLOSSARY") or []
+        if not gate or not rs:
+            print(f"FW-NS: no glossary in {name}." if not rs else "FW-NS: GLOSSARY:<gate> needs a gate, e.g. GLOSSARY:G-KEY.")
+            return 2
+        pat = re.compile(r"(?<![A-Z0-9-])" + re.escape(gate) + r"(?![A-Z0-9-])")
+        hits = []
+        for a, b in rs:
+            i = a
+            while i <= b:
+                if pat.search(lines[i - 1]):
+                    if lines[i - 1].lstrip().startswith("|"):
+                        hits.append((i, i))
+                    else:                                # the whole paragraph that names the gate
+                        p0 = i
+                        while p0 > a and lines[p0 - 2].strip():
+                            p0 -= 1
+                        p1 = i
+                        while p1 < b and lines[p1].strip():
+                            p1 += 1
+                        hits.append((p0, p1))
+                        i = p1
+                i += 1
+        if not hits:
+            print(f"FW-NS: the §18 glossary has no entry for {gate} — the gate's own line in the Layer-1 report and "
+                  f"--show-section S12 / S4-11 describe it.")
+            return 2
+        print(f"=== GLOSSARY:{gate} · {name} (§18; read only for this gate's fix) ===")
+        seen = set()
+        for a, b in hits:
+            if (a, b) in seen:
+                continue
+            seen.add((a, b))
+            print("\n".join(lines[a - 1:b]))
+        return 0
+    key = sid.upper()
+    rs = next((v for k, v in od.items() if k.upper() == key), None)
+    if rs is None:
+        ss = _spec_sections()
+        spans = info.get("sections") or []
+        top = [sp for sp in spans if sp["title"].startswith("## ")]
+        for sp in spans:
+            if ss._title_matches(sp["title"], ("## " if sp["title"].startswith("## ") else "### ") + sid):
+                if sp["title"].startswith("## "):
+                    nxt = next((t["start"] for t in top if t["start"] > sp["start"]), info.get("lines", len(lines)) + 1)
+                    rs = [[sp["start"], nxt - 1]]
+                else:
+                    rs = [[sp["start"], sp["end"]]]
+                break
+    if not rs:
+        print(f"FW-NS: no section {sid} in {name} (on-demand ids: {sorted(od)}; or a '## ' / '### ' section id).")
+        return 2
+    for a, b in rs:
+        print(f"=== {sid} · {name} lines {a}-{b} (reference — read when you need it) ===")
+        print("\n".join(lines[a - 1:b]))
+    return 0
+
+
 def _no_figures(bs, cm, progress_path):
     """The 2026.11.17 'figures' proof (unchanged)."""
     if bs.get("figures_possible") is not False:        # Create S3-16 records it (figural blueprint / organic exam)
@@ -1086,6 +1213,11 @@ def _new_read(args, role):
         if _drop:
             print(f"READ: this paper has no {', '.join(_drop)} (its saved state proves it) — the "
                   f"{', '.join(_drop)} sections are not served (P2d).")
+        if role != "orchestrator":                      # R1.3.3 T-4 / T-6: on-demand text, resume scope
+            _scope, _say = _read_scope(args.trigger, args.progress, specs)
+            if _say:
+                print(_say)
+            _drop = tuple(_drop) + tuple(_scope)
         plans = _plans(sec, specs, klass, args.trigger, _drop, role)
     stale = [f for f in specs if plans[f] is None]
     if stale:
@@ -1563,6 +1695,20 @@ def timing_log(args):
                 ev["carried_total"], ev["basis"] = _ct, "last_known"
         except Exception:                               # noqa: BLE001
             pass
+    if (C_ROOM_FRESH_GUARD and ev["event"] == "worker_start" and str(ev.get("reason") or "") == "room"
+            and str(ev.get("agent") or "worker") != "standby"):
+        _dec = fresh_guard_decision(log.get("events") or [])
+        if _dec in ("REUSE", "STANDBY"):                # R1.3.3 T-1: the numbers did not ask for a fresh worker
+            log.setdefault("events", []).append({"t": ev["t"], "event": "fresh_refused", "decision": _dec})
+            with open(p, "w", encoding="utf-8") as fh:
+                json.dump(log, fh, indent=1)
+            _to = ("send the message to the worker (O2-5)" if _dec == "REUSE"
+                   else "send the message to the READY standby (O2-10)")
+            print(f"FRESH WORKER REFUSED: the room line said {_dec} — start no worker; {_to}. Holding a newer worker "
+                  f"total? Run python3 bootstrap.py --worker-room <message> --w <it> first and follow that line. The "
+                  f"worker can no longer be resumed (O2-5 condition 1)? Log --reason resume instead and start the fresh "
+                  f"worker — never refused. (Orchestrate O2-11; never a stop)")
+            return 0
     _nj = _jobs_count(getattr(args, "jobs", None))      # R1.3 T6: the jobs this request started (jobs_start only)
     if _nj is not None and ev["event"] == "jobs_start":
         ev["jobs"] = _nj
@@ -2079,6 +2225,12 @@ C_ROOM_LINE_FIX = True
 C_ROOM_ONE_RULE = True
 ROOM_GRADE_TURN_TOKENS = ROOM_TURN_TOKENS
 C_ROTATE_CARRY_TOTAL = True      # B6.2: a rotated-out worker's newest known total is carried on the replacing worker_start
+# release 2026.12.18 R1.3.3 T-1 (GAP-2026-12-08-R1.3.3-PLAN rev 2): a fresh worker "for room" (worker_start --reason room)
+# is REFUSED while the newest room line since the last worker start says REUSE or STANDBY (R1.3.1 bench 05:15:12 REUSE ->
+# 05:15:21 a fresh worker anyway: one spec read, ~0.34 M). Refused = nothing logged but the refusal (fresh_refused), one
+# line naming what to do; never a stop. Every other reason (first, rotate, repair, retention_fail, workdir_lost), a
+# standby start and a start with no room line are never refused. False = release 2026.12.17.
+C_ROOM_FRESH_GUARD = True
 STANDBY_START_GRACE_S = 120      # a standby started this recently may not have reached its first read yet
 
 
@@ -2326,6 +2478,25 @@ def worker_room(message, w_given=None, next_message=None, exam=None, paper=None,
     return 0
 
 
+def fresh_guard_decision(events):
+    """R1.3.3 T-1 — the decision of the newest room line (room_check, message other than 'standby') logged after the
+    last worker start (worker_start of any agent, or standby_used) and the run's start; None when there is none. Pure;
+    never raises."""
+    try:
+        dec = None
+        for e in events or []:
+            if not isinstance(e, dict):
+                continue
+            ev = str(e.get("event") or "")
+            if ev in ("worker_start", "standby_used", "run_start"):     # a new run never inherits a room line
+                dec = None
+            elif ev == "room_check" and str(e.get("message")) != "standby":
+                dec = str(e.get("decision") or "") or None
+        return dec
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
 def rotate_check(events):
     """R1-9 — [line]: fresh workers started for room (worker_start reason room) and standbys started, set against the
     newest room_check before each: started where the helper said REUSE / NOT NEEDED, or with no check at all. A report
@@ -2355,9 +2526,11 @@ def rotate_check(events):
                                                              for e in events or []):
         return []
     resent = sum(1 for e in events or [] if isinstance(e, dict) and e.get("event") == "rotate_resend")
+    refused = sum(1 for e in events or [] if isinstance(e, dict) and e.get("event") == "fresh_refused")
     return [f"ROTATE CHECK: {fresh_bad} fresh start(s) and {stand_bad} standby start(s) where the room line said "
             f"REUSE / NOT NEEDED; {unchecked} start(s) with no room line (Orchestrate O2-5 / O2-10)"
-            + (f"; {resent} ROTATE(s) given the message once more (R1.1)" if resent else "")]
+            + (f"; {resent} ROTATE(s) given the message once more (R1.1)" if resent else "")
+            + (f"; {refused} fresh start(s) refused (R1.3.3 T-1)" if refused else "")]
 
 
 def tokens_logged(bs, events):
@@ -2614,6 +2787,7 @@ def run_report(exam, paper, home=None, out=print):
     lines.extend(shallow_report(bs))                       # R1 R1-1 / R1-4
     lines.extend(adj_deferred_report(bs))                  # R1.3 T1
     lines.extend(wave_report(evs[last:]))                  # R1.3.2 R2-4
+    lines.extend(fig_read_report(bs))                      # R1.3.3 T-8 (measure only)
     for x in lines:
         out(x)
     try:
@@ -2625,23 +2799,73 @@ def run_report(exam, paper, home=None, out=print):
     return 0
 
 
+# release 2026.12.18 R1.3.3 T-9: a wave's late job totals (`jobs_tokens ... @<ms>`, Orchestrate O2-3) join the wave's
+# line, so "slowest" is the real slowest (R1.3.1 bench: every wave showed n-1 durations — the late job was the slow one).
+C_WAVE_MERGE = True
+
+
+def fig_read_report(bs):
+    """R1.3.3 T-8 — [line]: figure reads logged (bv.fig_read_log, every batch) and how many repeat an image the same
+    reviewer was already given for that question (same SHA-256) — the measurement that decides whether a proven read
+    may ever be reused. [] when nothing is logged. Pure; never raises."""
+    try:
+        b = bs if isinstance(bs, dict) else {}
+        logs = [((b.get("bv") or {}).get("fig_read_log") or [])]
+        for h in ((b.get("bv_history") or {}).values() if isinstance(b.get("bv_history"), dict) else []):
+            if isinstance(h, dict):
+                logs.append(h.get("fig_read_log") or [])
+        n = rep_n = 0
+        for lg in logs:
+            seen = set()
+            for e in lg if isinstance(lg, list) else []:
+                if not isinstance(e, dict) or not e.get("sha"):
+                    continue
+                n += 1
+                k = (str(e.get("role")), str(e.get("q")), e["sha"])
+                if k in seen:
+                    rep_n += 1
+                seen.add(k)
+        if not n:
+            return []
+        return [f"FIGURE READS: {n} figure transcription(s) asked; {rep_n} of them repeat an image the same reviewer "
+                f"already read for that question (identical bytes) — measurement only (R1.3.3 T-8)."]
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
 def wave_report(events):
     """R1.3.2 R2-4 — [line] per review wave that logged job durations (kind=<tokens>@<ms>): the jobs started (jobs_start
     --jobs), the durations logged, the slowest and the median job. A report line; never blocks. Pure."""
-    out, started = [], None
+    out, started, wave_t, ms = [], None, None, []
+
+    def _flush():
+        if ms:
+            sm = sorted(ms)
+            out.append(f"WAVE {wave_t or '?'}: {started if started is not None else '?'} job(s) started, "
+                       f"{len(sm)} duration(s) — slowest {sm[-1] / 60000:.1f} min, median "
+                       f"{sm[len(sm) // 2] / 60000:.1f} min")
     try:
         for e in events or []:
             if not isinstance(e, dict):
                 continue
             if e.get("event") == "jobs_start":
+                if C_WAVE_MERGE:                        # R1.3.3 T-9: one line per wave, late totals included
+                    _flush()
+                    ms, wave_t = [], None
                 started = _jobs_count(e.get("jobs"))
             elif e.get("event") in ("jobs_return", "jobs_tokens") and isinstance(e.get("agent_ms"), list):
-                ms = sorted(int(x[1]) for x in e["agent_ms"] if isinstance(x, (list, tuple)) and len(x) == 2
-                            and str(x[1]).isdigit())
-                if ms:
-                    out.append(f"WAVE {e.get('t', '?')}: {started if started is not None else '?'} job(s) started, "
-                               f"{len(ms)} duration(s) — slowest {ms[-1] / 60000:.1f} min, median "
-                               f"{ms[len(ms) // 2] / 60000:.1f} min")
+                got = [int(x[1]) for x in e["agent_ms"] if isinstance(x, (list, tuple)) and len(x) == 2
+                       and str(x[1]).isdigit()]
+                if not C_WAVE_MERGE:                    # release 2026.12.17: one line per event
+                    ms, wave_t = got, e.get("t", "?")
+                    _flush()
+                    ms = []
+                    continue
+                if got:
+                    ms += got
+                    wave_t = wave_t or e.get("t", "?")
+        if C_WAVE_MERGE:
+            _flush()
     except Exception:                                   # noqa: BLE001
         return out
     return out
@@ -3468,7 +3692,8 @@ def main():
     ap.add_argument("--run-section", default=None, metavar="ID",
                     help="GAP-2026-11-13-STEP7-SPEED: run the RUN-BLOCK <ID> of the verified spec in the paper's namespace")
     ap.add_argument("--show-section", default=None, metavar="ID",
-                    help="print the code of RUN-BLOCK <ID> (only when a repair of its failure needs the code)")
+                    help="print the code of RUN-BLOCK <ID> (only when a repair of its failure needs the code); R1.3.3: "
+                         "or reference text a read leaves out — S4-11, S12, GLOSSARY, GLOSSARY:<gate>, or a section id")
     ap.add_argument("--set", dest="sets", action="append", default=[], metavar="NAME=JSON")
     ap.add_argument("--set-file", dest="set_files", action="append", default=[], metavar="NAME=PATH")
     ap.add_argument("--level", default=None)
@@ -3520,9 +3745,8 @@ def main():
         if str(args.show_section).startswith('LEGACY:'):
             sys.exit(show_legacy_section(args.show_section, args.spec or NS_SPEC_DEFAULT))
         _blk = ns_run_blocks(args.spec or NS_SPEC_DEFAULT).get(args.show_section)
-        if _blk is None:
-            print(f"FW-NS: no RUN-BLOCK {args.show_section}.")
-            sys.exit(2)
+        if _blk is None:                                # R1.3.3 T-4 / T-6: reference text by id
+            sys.exit(show_text_section(args.show_section, args.spec or NS_SPEC_DEFAULT))
         print(_blk[1])
         sys.exit(0)
     if args.run_section:
@@ -3726,6 +3950,160 @@ def main():
     notice = orchestrated_notice(args.trigger) if args.trigger else None
     if notice:
         print("\n" + notice)
+
+
+def _r133_self_test(check, fx, tmp, env, run):
+    """R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2): T-1 fresh-worker guard, T-9 job durations, T-4 read scopes."""
+    import subprocess
+    global C_ROOM_FRESH_GUARD
+    td = os.path.join(tmp, "r133")
+    os.makedirs(td, exist_ok=True)
+    old_home = os.environ.get("FW_HOME")
+    try:
+        # T-1: the newest room line since the last worker start decides; refused = only a fresh_refused event
+        ev0 = [{"event": "run_start"}, {"event": "worker_start", "agent": "worker", "reason": "first"},
+               {"event": "room_check", "message": "standby", "decision": "START"},
+               {"event": "room_check", "message": "grade-returned", "decision": "REUSE"}]
+        check("r133 T-1: fresh_guard_decision reads the newest non-standby room line since the last worker start",
+              fresh_guard_decision(ev0) == "REUSE"
+              and fresh_guard_decision(ev0 + [{"event": "standby_used"}]) is None
+              and fresh_guard_decision(ev0 + [{"event": "room_check", "message": "continue", "decision": "FRESH"}])
+              == "FRESH" and fresh_guard_decision([]) is None and fresh_guard_decision(None) is None
+              and fresh_guard_decision([None, 3, "x"]) is None
+              and fresh_guard_decision([{"event": "room_check", "message": "continue", "decision": "REUSE"},
+                                        {"event": "run_start"}]) is None)
+        hm = os.path.join(td, "home"); os.makedirs(hm)
+        e2 = dict(env, FW_HOME=hm)
+
+        def _tl(*a):
+            p = subprocess.run([sys.executable, os.path.abspath(__file__), "--timing-log", *a], capture_output=True,
+                               text=True, env=e2)
+            return p.returncode, p.stdout
+
+        def _evs():
+            return [e.get("event") for e in (_load_json(os.path.join(hm, TIMING_FILE)) or {}).get("events", [])]
+        json.dump({"events": ev0}, open(os.path.join(hm, TIMING_FILE), "w"))
+        r1, o1 = _tl("worker_start", "--agent", "worker", "--reason", "room")
+        r2, o2 = _tl("worker_start", "--agent", "worker", "--reason", "rotate")
+        refused_then = _evs()
+        json.dump({"events": ev0 + [{"event": "room_check", "message": "grade-returned", "decision": "STANDBY"}]},
+                  open(os.path.join(hm, TIMING_FILE), "w"))
+        r3, o3 = _tl("worker_start", "--agent", "worker", "--reason", "room")
+        json.dump({"events": ev0 + [{"event": "room_check", "message": "grade-returned", "decision": "FRESH"}]},
+                  open(os.path.join(hm, TIMING_FILE), "w"))
+        r4, o4 = _tl("worker_start", "--agent", "worker", "--reason", "room")
+        json.dump({"events": [{"event": "run_start"}]}, open(os.path.join(hm, TIMING_FILE), "w"))
+        r5, o5 = _tl("worker_start", "--agent", "worker", "--reason", "room")      # no room line at all: allowed
+        json.dump({"events": ev0}, open(os.path.join(hm, TIMING_FILE), "w"))
+        r6, o6 = _tl("worker_start", "--agent", "standby")                        # a standby start: never refused
+        json.dump({"events": ev0}, open(os.path.join(hm, TIMING_FILE), "w"))
+        r7, o7 = _tl("worker_start", "--agent", "worker", "--reason", "resume")   # O2-5 condition 1: never refused
+        C_ROOM_FRESH_GUARD = False
+        try:
+            off = fresh_guard_decision(ev0)              # pure helper is unchanged; the switch only gates timing_log
+        finally:
+            C_ROOM_FRESH_GUARD = True
+        check("r133 T-1: a room fresh start is refused after REUSE / STANDBY (one fresh_refused event, no worker_start), "
+              "allowed after FRESH or with no room line; rotate / standby starts are never refused",
+              r1 == 0 and "FRESH WORKER REFUSED: the room line said REUSE" in o1 and "send the message to the worker"
+              in o1 and refused_then.count("fresh_refused") == 1 and refused_then.count("worker_start") == 2
+              and r2 == 0 and "TIMING logged: worker_start" in o2
+              and r3 == 0 and "READY standby" in o3 and "TIMING logged" not in o3
+              and r4 == 0 and "TIMING logged: worker_start" in o4
+              and r5 == 0 and "TIMING logged: worker_start" in o5
+              and r6 == 0 and "TIMING logged: worker_start" in o6 and off == "REUSE"
+              and r7 == 0 and "TIMING logged: worker_start" in o7 and "--reason resume" in o1)
+        rc_lines = rotate_check(ev0 + [{"event": "fresh_refused", "decision": "REUSE"}])
+        check("r133 T-1: ROTATE CHECK counts the refusals",
+              rc_lines and "1 fresh start(s) refused (R1.3.3 T-1)" in rc_lines[0])
+        # T-9: a late total with @ms joins its wave's line; off = release 2026.12.17's line per event
+        global C_WAVE_MERGE
+        _w9 = [{"event": "jobs_start", "jobs": 3},
+               {"event": "jobs_return", "t": "T1", "agent_ms": [["reviewer", 60000], ["reviewer", 90000]]},
+               {"event": "jobs_tokens", "t": "T2", "agent_ms": [["reviewer", 240000]]},
+               {"event": "jobs_start", "jobs": 1},
+               {"event": "jobs_return", "t": "T3", "agent_ms": [["adjudicator", 30000]]},
+               {"event": "jobs_start", "jobs": 2}]
+        _m9 = wave_report(_w9)
+        C_WAVE_MERGE = False
+        try:
+            _o9 = wave_report(_w9)
+        finally:
+            C_WAVE_MERGE = True
+        _bs8 = {"bv": {"fig_read_log": [{"role": "reviewer_1", "q": "1", "sha": "a"},
+                                         {"role": "reviewer_1", "q": "1", "sha": "a"},
+                                         {"role": "reviewer_2", "q": "1", "sha": "a"}, {"sha": None}]},
+                "bv_history": {"1": {"fig_read_log": [{"role": "reviewer_1", "q": "1", "sha": "a"}]}, "2": "x"}}
+        check("r133 T-8: FIGURE READS counts reads and same-reviewer repeats of identical images, per batch; nothing "
+              "logged -> no line; bad input -> no line",
+              fig_read_report(_bs8) == ["FIGURE READS: 4 figure transcription(s) asked; 1 of them repeat an image the "
+                                        "same reviewer already read for that question (identical bytes) — measurement "
+                                        "only (R1.3.3 T-8)."]
+              and fig_read_report({}) == [] and fig_read_report(None) == [] and fig_read_report({"bv": "x"}) == [])
+        check("r133 T-9: one WAVE line per wave with the late jobs_tokens duration included (the real slowest); a wave "
+              "with no durations prints nothing; off -> one line per event as in 2026.12.17",
+              _m9 == ["WAVE T1: 3 job(s) started, 3 duration(s) — slowest 4.0 min, median 1.5 min",
+                      "WAVE T3: 1 job(s) started, 1 duration(s) — slowest 0.5 min, median 0.5 min"]
+              and _o9 == ["WAVE T1: 3 job(s) started, 2 duration(s) — slowest 1.5 min, median 1.5 min",
+                          "WAVE T2: 3 job(s) started, 1 duration(s) — slowest 4.0 min, median 4.0 min",
+                          "WAVE T3: 1 job(s) started, 1 duration(s) — slowest 0.5 min, median 0.5 min"]
+              and wave_report(None) == [] and wave_report([None, {"event": "jobs_tokens", "agent_ms": "x"}]) == [])
+        # T-4: resume proof and read scope
+        global C_ONDEMAND_R133, C_RESUME_SCOPE
+        _rb = os.path.join(td, "EX_M1_batch_state.json")
+        _full = {"batch_plan": [{"batch_id": 1}, {"batch_id": 2}], "subtopic_by_qnum": {"1": "s1"},
+                 "batches_completed": [1]}
+
+        def _res(bs_):
+            if bs_ is None:
+                if os.path.exists(_rb):
+                    os.remove(_rb)
+            elif isinstance(bs_, str):
+                open(_rb, "w").write(bs_)
+            else:
+                json.dump(bs_, open(_rb, "w"))
+            return _resumed_from_disk(_rb)
+        check("r133 T-4: a resume is proven only by a batch plan, a placement plan and a completed batch",
+              _res(_full) is True and _res(dict(_full, batches_completed=[])) is False
+              and _res(dict(_full, subtopic_by_qnum={})) is False and _res(dict(_full, batch_plan=[])) is False
+              and _res({k: v for k, v in _full.items() if k != "batches_completed"}) is False
+              and _res(dict(_full, batches_completed="1")) is False and _res("{not json") is False
+              and _res(None) is False and _resumed_from_disk(None) is False and _res([1, 2]) is False)
+        _cwd = os.getcwd()
+        _ov = os.path.join(td, "ov"); os.makedirs(_ov)
+        os.chdir(_ov)
+        try:
+            _res(_full)
+            _sp = ["Framework_MockTestCreate.md", "Framework_DeliveryFooter.md"]
+            _a = _read_scope("TestCreate", _rb, _sp)
+            _b = _read_scope("MockCreate", None, _sp)
+            _c = _read_scope("PYQScan", _rb, _sp)
+            C_RESUME_SCOPE = False
+            _d = _read_scope("TestCreate", _rb, _sp)
+            C_ONDEMAND_R133 = False
+            _e = _read_scope("TestCreate", _rb, _sp)
+            C_ONDEMAND_R133 = C_RESUME_SCOPE = True
+            json.dump({"project_unverified": [{"file": "Framework_MockTestCreate.md", "sha256": "x"}]},
+                      open(".spec_provenance.json", "w"))
+            _f = _read_scope("TestCreate", _rb, _sp)
+            _g = _read_scope("TestCreate", _rb, ["Framework_DeliveryFooter.md"])
+            open(".spec_provenance.json", "w").write("{bad")
+            _h = _read_scope("TestCreate", _rb, _sp)
+        finally:
+            C_ONDEMAND_R133 = C_RESUME_SCOPE = True
+            os.chdir(_cwd)
+        check("r133 T-4: read scope — on-demand on every Create read, resume only when proven, never for another step, "
+              "nothing for a project-override Create spec, each switch off on its own",
+              _a[0] == ("@ondemand", "@resume") and "resumes from disk" in _a[1] and "GLOSSARY:<gate>" in _a[1]
+              and _b[0] == ("@ondemand",) and "resumes" not in _b[1] and _c == ((), None)
+              and _d[0] == ("@ondemand",) and _e == ((), None)
+              and _f[0] == () and "project-override" in _f[1] and _g[0] == ("@ondemand", "@resume")
+              and _h[0] == ("@ondemand", "@resume"))
+    finally:
+        if old_home is None:
+            os.environ.pop("FW_HOME", None)
+        else:
+            os.environ["FW_HOME"] = old_home
 
 
 def _r131_self_test(check, fx, tmp, env, run):
@@ -3939,7 +4317,8 @@ def self_test():
            "## S13-2G — INDEPENDENT REVIEW", "review",
            "## S13-9A — Post-delivery footer", "footer law",
            "## S17-2 — Downstream handoff", "handoff", "# ═══════",
-           "# §18 — AUDIT GATE GLOSSARY", "glossary law",
+           "# §18 — AUDIT GATE GLOSSARY", "glossary law", "  | G-KEY | key entry per Q | YES | add it |",
+           "# ═══════", "# §19 — EDGE-CASE CHECKLIST", "edge law",
            "# END OF Framework_MockTestCreate v9.0", ""]
     files = {"Framework_MockTestCreate.md": "\n".join(mtc),
              "Framework_MockTestOrchestrate.md":
@@ -3970,7 +4349,11 @@ def self_test():
 
     # D1 + D5: verify passes; surface notice when the project dir is absent; budget block
     rc, out = run(fx, "--trigger", "TestCreate")
-    final_n = sum(len(ss.pack_chunks(os.path.join(fx, f), ss.chunk_plan(sec, f, "FINAL", fx))) for f in route)
+    # R1.3.3 T-4 / T-6: a TestCreate read leaves the on-demand text out (the §18 glossary of this fixture)
+    final_n = sum(len(ss.pack_chunks(os.path.join(fx, f), ss.chunk_plan(sec, f, "FINAL", fx, "TestCreate",
+                                                                        ("@ondemand",)))) for f in route)
+    _odl = {(f, j) for f in route for rs in ((sec["files"][f].get("ondemand_ranges") or {}).values())
+            for a, b in rs for j in range(a, b + 1)}
     check("verify passes on the fixture corpus", rc == 0 and "VERIFIED" in out)
     check("D1 surface notice when the project dir is absent",
           "SURFACE: project files are not mounted" in out and "--stage-inputs" in out)
@@ -4024,9 +4407,22 @@ def self_test():
 
     outs, rc, last = read_all()
     st = state()
-    whole = "".join(open(os.path.join(fx, f), encoding="utf-8").read() for f in route)
-    check("FINAL read serves every routed spec whole, byte for byte",
-          rc == 0 and len(outs) == final_n and bodies(outs) == whole)
+    whole = "".join("\n".join(ln for j, ln in enumerate(open(os.path.join(fx, f), encoding="utf-8").read().split("\n"), 1)
+                              if (f, j) not in _odl) for f in route)
+    _cutnote = re.compile(r"        ⋯ \(lines \d+-\d+: [^\n]*\n")
+    check("FINAL read serves every routed spec whole, byte for byte (R1.3.3: but its on-demand text)",
+          rc == 0 and len(outs) == final_n and _cutnote.sub("", bodies(outs)) == whole and len(_odl) == 4
+          and "glossary law" not in bodies(outs) and "edge law" in bodies(outs))
+    rc, out = run(fx, "--show-section", "GLOSSARY:G-KEY", "--spec", "Framework_MockTestCreate.md")
+    rc2, out2 = run(fx, "--show-section", "GLOSSARY", "--spec", "Framework_MockTestCreate.md")
+    rc3, out3 = run(fx, "--show-section", "GLOSSARY:G-NOPE", "--spec", "Framework_MockTestCreate.md")
+    rc4, out4 = run(fx, "--show-section", "S13-9A", "--spec", "Framework_MockTestCreate.md")
+    rc5, out5 = run(fx, "--show-section", "S99-9", "--spec", "Framework_MockTestCreate.md")
+    check("R1.3.3 --show-section prints on-demand text, one gate's glossary rows, a section; unknown -> exit 2",
+          rc == 0 and "| G-KEY |" in out and "glossary law" not in out
+          and rc2 == 0 and "glossary law" in out2 and "edge law" not in out2
+          and rc3 == 2 and "no entry for G-NOPE" in out3 and rc4 == 0 and "footer law" in out4
+          and "## S17-2" not in out4 and rc5 == 2)
     check("every chunk within 300 lines and 28,000 B",
           all(c["end"] - c["start"] + 1 <= 300 for c in st["chunks"])
           and all(len(re.search(r"===\n(.*)=== END", o, re.S).group(1).encode()) <= 28000
@@ -4063,20 +4459,20 @@ def self_test():
     nf = state()
     lines = open(os.path.join(fx, "Framework_MockTestCreate.md"), encoding="utf-8").read().split("\n")
     served = {(c["file"], j) for c in nf["chunks"] for a, b in _chunk_segs(c) for j in range(a, b + 1)}
-    plan = {(f, j) for f in route for a, b in ss.read_plan(sec, f, "NON-FINAL")
+    plan = {(f, j) for f in route for a, b in ss.read_plan(sec, f, "NON-FINAL", "TestCreate", ("@ondemand",))
             for j in range(a, b + 1)}
     text = bodies(outs)
     check("NON-FINAL read covers exactly read_plan(NON-FINAL)",
           rc == 0 and nf["class"] == "NON-FINAL" and served == plan)
-    check("NON-FINAL read serves the MANDATES and the §18 banner, not S13-2F/2G",
-          "# MANDATE 0" in text and "# MANDATE 1" in text and "# §18 — AUDIT" in text
+    check("NON-FINAL read serves the MANDATES and the §19 banner (R1.3.3: §18 on demand), not S13-2F/2G",
+          "# MANDATE 0" in text and "# MANDATE 1" in text and "# §19 — EDGE" in text and "# §18 — AUDIT" not in text
           and "## S13-2F" not in text and "## S13-2G" not in text and "footer law" in text)
     outs_e, rc, _ = read_all("--progress", bs_path, "--escalate")
     esc = state(esc=True)
     eserved = {(c["file"], j) for c in esc["chunks"] for a, b in _chunk_segs(c) for j in range(a, b + 1)}
     check("escalation serves exactly the complement, as its own read",
           rc == 0 and esc["read_id"] != nf["read_id"] and not (eserved & served)
-          and eserved | served == {(f, j) for f in route for j in range(1, sec["files"][f]["lines"] + 1)}
+          and eserved | served == {(f, j) for f in route for j in range(1, sec["files"][f]["lines"] + 1)} - _odl
           and "## S13-2F" in bodies(outs_e) and "# MANDATE 0" not in bodies(outs_e))
     rc, out = run(fx, "--retention", codes(esc), "--escalate", "--when", "before-final")
     check("escalation retention checks the escalation read",
@@ -5068,6 +5464,7 @@ def self_test():
             os.environ["FW_HOME"] = _old_h22
     # ── R1.3.1 Part A (GAP-2026-12-07-R1.3.1-PLAN rev 2), on the fixture corpus before it is removed ──
     _r131_self_test(check, fx, tmp, env, run)
+    _r133_self_test(check, fx, tmp, env, run)
     shutil.rmtree(tmp, ignore_errors=True)
     # 2026.11.13 — the python session (--session-start / --run-block)
     _ns_ok, _ns_bad = ns_self_test()

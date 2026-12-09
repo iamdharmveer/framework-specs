@@ -1,5 +1,70 @@
 # Changelog
 
+## 2026.12.18 — GAP-2026-12-08-R1.3.3-PLAN rev 2 (R1.3.3): fewer tokens per run, same questions — every exam
+
+(over release 2026.12.17. Owner go-ahead 2026-12-08: one release; OD-8 Layer-1 checklist as engine code; OD-9 history
+out of the rule sections; OD-10 rank text table on. bootstrap; final_assembly v1.38.0; blueprint_core v2.24;
+audit_canonical v2.53; spec_sections; audit_specs_ext (SPEC-READ-GROWTH counts on-demand text); NEW audit_rule_ledger.py
++ RULE_LEDGER.json (CI step; CLAUDE.md count 62 -> 64); Framework_MockTestCreate v8.22; Framework_MockTestOrchestrate v1.22.0; SESSION_BUDGET.json
+read_growth_baseline_bytes MockCreate / TestCreate 794,337 -> 709,907 (a cut read lowers its baseline, so the saving
+cannot be spent later). No new hard stop, loop, job type or review round; no change to a gate's rule, the key rule,
+quorum, BV_MAX_ROUNDS, the ladder, difficulty measurement, rendering or LEAN_AGENT_DEFS. Every engine change behind a
+named C_* constant; off = 2026.12.17.)
+
+**Evidence (R1.3.1 bench, 2026-12-08: 4.4 M tokens, 4 worker lives).** 05:15:21 a fresh worker was started against a
+REUSE room line (0.34 M). Worker read 298k / 317k tokens (batch-1 / last-batch life). 46 of 62 reviewer packets carried
+counting rules none of their items used; 52 % of ranking text repeated inside its packet. The hand Layer-1 report
+marked ten twin gates "PASS — auditor line not present" while their lines were present (looked up by the wrong name).
+
+**Shipped.**
+- T-1 (C_ROOM_FRESH_GUARD): `--timing-log worker_start --agent worker --reason room` refuses the start when the newest
+  room line since the last worker start said REUSE / STANDBY (prints what to do; logs fresh_refused; ROTATE CHECK counts
+  it). Replay on the R1.3.1 log: 05:15:21 refused, every other start allowed.
+- T-2 (C_COUNT_RULES_IF_COUNTED): counting_rules only in a packet with a 'count' item. T-3: C_RANK_TEXT_TABLE on.
+  Replay on the 62 R1.3.1 packets: all decode to the original; 1,362,399 -> 835,152 B (-38.7 %, ~0.23 M tokens).
+- T-4 (C_ONDEMAND_R133, C_RESUME_SCOPE): a MockCreate / TestCreate read leaves out the S4-11 hand list, the §12 gate
+  catalogue and the §18 glossary (`--show-section S4-11 | S12 | GLOSSARY | GLOSSARY:<gate> | <section id>`); a worker
+  that resumes from disk (batch_plan + subtopic_by_qnum + a completed batch) is not served the session-start sections
+  the engine already ran. Every writing rule stays (S3-12d, S3-17c, S3-1, S3-8L, S3-15L, S3-19 kept). Not for a
+  project-override spec; --escalate unchanged.
+- T-6 (C_LAYER1_ENGINE, OD-8): `audit_canonical --layer1-report <gate report file>` writes the 65-item S4-11 checklist
+  from the audit run (twins take their gate's verdict, NOT RUN when absent — never a pass; own checks incl. per-question
+  G-BLANK and one-form G-OPTLABEL, stricter than A-BLANKSEP / A-OPTLABEL); the worker adds two lines (G-STEM-SUBPART,
+  G-UNIQUE-JUDGE). Parity on the R1.3.1 paper, both batches: no verdict worse than the hand report. Planted defects
+  (font, "(1)" label, one-space label, header, missing blank, bold, key entry, scenario, verification, off-plan
+  subtopic): every one FAILs its item.
+- T-5 (OD-9): only provable history moved — Appendix B (M1 defect log) and the v1.0-v3.9 summary. audit_rule_ledger:
+  0 rule sentences lost, 110/110 code fences kept. The other target sections interleave history with rules (S6-3b,
+  S4-7, S7-CONCEPT …); nothing there moved.
+- T-8 (C_FIG_READ_LOG): MEASUREMENT ONLY — the run report counts figure transcriptions that repeat identical image
+  bytes. Reusing a proven figure across rewritten text would bypass the new-text reread rule (R0.5a T1, LAW-BC-5 /
+  LAW-ORG-8), so nothing is reused.
+- T-9: one WAVE line per wave with late totals (C_WAVE_MERGE); A-DUP OK on a series' first paper (C_ADUP_FIRST_PAPER);
+  Orchestrate O2-3 worker=<W> on every jobs_start with a known total, late totals with @<ms>.
+
+**Second check (2026-12-08, before deploy) — fixed in this release:** every engine Layer-1 check re-read against its
+S4-11 / §12 text. G-SELFCOUNT: this batch only, dormant with no band / not three bands (was: every question). G-FIGSEM:
+paper_pipeline.validate_semantic_object, the renderer's own validator. G-ALLOC: exact count per subtopic so far against
+the plan (was: per slot — a lawful R5 swap could false-FAIL). G-MSQ-SET / G-MSQ-CARD / G-NAT-ANSWER: questions found by
+answer_cardinality 'multi' / answer_type 'numerical' (was: qtype — under-checked), AOTA under multi, integral NAT,
+malformed ca_range, string keys. G-FORMATDUP: concept_group falls back to subtopic_id; class names normalised.
+G-OPTLABEL: one form per paper, no comparison with section_rules' label token (the configured format may come from
+exam_config). T-1: `--reason resume` (O2-5 condition 1 — the tool cannot resume the worker) is never refused, and a run
+start never inherits the previous run's room line (no possible deadlock). S4-11: the two worker lines are appended after
+the batch's LAST auditor run.
+
+**Measured read (R1.3.1 paper state):** batch-1 life 684,423 -> 596,870 B (298k -> 259k tok); last-batch life 730,056 ->
+615,198 B (317k -> 267k tok). Room replay: life 1 keeps batch 1, one standby takes batch 2 + Final Assembly (2 lives).
+
+**Expected effect (a run like the bench):** about -0.9 to -1.0 M tokens = -20 % to -23 % (T-1 0.34, T-2/3 0.23, read
+0.08, Layer-1 writing 0.03-0.06, fewer lives 0.22-0.30). Below the 25 % aim: T-5 gave ~0 instead of 0.09-0.11 M and T-8 is
+measurement only. The bench decides.
+
+**Verification:** self-tests (audit_canonical 744, bootstrap 151, final_assembly 370, blueprint_core 1943,
+spec_sections 43, audit_rule_ledger 12, audit_specs_ext 27); mutation kills for every new FAIL branch (26/26); full CI;
+switches off = 2026.12.17 (read plans, worker / standby prompt, auditor output except T-9 A-DUP, replays a1 / a5 / b1);
+fuzz 6,300 malformed inputs, 0 errors.
+
 ## 2026.12.17 — GAP-2026-12-07-R1.3.2-PLAN rev 2 (R1.3.2): one room rule, a wider review wave on request, job durations — every exam
 
 (over release 2026.12.16, built and verified with it; deploy both together over 2026.12.15. Owner go-ahead 2026-12-07:

@@ -42,6 +42,9 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.24 (2026-12-08) — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2). T-3 (owner OD-10): C_RANK_TEXT_TABLE
+      switched ON — a reviewer packet carries each ranking text once (rank_texts) and rank_items name it by ref; lossless
+      (r3_rank_text_resolve), labels / shuffle / map / grading untouched. No other change.
     v2.23 (2026-12-07) — releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2 (GAP-2026-12-07-R1.3.1-PLAN rev 2,
       GAP-2026-12-07-R1.3.2-PLAN rev 2). B5: NEW C_ASSUME_FIGURE_TEXT — _assume_norm unifies dash forms and ';' '/'
       newline with ','; bc_assumption_stated tries once more with '-' and spaces removed; bc_assumption_item_text(entry,
@@ -36477,7 +36480,7 @@ def _r3_item_text_parity(e):
 # several questions of one job). With the switch on, a packet carries each text ONCE in 'rank_texts' {T1: text, …}
 # (numbered by first appearance) and every rank_items entry names it by 'ref' — the question's own text included, so the
 # packet shape never marks which item is new; labels, the shuffle and the map are untouched; no anchor id appears.
-C_RANK_TEXT_TABLE = False
+C_RANK_TEXT_TABLE = True       # R1.3.3 T-3 (OD-10): on
 RANK_TEXT_TABLE_NOTE = " (with a rank_texts table, an item's text is rank_texts[ref])"
 
 

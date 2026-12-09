@@ -18,6 +18,13 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.38.0 — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2). T-2: NEW C_COUNT_RULES_IF_COUNTED,
+      bv_trim_counting_rules — a reviewer packet carries counting_rules only when one of its items has task 'count'. T-3
+      (OD-10): the rank text table (bc.C_RANK_TEXT_TABLE) is ON. T-8 (measurement only): NEW C_FIG_READ_LOG,
+      FIG_READ_LOG_MAX, bv_note_figure_reads, fig_reread_count — bv.fig_read_log (kept in bv_history) records each asked
+      figure transcription with the image hashes, so a repeat of identical bytes is counted; nothing is reused or skipped.
+      _r133_fa_self_test. No new stop; no decision changes.
+
     v1.37.0 — releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2 (GAP-2026-12-07-R1.3.1-PLAN rev 2, GAP-2026-12-07-R1.3.2-
       PLAN rev 2). B3: NEW C_PREREVIEW_SKIP_COMPOSITION, BC_PREREVIEW_COMPOSITION_GATES (bc.NF_DISCLOSE_GATES minus
       A-INTRADUP / A-KEYLEAK) — bc_prereview_gaps never sends back a paper-composition gate no rewrite of the
@@ -2369,6 +2376,72 @@ BV_A2_CALLS_KEEP = 50                # R1.2 F-S3: STEP A2 calls kept in batch_st
 BV_TIMING_FILE = 'fw_run_timing.json'   # = bootstrap.TIMING_FILE (bootstrap --timing-log writes it in the home folder)
 
 
+# release 2026.12.18 R1.3.3 T-2 (GAP-2026-12-08-R1.3.3-PLAN rev 2): a reviewer packet carries 'counting_rules' only
+# when one of its items has task 'count' (the brief limits them to count items; R1.3.1 bench: 46 of 63 packets carried
+# ~4.4 KB of them with no count item). Nothing else in the packet changes. False = release 2026.12.17.
+C_COUNT_RULES_IF_COUNTED = True
+
+
+def bv_trim_counting_rules(packet):
+    """R1.3.3 T-2 — the packet without 'counting_rules' when no item's task is 'count' (and the switch is on); the
+    packet unchanged otherwise. A non-dict passes through. Pure; never raises."""
+    try:
+        if (not C_COUNT_RULES_IF_COUNTED or not isinstance(packet, dict) or 'counting_rules' not in packet
+                or any(isinstance(r, dict) and r.get('task') == 'count' for r in (packet.get('items') or []))):
+            return packet
+        return {k: v for k, v in packet.items() if k != 'counting_rules'}
+    except Exception:                                   # noqa: BLE001
+        return packet
+
+
+# release 2026.12.18 R1.3.3 T-8 (GAP-2026-12-08-R1.3.3-PLAN rev 2) — MEASURE FIRST. Each figure a reviewer is asked to
+# transcribe is logged with its image's SHA-256 (bv.fig_read_log), so the next bench shows how many re-reads were of a
+# byte-identical image. Nothing about what is asked changes: a new text keeps clearing its figure reads (R0.5a T1), the
+# blind read-back of LAW-BC-5 / LAW-ORG-8 is untouched. False = release 2026.12.17.
+C_FIG_READ_LOG = True
+FIG_READ_LOG_MAX = 2000
+
+
+def bv_note_figure_reads(state, round_label, role, row):
+    """R1.3.3 T-8 — append {'r', 'role', 'q', 'file', 'sha'} to state['fig_read_log'] for every file of row's
+    'figures_to_read' (paths in the job folder); at most FIG_READ_LOG_MAX entries. Measurement only; never raises."""
+    try:
+        import os as _o8
+        if not C_FIG_READ_LOG or not isinstance(state, dict) or not isinstance(row, dict):
+            return
+        log = state.setdefault('fig_read_log', [])
+        for f in row.get('figures_to_read') or []:
+            if len(log) >= FIG_READ_LOG_MAX:
+                return
+            try:
+                with open(f, 'rb') as fh:
+                    sha = hashlib.sha256(fh.read()).hexdigest()[:16]
+            except Exception:                           # noqa: BLE001
+                sha = None
+            log.append({'r': str(round_label), 'role': str(role), 'q': str(row.get('q')),
+                        'file': _o8.path.basename(str(f)), 'sha': sha})
+    except Exception:                                   # noqa: BLE001
+        return
+
+
+def fig_reread_count(log):
+    """R1.3.3 T-8 — (reads, repeats): figure reads logged, and how many repeat an image the same reviewer was already
+    given in an earlier round of this question (same SHA-256). Pure; never raises."""
+    try:
+        seen, rep_n, n = set(), 0, 0
+        for e in log or []:
+            if not isinstance(e, dict) or not e.get('sha'):
+                continue
+            n += 1
+            k = (str(e.get('role')), str(e.get('q')), e['sha'])
+            if k in seen:
+                rep_n += 1
+            seen.add(k)
+        return n, rep_n
+    except Exception:                                   # noqa: BLE001
+        return 0, 0
+
+
 C_UNASK_UNDISPATCHED = True          # R1.3.1 B4: a moot round that was never started is un-asked (False = 2026.12.15)
 
 
@@ -2928,7 +3001,8 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                     {k: _st_bv.get(k) for k in ('prereview', 'prereview_fig', 'prereview_log', 'selfcount', 'asked',
                                                 'ask_sha', 'packet_missing', 'jobs', 'jobs_log', 'ask_reasons', 'timing',
                                                 'round', 'floor_advice', 'render_missing')
-                                     + (('precheck_log',) if C_PRECHECK_LOG else ()) if k in _st_bv}, default=str))
+                                     + (('precheck_log',) if C_PRECHECK_LOG else ())
+                                     + (('fig_read_log',) if C_FIG_READ_LOG else ()) if k in _st_bv}, default=str))
             except Exception as _tle:                   # noqa: BLE001
                 _say(f"TELEMETRY: bv_history not recorded ({type(_tle).__name__})")
         _st_bv.clear()
@@ -3468,7 +3542,8 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 _jb['brief'] = (bc.BV_BRIEF_REVIEWER_R3_FIG if bc.bv_brief_needs_fig(
                     {str(_q5): _cm_bv.get(_q5) for _q5 in _jb['qs']}, {str(_q5): bv_fig_specs_of(home, _q5) for _q5 in _jb['qs']},
                     _bs_bv.get('math_typeset'), _man_bv) else bc.BV_BRIEF_REVIEWER_R3)
-                if getattr(bc, 'C_RANK_TEXT_TABLE', False):    # R1.3.2 R2-3 (built off; R1.4 A/B)
+                _jb['packet'] = bv_trim_counting_rules(_jb['packet'])   # R1.3.3 T-2
+                if getattr(bc, 'C_RANK_TEXT_TABLE', False):    # R1.3.2 R2-3 (on from R1.3.3 T-3, OD-10)
                     _jb['packet'] = bc.r3_rank_text_table(_jb['packet'])
                     if 'rank_texts' in _jb['packet']:
                         _jb['brief'] = _jb['brief'].replace('real past questions of this exam under labels A, B, C …',
@@ -3492,6 +3567,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 if isinstance(_row.get('item'), dict) and _row['item'].get('figure_files'):
                     _row['item']['figure_files'] = [x for x in (_copy_into(_d, f, _row.get('q')) for f in _row['item']['figure_files']) if x]
                 _row['figures_to_read'] = [x for x in (_copy_into(_d, f, _row.get('q')) for f in (_row.get('figures_to_read') or [])) if x]
+                bv_note_figure_reads(_st_bv, _rlabel, _jb.get('role'), _row)          # R1.3.3 T-8 (measure only)
             _sha = hashlib.sha256(json.dumps(_pk, sort_keys=True, default=str, ensure_ascii=False).encode('utf-8')).hexdigest()
             json.dump(_pk, open(os.path.join(_d, 'packet.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
             open(os.path.join(_d, 'JOB_BRIEF.txt'), 'w', encoding='utf-8').write(_jb['brief'].replace('<JOB_DIR>', _d))
@@ -5083,6 +5159,59 @@ def _r131_fa_self_test(check):
               and len(_pl_off['1']['0']) == 1)
 
 
+def _r133_fa_self_test(check):
+    """R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2): T-2 counting rules only with a count item; T-3 the rank text table
+    on (OD-10) and its brief note lands once in both reviewer briefs."""
+    global C_COUNT_RULES_IF_COUNTED
+    _a3 = 'real past questions of this exam under labels A, B, C …'
+    _pk3 = {'items': [{'q': '1', 'task': 'rank', 'rank_items': [{'label': 'A', 'text': 'p1'}, {'label': 'B', 'text': 'n1'}]},
+                      {'q': '2', 'task': 'rank', 'rank_items': [{'label': 'A', 'text': 'n2'}, {'label': 'B', 'text': 'p1'}]}]}
+    _tb3 = bc.r3_rank_text_table(_pk3)
+    _br3 = [b.replace(_a3, _a3 + bc.RANK_TEXT_TABLE_NOTE, 1) for b in (bc.BV_BRIEF_REVIEWER_R3, bc.BV_BRIEF_REVIEWER_R3_FIG)]
+    check('r133_t3_rank_text_table_on_and_noted', bc.C_RANK_TEXT_TABLE is True and len(_tb3['rank_texts']) == 3
+          and bc.r3_rank_text_resolve(_tb3) == _pk3
+          and all(b.count(bc.RANK_TEXT_TABLE_NOTE) == 1 for b in _br3))
+    _pk = {'items': [{'q': '1', 'task': 'rank'}, {'q': '2', 'task': 'rank'}], 'labels': ['E', 'M', 'H'],
+           'counting_rules': {'x': 1}, 'decision_rule': 'd'}
+    _pk_c = dict(_pk, items=[{'q': '1', 'task': 'rank'}, {'q': '2', 'task': 'count'}])
+    _t = bv_trim_counting_rules(_pk)
+    C_COUNT_RULES_IF_COUNTED = False
+    try:
+        _off = bv_trim_counting_rules(_pk)
+    finally:
+        C_COUNT_RULES_IF_COUNTED = True
+    import tempfile as _tf8
+    import os
+    _d8 = _tf8.mkdtemp()
+    try:
+        _f1, _f2 = os.path.join(_d8, 'q1_problem.png'), os.path.join(_d8, 'q1_opt1.png')
+        open(_f1, 'wb').write(b'img-a'); open(_f2, 'wb').write(b'img-b')
+        _st8 = {}
+        bv_note_figure_reads(_st8, 'r1', 'reviewer_1', {'q': '1', 'figures_to_read': [_f1, _f2]})
+        bv_note_figure_reads(_st8, 'r3', 'reviewer_1', {'q': '1', 'figures_to_read': [_f1, os.path.join(_d8, 'gone.png')]})
+        bv_note_figure_reads(_st8, 'r3', 'reviewer_2', {'q': '1', 'figures_to_read': [_f1]})
+        global C_FIG_READ_LOG
+        C_FIG_READ_LOG = False
+        try:
+            _st8o = {}
+            bv_note_figure_reads(_st8o, 'r1', 'reviewer_1', {'q': '1', 'figures_to_read': [_f1]})
+        finally:
+            C_FIG_READ_LOG = True
+        check('r133_t8_figure_reads_logged_with_image_hash_measure_only',
+              len(_st8['fig_read_log']) == 5 and fig_reread_count(_st8['fig_read_log']) == (4, 1)
+              and _st8['fig_read_log'][3]['sha'] is None and _st8o == {}
+              and fig_reread_count(None) == (0, 0) and fig_reread_count([None, {'sha': None}]) == (0, 0))
+        bv_note_figure_reads(None, 'r', 'x', {}); bv_note_figure_reads({}, 'r', 'x', None)
+    finally:
+        import shutil as _sh8
+        _sh8.rmtree(_d8, ignore_errors=True)
+    check('r133_t2_counting_rules_only_with_a_count_item',
+          'counting_rules' not in _t and _t['items'] == _pk['items'] and _t['decision_rule'] == 'd'
+          and 'counting_rules' in _pk and bv_trim_counting_rules(_pk_c) is _pk_c and _off is _pk
+          and bv_trim_counting_rules(None) is None and bv_trim_counting_rules({'items': 'x'}) == {'items': 'x'}
+          and bv_trim_counting_rules({'items': [None], 'counting_rules': 1}) == {'items': [None]})
+
+
 def _r132_fa_self_test(check):
     """Release 2026.12.17 R1.3.2 (GAP-2026-12-07-R1.3.2-PLAN rev 2) — R2-2: a wider wave only after --wide-waves on in
     THIS run, and only for a round whose wave cap forced a job above review_qs_per_job (the R1.3 bench's 8-question
@@ -5139,7 +5268,7 @@ def _r132_fa_self_test(check):
           _back == _pk and len(_tb['rank_texts']) == 4 and all('text' not in x for it in _tb['items'][:2]
                                                                for x in it['rank_items'])
           and all('ref' in x for it in _tb['items'][:2] for x in it['rank_items'])
-          and bc.C_RANK_TEXT_TABLE is False and bc.r3_rank_text_table({'items': [{'q': '3'}]}) == {'items': [{'q': '3'}]})
+          and bc.C_RANK_TEXT_TABLE is True and bc.r3_rank_text_table({'items': [{'q': '3'}]}) == {'items': [{'q': '3'}]})
 
 
 def _r1_fa_self_test(check):
@@ -8046,6 +8175,7 @@ def self_test():
     _r12_fa_self_test(check)                 # release 2026.12.14 R1.2 F-S3 / F-S4 (GAP-2026-12-05-R1.2-PLAN rev 2)
     _r131_fa_self_test(check)                # release 2026.12.16 R1.3.1 B3 / B4 / B6.4 (GAP-2026-12-07-R1.3.1-PLAN rev 2)
     _r132_fa_self_test(check)                # release 2026.12.17 R1.3.2 R2-2 / R2-3 (GAP-2026-12-07-R1.3.2-PLAN rev 2)
+    _r133_fa_self_test(check)                # release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))

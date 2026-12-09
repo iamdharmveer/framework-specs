@@ -15,6 +15,16 @@
 # section_rules.md / subtopic_manifest.json / registry.json. The SAME script
 # audits any exam with valid Step 0/1/2 outputs.
 #
+# v2.53 — 2026-12-08 — GAP-2026-12-08-R1.3.3-PLAN rev 2 (release 2026.12.18 R1.3.3): T-9 — A-DUP on the first paper of
+#   a series (no earlier paper in papers_completed, this paper's own id aside) is OK "no earlier paper in this series",
+#   not the "stem_texts empty" WARN (R1.3.1 bench). Switch C_ADUP_FIRST_PAPER (False = v2.52). T-6 (owner OD-8): NEW
+#   --layer1-report PATH — the Create S4-11 Layer-1 checklist (LAYER1_ITEMS, 65 items, S4-11 order) written from THIS
+#   audit run to the STEP D gate report file, then the auditor's own lines: twin items take their gate's verdict (a WARN
+#   is quoted; NOT RUN when the line is absent — never a pass), own checks G-BOLD, G-BLANK (per question), G-OPTLABEL
+#   (one label form, with A-OPTLABEL / A-OPTIONS), G-KEY, G-SELFCOUNT, G-FIGSEM, G-PROG, G-CONCEPTDUP, G-ALLOC /
+#   G-ALLOC-SUBTOPIC (placement plan), G-GROUPMANDATE, G-MINCOUNT, G-ALTGROUP, G-FORMATDUP, G-UNIQUE (recorded part),
+#   G-COUNT-X-UNIQUE, G-MSQ-SET / G-MSQ-CARD, G-NAT-ANSWER; SESSION / SOFT / WORKER / RECORD items named. Never raises,
+#   never changes the exit code. Switch C_LAYER1_ENGINE (False = no report).
 # v2.52 — 2026-12-07 — GAP-2026-12-07-R1.3.1-PLAN rev 2 (release 2026.12.16 R1.3.1): P-A5 — every option gate reads the
 #   option rows by the ONE trailing-set rule (block_option_rows; A-DISTRACTOR, A-ITEMRULE, A-OPTDISTINCT text path,
 #   A-OPTREF, A-MATCH-TABLE; A-NAT-NOOPT counts option-family labels only), so statement lines are never options;
@@ -3753,6 +3763,9 @@ def _own_stem_slice(reg, pid, n_stems):
     return None
 
 
+C_ADUP_FIRST_PAPER = True       # v2.53 T-9 (R1.3.3): A-DUP on a series' first paper is OK, not "stem_texts empty"
+
+
 def gate_dup(blocks, src):
     """A-DUP — exact / near (Jaccard >= 0.75) duplication of this paper's stems against
     every OTHER paper's stems in registry.stem_texts.
@@ -3778,6 +3791,12 @@ def gate_dup(blocks, src):
                      f"{len(reg.get('papers_completed') or [])} earlier paper(s); the L1 stem ledger is not used by "
                      'Step 7.')
         return
+    if not stems_all and C_ADUP_FIRST_PAPER:            # v2.53 T-9 (R1.3.3): nothing earlier to compare with
+        _pid_d = _this_paper_id(src)
+        _earlier = [p for p in (reg.get('papers_completed') or reg.get('mocks_completed') or []) if str(p) != str(_pid_d)]
+        if not _earlier:
+            _ok('A-DUP', 'no earlier paper in this series — nothing to deduplicate against.')
+            return
     if not stems_all or tq is None:
         _warn('A-DUP', 'registry stem_texts empty or total_questions unknown; '
                        'cross-mock dedup skipped.')
@@ -7404,6 +7423,23 @@ def run_audit(args):
                        early=bool(getattr(args, 'escalate_early', False)))
     _safe_gate('A-CERT', gate_cert_late, src, args)            # v2.44: determinism half, AFTER every item gate
     rc = print_results()
+    if C_LAYER1_ENGINE and getattr(args, 'layer1_report', None):   # v2.53 T-6: the S4-11 checklist, from this run
+        try:
+            _bs_l1 = str(getattr(args, 'key', '') or '').replace('_answer_key.json', '_batch_state.json')
+            if _bs_l1.endswith('_batch_state.json') and os.path.exists(_bs_l1):
+                _bsd = json.load(open(_bs_l1, encoding='utf-8')) or {}
+                src['_bs_difficulty_mode'] = _bsd.get('difficulty_mode')
+                src['_bs_difficulty_labels'] = _bsd.get('difficulty_labels')
+                src['_bs_plan_target'] = _bsd.get('difficulty_plan_target')
+                _bpe = next((x for x in (_bsd.get('batch_plan') or []) if isinstance(x, dict)
+                             and str(x.get('batch_id')) == str(getattr(args, 'batch', None))), None)
+                if _bpe:
+                    src['_bs_batch_range'] = (_bpe.get('q_start'), _bpe.get('q_end'))
+        except Exception:                               # noqa: BLE001
+            pass
+        write_layer1_report(args.layer1_report, blocks, src, doc=doc,
+                            title=(f"Batch {args.batch}" if getattr(args, 'batch', None) else '')
+                            + (f" (Q1–Q{args.through_q})" if getattr(args, 'through_q', None) else ''))
     _okw = write_item_outputs(args)
     if getattr(args, 'write_certificate', None) and not _okw:
         rc = 1
@@ -7765,7 +7801,7 @@ def gate_cert(src, args):
 # cert_contract before writing). Readers: gate_cert / gate_cert_late (S13-4c). A new quality_status prefix MUST be
 # added to QUALITY_STATUS_PREFIXES and CERT_OUTCOME in the same release, with a writer->reader round-trip self-test
 # naming it (CI gate CERT-CONTRACT, mock_sync_audit MS-CERT).
-AUDITOR_ID = 'audit_canonical v2.52'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
+AUDITOR_ID = 'audit_canonical v2.53'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
 CERT_SCHEMAS = (2, 3)                              # 2: v2.35-v2.43 writers (still read); 3: v2.44+
 QUALITY_STATUS_PREFIXES = ('CERTIFIED', 'UNRESOLVED', 'DISCLOSED', 'ESCALATED')
 # The certificate outcome of each stamp prefix: 'none' (no accepted finding), 'uncertified' (uncertified_items ->
@@ -8892,6 +8928,646 @@ def print_results():
     else:
         print(f'RESULT: FAIL ({n_fail} gate(s) failed)')
     return 0 if n_fail == 0 else 1
+
+
+# ============================================================================
+# v2.53 — release 2026.12.18 R1.3.3 T-6 (GAP-2026-12-08-R1.3.3-PLAN rev 2; owner OD-8): THE LAYER-1 CHECKLIST AS ENGINE
+# CODE. Create S4-11 lists 65 items the worker used to check by hand every batch (S4-7 STEP B item 1). Measured on the
+# R1.3.1 bench: the hand report printed "PASS — auditor line not present" for ten twin gates whose auditor lines WERE
+# present (a name mismatch: absence read as a pass), and skipped --style-profile / --pyq-index. `--layer1-report PATH`
+# now writes the checklist from THIS audit run: a TWIN item takes its auditor gate's verdict (the rule is the same rule —
+# S4-11 names the twin), an OWN item is computed here from the docx and the sidecar, a SOFT item is owned by the STEP A2
+# pre-review, a SESSION item is the worker's own STEP D batch-block line (K-BAL, K-PAT, MANDATE 0, G-MATH-RESIDUE —
+# computed in the session, unchanged), a WORKER item is checked by the worker (two short lines kept in the read). A twin
+# whose auditor line is absent prints NOT RUN — never a pass, never a stop. Layer-1 FAILs are fixed in the batch exactly
+# as before; the auditor's exit code is unchanged (a report, no new stop). C_LAYER1_ENGINE False = no report (v2.52).
+# ============================================================================
+C_LAYER1_ENGINE = True
+
+LAYER1_ITEMS = (
+    ('G-COUNT', 'twin', ('A-COUNT', 'A-SEQ', 'A-STRUCTURE')),
+    ('G-RANGE', 'twin', ('A-SECCOUNT',)),
+    ('G-SECTIONHDR', 'twin', ('A-SECHDR',)),
+    ('G-PREQ1', 'twin', ('A-HEADER',)),
+    ('G-ANSWERKEY', 'twin', ('A-ANSKEY',)),
+    ('G-FONTCHECK', 'twin', ('A-FONT',)),
+    ('G-OPTLABEL', 'own', None),
+    ('G-BLANK', 'own', None),
+    ('G-BOLD', 'own', None),
+    ('G-FRAC', 'twin', ('A-FRAC', 'A-FRAC-SLASH', 'A-FRACASCII')),
+    ('G-MATH-RASTER', 'twin', ('A-MATHRASTER',)),
+    ('G-MATH-RESIDUE', 'session', 'STEP D line "G-MATH-RESIDUE (no flat math)" — mock_math_residue_check(cumulative docx)'),
+    ('G-MATH-TYPESET', 'soft', None),
+    ('G-MATH-COMPILE', 'soft', None),
+    ('G-FIG-NEED', 'soft', None),
+    ('G-KBAL', 'session', 'STEP D line "K-BAL (option spread)"'),
+    ('G-KPAT', 'session', 'STEP D line "K-PAT (max run=2)"'),
+    ('G-CONT', 'session', 'STEP D line "MANDATE 0 (no chat content)"'),
+    ('G-KEY', 'own', None),
+    ('G-FIGRECORD', 'twin', ('A-FIGRECORD',)),
+    ('G-SELFCOUNT', 'own', None),
+    ('G-FIGSEM', 'own', None),
+    ('G-FIGTYPE-KIND', 'twin', ('A-FIGTYPE-KIND',)),
+    ('G-PROG', 'own', None),
+    ('G-DEDUP', 'twin', ('A-DUP',)),
+    ('G-CONCEPTDUP', 'own', None),
+    ('G-ALLOC', 'own', None),
+    ('G-GROUPMANDATE', 'own', None),
+    ('G-MINCOUNT', 'own', None),
+    ('G-STIMULUS-ORPHAN', 'twin', ('A-STIMORPHAN', 'A-STIMORPHAN-XREF')),
+    ('G-QNUM-FIRST', 'twin', ('A-QNFIRST',)),
+    ('G-FORMATDUP', 'own', None),
+    ('G-BLOCK', 'twin', ('A-BLOCK', 'A-BLOCK-ORDER', 'A-BLOCK-STIMULUS')),
+    ('G-CLUSTER', 'twin', ('A-CLUSTER',)),
+    ('G-FIGURAL-COMPOSITE', 'twin', ('A-FIGCOMP', 'A-FIGCOMP-LINE')),
+    ('G-UNDERLINE', 'twin', ('A-UNDERLINE', 'A-UNDERLINE-FAKE')),
+    ('G-OPTREF', 'twin', ('A-OPTREF',)),
+    ('G-UNIQUE', 'own', None),
+    ('G-ALTGROUP', 'own', None),
+    ('G-ALLOC-SUBTOPIC', 'own', None),
+    ('G-COUNT-X-UNIQUE', 'own', None),
+    ('G-FIGTEXT', 'twin', ('A-FIGTEXT-PROSE', 'A-FIGCOMP', 'A-IMAGES')),
+    ('G-MSQ-SET', 'own', None),
+    ('G-MSQ-CARD', 'own', None),
+    ('G-MSQ-INSTR', 'twin', ('A-MSQ-INSTR',)),
+    ('G-NAT-NOOPT', 'twin', ('A-NAT-NOOPT',)),
+    ('G-NAT-ANSWER', 'own', None),
+    ('G-NAT-GRADE', 'twin', ('A-NAT-GRADE', 'A-NAT')),
+    ('G-NAT-INSTR', 'twin', ('A-NAT-INSTR',)),
+    ('G-MATCH-TABLE', 'twin', ('A-MATCH-TABLE', 'A-MATCHTABLE')),
+    ('G-STEM-SUBPART', 'worker', 'every multi-part stem: ONE bold sub-part per paragraph (add_stem_multipart); no sub-part line '
+                                 'opens with a Q-number shape, a bare digit-dot / digit-paren label or this exam\'s option '
+                                 'labels; MSQ / NAT instruction stays in the Q.N line; MATCH lists stay real tables (S10-2b)'),
+    ('G-OPTDISTINCT', 'twin', ('A-OPTDISTINCT',)),
+    ('G-MEDIAREUSE', 'twin', ('A-MEDIAREUSE',)),
+    ('G-ENTITYLEAK', 'twin', ('A-ENTITYLEAK',)),
+    ('G-STEMLEAK', 'twin', ('A-STEMLEAK',)),
+    ('G-STEMFORM', 'twin', ('A-STEMFORM',)),
+    ('G-DISTRACTOR', 'twin', ('A-DISTRACTOR',)),
+    ('G-CONSIST', 'twin', ('A-CONSIST',)),
+    ('G-STEREODECL', 'twin', ('A-STEREODECL',)),
+    ('G-ITEMRULE', 'twin', ('A-ITEMRULE',)),
+    ('G-SHAPEMIX', 'twin', ('A-SHAPEMIX',)),
+    ('G-TEMPLATE', 'twin', ('A-TEMPLATE',)),
+    ('G-STYLE', 'advisory', ('A-STYLE',)),
+    ('G-PYQ-DIST', 'advisory', ('A-PYQDIST',)),
+    ('G-ITEM', 'advisory', ('A-ITEM',)),
+)
+
+_L1_STATUS = ('PASS', 'FAIL', 'DORMANT', 'NOT RUN', 'SESSION', 'WORKER', 'SOFT', 'RECORD')
+
+
+def _l1_short(m, n=110):
+    m = ' '.join(str(m or '').split())
+    return m if len(m) <= n else m[:n - 1] + '…'
+
+
+_L1_DORMANT_RE = re.compile(r'^\s*dormant\b|\(dormant\)|\bdormant\s+—', re.I)   # a gate saying it did not apply
+
+
+def _l1_twin(results, codes):
+    """(status, note) of a twin item from the auditor RESULTS of `codes`: FAIL when any FAILs, DORMANT when every line
+    says the gate did not apply, PASS otherwise (a WARN quoted — STEP D prints it as Layer 2); NOT RUN when none printed
+    a line."""
+    rows = [(lvl, c, m) for lvl, c, m in results if c in codes]
+    if not rows:
+        return 'NOT RUN', f"no {'/'.join(codes)} line in this audit run"
+    bad = [r for r in rows if r[0] == 'FAIL']
+    if bad:
+        return 'FAIL', f'{bad[0][1]}: {_l1_short(bad[0][2])}'
+    if all(_L1_DORMANT_RE.search(str(r[2])) for r in rows):
+        return 'DORMANT', _l1_short(rows[0][2])
+    w = [r for r in rows if r[0] == 'WARN']
+    if w:            # the WARN itself is the Layer-2 line STEP D prints verbatim (S12-0 applies there) — quoted here
+        return 'PASS', f'auditor WARN {w[0][1]}: {_l1_short(w[0][2])}'
+    return 'PASS', _l1_short(rows[0][2])
+
+
+def _l1_qs(blocks, src):
+    """The question numbers of this run (the docx blocks, through --through-q)."""
+    tq = src.get('through_q')
+    return [b.qnum for b in blocks if tq is None or b.qnum <= int(tq)]
+
+
+def _l1_bold(blocks, src):
+    """G-BOLD (R13): the Q.N stem paragraph's text runs are bold; no option paragraph has a bold text run."""
+    bad = []
+    oc = src.get('options_count') or 0
+    for b in blocks:
+        if not b.paras:
+            continue
+        stem = b.paras[0]
+        if any(r.text.strip() and r.bold is not True for r in stem.runs):
+            bad.append(f'Q{b.qnum} stem not bold')
+            continue
+        opt_txt = {full for _t, full, _a in block_option_rows(b, oc)}
+        for p in b.paras[1:]:
+            if para_text(p) in opt_txt and any(r.text.strip() and r.bold is True for r in p.runs):
+                bad.append(f'Q{b.qnum} option bold')
+                break
+    return ('FAIL', '; '.join(bad[:6])) if bad else ('PASS', f'{len(blocks)} block(s)')
+
+
+_L1_QN_RE = re.compile(r'^\s*Q\.\s*(\d+)\b')
+
+
+def _l1_blank(blocks, src, doc=None):
+    """G-BLANK (S4-11, PER QUESTION — A-BLANKSEP counts only a paper-wide total): the body item right before every
+    Q.N after the first, and the last body item of the paper, is an empty paragraph without an image."""
+    if doc is None:
+        return 'NOT RUN', 'no document'
+    items = list(iter_block_items(doc))
+    blank = lambda k, o: k == 'p' and not para_text(o).strip() and not para_images(o)      # noqa: E731
+    tq = src.get('through_q')
+    bad, nq = [], 0
+    for i, (k, o) in enumerate(items):
+        m = _L1_QN_RE.match(para_text(o)) if k == 'p' else None
+        if not m:
+            continue
+        q = int(m.group(1))
+        if tq is not None and q > int(tq):
+            continue
+        nq += 1
+        if nq > 1 and not (i > 0 and blank(*items[i - 1])):
+            bad.append(f'Q{q - 1}')
+    if nq and not (items and blank(*items[-1])):
+        bad.append('the last question')
+    return ('FAIL', 'no blank separator after ' + ', '.join(bad[:8])) if bad else ('PASS', f'{nq} separator(s)')
+
+
+def _l1_label_shape(full):
+    """(open_paren, closer, gap) of one option row's label, read with OPT_LABEL_RE (the ONE label predicate):
+    gap None for a bare label, else 1 (one space) or 2 (two or more)."""
+    m = OPT_LABEL_RE.match(full or '')
+    if not m:
+        return None
+    core = m.group(0).rstrip()
+    rest = (full or '')[len(core):]
+    gap = None if not rest.strip() else (2 if rest.startswith('  ') else 1 if rest.startswith(' ') else 0)
+    return ('(' in core, core[-1], gap)
+
+
+def _l1_optlabel(blocks, src, results=None):
+    """G-OPTLABEL (S4-11 / S12-NEW-2): the auditor's A-OPTLABEL / A-OPTIONS verdict, AND every option label of the
+    paper written ONE way — the same bracket use and closing character, and (text options) the same gap after it.
+    Exam-agnostic: the paper's own form is the reference (every label is written by ONE renderer from ONE configured
+    format, S10 _option_label; the configured format may come from exam_config, which this auditor does not read)."""
+    st, note = _l1_twin(list(RESULTS if results is None else results), ('A-OPTLABEL', 'A-OPTIONS'))
+    if st == 'FAIL':
+        return st, note
+    rows = []
+    for b in blocks:
+        for _t, full, _a in _option_rows_for(b, src):
+            sh = _l1_label_shape(full)
+            if sh:
+                rows.append((b.qnum, sh))
+    if not rows:
+        return st, note
+    from collections import Counter as _C
+    mode_pc = _C((sh[0], sh[1]) for _q, sh in rows).most_common(1)[0][0]
+    gaps = [sh[2] for _q, sh in rows if sh[2] is not None]
+    mode_gap = _C(gaps).most_common(1)[0][0] if gaps else None
+    bad = sorted({q for q, sh in rows if (sh[0], sh[1]) != mode_pc or (sh[2] is not None and sh[2] != mode_gap)},
+                 key=int)
+    if bad:
+        return 'FAIL', f'option label written another way in Q{", Q".join(map(str, bad[:8]))} (paper form ' \
+                       f'{"(x)" if mode_pc[0] else "x"}{mode_pc[1] if not mode_pc[0] else ""}' \
+                       f'{" + " + str(mode_gap) + " space(s)" if mode_gap else ""})'
+    return 'PASS', note if st == 'PASS' else f'{len(rows)} label(s) one form'
+
+
+def _l1_key(blocks, src):
+    """G-KEY: the sidecar answers hold an entry for every question of this run."""
+    ans = src.get('answers') if isinstance(src.get('answers'), dict) else {}
+    miss = [q for q in _l1_qs(blocks, src) if ans.get(str(q)) in (None, '', [])]
+    return ('FAIL', f'no answer-key entry for Q{", Q".join(map(str, miss[:8]))}') if miss else \
+        ('PASS', f'{len(_l1_qs(blocks, src))} entr(ies)')
+
+
+def _l1_cm(blocks, src):
+    cm = src.get('concept_map') if isinstance(src.get('concept_map'), dict) else {}
+    return [(q, cm.get(str(q))) for q in _l1_qs(blocks, src) if isinstance(cm.get(str(q)), dict)]
+
+
+def _l1_batch_qs(blocks, src):
+    """The question numbers of THIS batch (batch_state batch_plan entry of --batch), else every question of the run."""
+    rng = src.get('_bs_batch_range')
+    qs = _l1_qs(blocks, src)
+    if isinstance(rng, (list, tuple)) and len(rng) == 2:
+        try:
+            lo, hi = int(rng[0]), int(rng[1])
+            return [q for q in qs if lo <= q <= hi]
+        except (TypeError, ValueError):
+            pass
+    return qs
+
+
+def _l1_selfcount(blocks, src):
+    """G-SELFCOUNT (S4-11, v7.1): every question of THIS batch whose slot has a band records quality.author_counts with
+    facets / moves / principles / speed_hack / negative. Dormant in ladder mode (S4-7 STEP A v8.0), when the labels are
+    not three bands, and for a slot with no band."""
+    mode = src.get('_difficulty_mode') or src.get('_bs_difficulty_mode')
+    if str(mode or '') == 'ladder':
+        return 'DORMANT', "difficulty_mode 'ladder' — no self-count (S4-7 STEP A v8.0)"
+    labs = src.get('_bs_difficulty_labels')
+    if not (isinstance(labs, list) and len(labs) == 3):
+        return 'DORMANT', 'the difficulty labels are not three bands'
+    tgt = src.get('_bs_plan_target') if isinstance(src.get('_bs_plan_target'), dict) else {}
+    cm = src.get('concept_map') if isinstance(src.get('concept_map'), dict) else {}
+    need = ('facets', 'moves', 'principles', 'speed_hack', 'negative')
+    qs = [q for q in _l1_batch_qs(blocks, src) if tgt.get(str(q)) and isinstance(cm.get(str(q)), dict)]
+    if not qs:
+        return 'DORMANT', 'no question of this batch has a band'
+    def _ok(e):
+        ac = (e.get('quality') or {}).get('author_counts') if isinstance(e.get('quality'), dict) else None
+        return isinstance(ac, dict) and all(k in ac for k in need)
+    bad = [q for q in qs if not _ok(cm[str(q)])]
+    return ('FAIL', f'no author_counts for Q{", Q".join(map(str, bad[:8]))} (a sidecar write, no text change)') if bad \
+        else ('PASS', f'{len(qs)} question(s) with a band')
+
+
+def _l1_figsem(blocks, src):
+    """G-FIGSEM (S4-11 v5.59): every rendered figural question carries a VALIDATED semantic object per role —
+    paper_pipeline.validate_semantic_object, the validator the renderer uses — a problem object for stem_and_options /
+    stem_only, one option object per option for stem_and_options / options_only."""
+    sem = src.get('figural_semantic_objects') if isinstance(src.get('figural_semantic_objects'), dict) else {}
+    fm = src.get('fig_manifest_sidecar') if isinstance(src.get('fig_manifest_sidecar'), dict) else {}
+    fq = fm.get('questions') if isinstance(fm.get('questions'), dict) else {}
+    obq = src.get('options_by_q') if isinstance(src.get('options_by_q'), dict) else {}
+    try:
+        from paper_pipeline import validate_semantic_object as _vso
+    except Exception:                                   # noqa: BLE001 — the minimal shape check below
+        _vso = None
+    rows = [(q, e) for q, e in _l1_cm(blocks, src) if e.get('figure_files')]
+    if not rows:
+        return 'DORMANT', 'no figure question in this run'
+    bad = []
+    for q, e in rows:
+        objs = sem.get(str(q)) if isinstance(sem.get(str(q)), list) else ((fq.get(str(q)) or {}).get('semantic_objects'))
+        if not isinstance(objs, list) or not objs:
+            bad.append(f'Q{q} no semantic objects')
+            continue
+        bad_o = None
+        for o in objs:
+            try:
+                if _vso is not None:
+                    _vso(o, f'Q{q}')
+                elif not (isinstance(o, dict) and o.get('kind') and o.get('role')
+                          and (str(o.get('kind')) not in ('STRUCTURE', 'REACTION') or o.get('canonical'))):
+                    raise ValueError('incomplete')
+            except Exception as _e:                     # noqa: BLE001
+                bad_o = _l1_short(_e, 60)
+                break
+        if bad_o is not None:
+            bad.append(f'Q{q} semantic object incomplete ({bad_o})')
+            continue
+        roles = [str((o or {}).get('role') or '') for o in objs if isinstance(o, dict)]
+        ir = str((fq.get(str(q)) or {}).get('image_role') or e.get('image_role') or '')
+        try:
+            oc = int(obq.get(str(q), src.get('options_count') or 4))
+        except (TypeError, ValueError):
+            oc = 4
+        if ir in ('stem_and_options', 'stem_only') and not any(r.startswith('problem') for r in roles):
+            bad.append(f'Q{q} no problem object')
+        elif ir in ('stem_and_options', 'options_only') and sum(1 for r in roles if r.startswith('option:')) < oc:
+            bad.append(f'Q{q} fewer option objects than options')
+    return ('FAIL', '; '.join(bad[:6])) if bad else ('PASS', f'{len(rows)} figure question(s)')
+
+
+def _l1_prog(blocks, src):
+    """G-PROG: DORMANT with no passage question; with one it is the worker's (progress.json lives in the session)."""
+    if not (src.get('passage_linked') or set()):
+        return 'DORMANT', 'no PASSAGE questions'
+    return 'WORKER', 'progress.json written for this batch\'s PASSAGE questions (S4-8)'
+
+
+def _l1_scen(blocks, src):
+    dup, seen = [], {}
+    for q, e in _l1_cm(blocks, src):
+        k = str(e.get('scenario_key') or '').strip().lower()
+        if not k:
+            continue
+        if k in seen:
+            dup.append(f'Q{seen[k]}/Q{q}')
+        else:
+            seen[k] = q
+    return dup, len(seen)
+
+
+def _l1_conceptdup(blocks, src):
+    """G-CONCEPTDUP (DOUBT-3 RULE B): no scenario_key twice in this paper."""
+    dup, n = _l1_scen(blocks, src)
+    if not n and not dup:
+        return 'DORMANT', 'no scenario_key recorded'
+    return ('FAIL', f'scenario_key repeated: {", ".join(dup[:6])}') if dup else ('PASS', f'{n} distinct scenario_key(s)')
+
+
+def _l1_planned_ids(blocks, src):
+    """subtopic ids of the paper: the generated questions' ids, plus the plan's ids for questions not yet written."""
+    ids = {}
+    got = {str(q) for q, _e in _l1_cm(blocks, src)}
+    for q, e in _l1_cm(blocks, src):
+        sid = e.get('subtopic_id')
+        if sid:
+            ids[sid] = ids.get(sid, 0) + 1
+    plan = src.get('subtopic_by_qnum') if isinstance(src.get('subtopic_by_qnum'), dict) else {}
+    for q, sid in plan.items():
+        if str(q) not in got and sid:
+            ids[sid] = ids.get(sid, 0) + 1
+    return ids
+
+
+def _l1_manifest(src):
+    m = src.get('manifest') if isinstance(src.get('manifest'), dict) else {}
+    return m
+
+
+def _l1_altgroup(blocks, src):
+    """G-ALTGROUP (S3-17 CHECK 2): no alternation group has two members in this paper (written + planned)."""
+    groups = _l1_manifest(src).get('alternation_groups') or {}
+    if not isinstance(groups, dict) or not groups:
+        return 'DORMANT', 'no alternation groups'
+    ids = _l1_planned_ids(blocks, src)
+    bad = [g for g, mem in groups.items() if sum(1 for m in (mem or []) if ids.get(m)) > 1]
+    return ('FAIL', f'alternation group(s) with 2+ members: {", ".join(map(str, bad[:6]))}') if bad else \
+        ('PASS', f'{len(groups)} group(s)')
+
+
+def _l1_groupmandate(blocks, src):
+    """G-GROUPMANDATE (S3-17 CHECK 3): every mandatory group has >= its min members (written + planned)."""
+    groups = _l1_manifest(src).get('mandatory_groups') or {}
+    if not isinstance(groups, dict) or not groups:
+        return 'DORMANT', 'no mandatory_groups declared'
+    ids = _l1_planned_ids(blocks, src)
+    bad = []
+    for g, spec in groups.items():
+        spec = spec if isinstance(spec, dict) else {}
+        have = sum(1 for m in (spec.get('members') or []) if ids.get(m))
+        if have < int(spec.get('min', 1) or 1):
+            bad.append(f"{g} {have}/{spec.get('min', 1)}")
+    return ('FAIL', f'group(s) short: {", ".join(bad[:6])}') if bad else ('PASS', f'{len(groups)} group(s)')
+
+
+def _l1_mincount(blocks, src):
+    """G-MINCOUNT (S3-17 CHECK 4): every min_counts id has >= k questions (written + planned)."""
+    mc = _l1_manifest(src).get('min_counts') or {}
+    if not isinstance(mc, dict) or not mc:
+        return 'DORMANT', 'no min_counts declared'
+    ids = _l1_planned_ids(blocks, src)
+    bad = [f'{m} {ids.get(m, 0)}/{k}' for m, k in mc.items() if ids.get(m, 0) < int(k or 0)]
+    return ('FAIL', f'below min count: {", ".join(bad[:6])}') if bad else ('PASS', f'{len(mc)} id(s)')
+
+
+def _l1_formatdup(blocks, src):
+    """G-FORMATDUP (RULE C): no two CLASS-2/3 questions of one CONCEPT_GROUP (absent: the subtopic_id, S3-12b §7.3) share a
+    presentation_key (stem_format_variant | distractor_strategy); a CONCEPT_GROUP with >= 3 such questions shows >= 2
+    stem formats."""
+    def _cls(e):
+        return re.sub(r'[^A-Z0-9]', '', str(e.get('subtopic_class') or '').upper())
+    rows = [(q, e) for q, e in _l1_cm(blocks, src) if _cls(e) in ('CLASS2', 'CLASS3')]
+    if not rows:
+        return 'DORMANT', 'no CLASS-2/3 questions'
+    by = {}
+    for q, e in rows:
+        by.setdefault(str(e.get('concept_group') or e.get('subtopic_id') or ''), []).append((q, e))
+    bad = []
+    for cg, mem in by.items():
+        keys = {}
+        for q, e in mem:
+            pk = e.get('presentation_key') or f"{e.get('stem_format_variant')}|{e.get('distractor_strategy')}"
+            if pk in keys:
+                bad.append(f'Q{keys[pk]}/Q{q} same presentation_key ({cg})')
+            keys.setdefault(pk, q)
+        if len(mem) >= 3 and len({str(e.get('stem_format_variant')) for _q, e in mem}) < 2:
+            bad.append(f'{cg}: {len(mem)} questions, one stem format')
+    return ('FAIL', '; '.join(bad[:6])) if bad else ('PASS', f'{len(rows)} CLASS-2/3 question(s)')
+
+
+def _l1_unique(blocks, src):
+    """G-UNIQUE (CHECK 3, recorded part): every question's sidecar entry records answer_verified True. Whether the
+    answer is the one defensible answer is CHECK 3's own (S7), and the reviewers' — not re-judged here."""
+    rows = _l1_cm(blocks, src)
+    if not rows:
+        return 'DORMANT', 'no sidecar entries'
+    bad = [q for q, e in rows if e.get('answer_verified') is not True]
+    return ('FAIL', f'answer_verified not true for Q{", Q".join(map(str, bad[:8]))}') if bad else \
+        ('PASS', f'{len(rows)} question(s) verified')
+
+
+def _l1_alloc(blocks, src, results=None, whole=False):
+    """G-ALLOC / G-ALLOC-SUBTOPIC (DOUBT-3 RULE A) against the placement plan (batch_state subtopic_by_qnum — built from
+    the blueprint allocation at S3-12b, updated by R5 / sibling reassignments): every subtopic has EXACTLY as many
+    written questions as the plan gives it among the question numbers written so far — never short, never over
+    (G-ALLOC, "so far"); whole=True, once the paper is written, also the whole plan (G-ALLOC-SUBTOPIC). Without a plan:
+    the auditor's A-ALLOC verdict (dormant in partial mode)."""
+    plan = src.get('subtopic_by_qnum') if isinstance(src.get('subtopic_by_qnum'), dict) else {}
+    if not plan:
+        return _l1_twin(list(RESULTS if results is None else results), ('A-ALLOC',))
+    rows = _l1_cm(blocks, src)
+    if not rows:
+        return 'DORMANT', 'no sidecar entries'
+    from collections import Counter as _C
+    written = {str(q) for q in _l1_qs(blocks, src)}
+    got = _C(str(e.get('subtopic_id')) for _q, e in rows)
+    want = _C(str(v) for k, v in plan.items() if v and str(k) in written)
+    if whole and len(rows) >= len([v for v in plan.values() if v]):
+        want = _C(str(v) for v in plan.values() if v)
+    if got != want:
+        off = [f'{k} {got.get(k, 0)}/{want.get(k, 0)}' for k in sorted(set(got) | set(want)) if got.get(k, 0) != want.get(k, 0)]
+        return 'FAIL', 'per-subtopic count differs from the placement plan (written/planned): ' + '; '.join(off[:6])
+    return 'PASS', f'{len(rows)} question(s); every subtopic count equals the plan' + (
+        ' (whole paper)' if whole and len(rows) >= len([v for v in plan.values() if v]) else ' so far')
+
+def _l1_countxunique(blocks, src, results):
+    """G-COUNT-X-UNIQUE (DOUBT-3): RULE A (G-ALLOC-SUBTOPIC) and RULE B (no repeated scenario_key) together."""
+    st_a, note_a = _l1_alloc(blocks, src, results, whole=True)
+    dup, _n = _l1_scen(blocks, src)
+    if st_a == 'FAIL' or dup:
+        return 'FAIL', '; '.join(x for x in ((note_a if st_a == 'FAIL' else ''),
+                                            (f'scenario_key repeated: {", ".join(dup[:4])}' if dup else '')) if x)
+    if st_a == 'NOT RUN':
+        return 'NOT RUN', note_a
+    return 'PASS', 'RULE A and RULE B hold'
+
+
+def _l1_msq(blocks, src, card=False):
+    """G-MSQ-SET / G-MSQ-CARD (§12 S12-NEW-18 / 19), for questions whose concept_map answer_cardinality is 'multi';
+    dormant when multi_present is false. SET: S = answers[q] as a set; FAIL when empty, not within 1..n (n = the
+    question's option count), |S| == n, or an "All of the above" option under multi without msq_allow_aota. CARD (only
+    msq_k_mode 'fixed'): |S| == msq_k."""
+    if not src.get('multi_present'):
+        return 'DORMANT', 'no MSQ questions (multi_present false)'
+    if card and str(src.get('msq_k_mode') or '') != 'fixed':
+        return 'DORMANT', 'MSQ k not fixed'
+    obq = src.get('options_by_q') if isinstance(src.get('options_by_q'), dict) else {}
+    ans = src.get('answers') if isinstance(src.get('answers'), dict) else {}
+    blk = {b.qnum: b for b in blocks}
+    bad, n_q = [], 0
+    for q, e in _l1_cm(blocks, src):
+        if str(e.get('answer_cardinality', e.get('answer_mode')) or '') != 'multi':
+            continue
+        n_q += 1
+        k = ans.get(str(q))
+        raw = k if isinstance(k, (list, tuple, set)) else ([] if k in (None, '') else re.split(r'[\s,;]+', str(k)))
+        try:
+            s = {int(str(x).strip()) for x in raw if str(x).strip()}
+        except (TypeError, ValueError):
+            s = None
+        try:
+            n = int(obq.get(str(q), src.get('options_count') or 4))
+        except (TypeError, ValueError):
+            n = 4
+        if card:
+            if s is None or len(s) != int(src.get('msq_k') or 0):
+                bad.append(f'Q{q} |S|={len(s) if s is not None else "?"}, expected msq_k={src.get("msq_k")}')
+            continue
+        if not s:
+            bad.append(f'Q{q} key empty or unreadable ({k!r})')
+        elif any(x < 1 or x > n for x in s):
+            bad.append(f'Q{q} key {sorted(s)} outside 1..{n}')
+        elif len(s) == n:
+            bad.append(f'Q{q} every option correct')
+        elif not src.get('msq_allow_aota') and q in blk and any(
+                re.search(r'all\s+of\s+the\s+above', str(a), re.I) for _t, _f, a in _option_rows_for(blk[q], src)):
+            bad.append(f'Q{q} "All of the above" under multi (R-MSQ-ESCAPE)')
+    if not n_q:
+        return 'DORMANT', 'no MSQ questions in this run'
+    return ('FAIL', '; '.join(bad[:6])) if bad else ('PASS', f'{n_q} MSQ question(s)')
+
+
+def _l1_natanswer(blocks, src):
+    """G-NAT-ANSWER (§12 S12-NEW-22), for questions whose concept_map answer_type is 'numerical'; dormant when
+    nat_present is false. FAIL when (a) no value is recorded, (b) it is non-numeric, (c) nat_answer_type is 'integer' and
+    it is not integral, (d) a ca_range is present but not exactly (lo, hi) numbers with lo <= hi."""
+    if not src.get('nat_present'):
+        return 'DORMANT', 'no NAT questions (nat_present false)'
+    ans = src.get('answers') if isinstance(src.get('answers'), dict) else {}
+    integer = str(src.get('nat_answer_type') or 'real').lower() == 'integer'
+    bad, n = [], 0
+    for q, e in _l1_cm(blocks, src):
+        if str(e.get('answer_type') or '') != 'numerical':
+            continue
+        n += 1
+        v = ans.get(str(q))
+        if v is None:
+            bad.append(f'Q{q} no value recorded')
+            continue
+        try:
+            fv = float(str(v).strip())
+            if fv != fv or fv in (float('inf'), float('-inf')):
+                raise ValueError
+        except (TypeError, ValueError):
+            bad.append(f'Q{q} value {v!r} non-numeric')
+            continue
+        if integer and fv != int(fv):
+            bad.append(f'Q{q} value {v!r} not integral (nat_answer_type integer)')
+        if 'ca_range' in e and e.get('ca_range') is not None:
+            cr = e.get('ca_range')
+            try:
+                ok = (isinstance(cr, (list, tuple)) and len(cr) == 2 and float(cr[0]) <= float(cr[1]))
+            except (TypeError, ValueError):
+                ok = False
+            if not ok:
+                bad.append(f'Q{q} ca_range {cr!r}')
+    if not n:
+        return 'DORMANT', 'no NAT questions in this run'
+    return ('FAIL', '; '.join(bad[:6])) if bad else ('PASS', f'{n} NAT question(s)')
+
+
+def _l1_soft(gate, blocks, src):
+    """The three SOFT items (v8.6 / v8.8): the STEP A2 pre-review sends them back and discloses; never a batch FAIL."""
+    if gate == 'G-MATH-TYPESET':
+        mt = src.get('math_typeset') if isinstance(src.get('math_typeset'), dict) else {}
+        modes = [str((v or {}).get('mode')) for v in (mt.get('subjects') or {}).values() if isinstance(v, dict)]
+        if not modes or all(m == 'off' for m in modes):
+            return 'DORMANT', 'math_typeset off for every subject'
+        return 'SOFT', 'STEP A2 pre-review (bc.qg_item_gates) — sent back, then disclosed AMBER'
+    if gate == 'G-FIG-NEED':
+        rows = [e for _q, e in _l1_cm(blocks, src) if e.get('figure_files')]
+        if not rows or all(e.get('organic') is True or 'chem' in str(e.get('subject') or '').lower() for e in rows):
+            return 'DORMANT', 'no non-chemistry problem figure'
+        return 'SOFT', 'STEP A2 pre-review (bc.qg_item_gates) — sent back, then disclosed AMBER'
+    return 'SOFT', 'STEP A2 pre-review (bc.qg_item_gates) — never blocking'
+
+
+_L1_OWN = {
+    'G-BOLD': _l1_bold, 'G-KEY': _l1_key, 'G-SELFCOUNT': _l1_selfcount, 'G-FIGSEM': _l1_figsem, 'G-PROG': _l1_prog,
+    'G-CONCEPTDUP': _l1_conceptdup, 'G-GROUPMANDATE': _l1_groupmandate, 'G-MINCOUNT': _l1_mincount,
+    'G-FORMATDUP': _l1_formatdup, 'G-UNIQUE': _l1_unique, 'G-ALTGROUP': _l1_altgroup,
+    'G-MSQ-SET': lambda b, s: _l1_msq(b, s, False), 'G-MSQ-CARD': lambda b, s: _l1_msq(b, s, True),
+    'G-NAT-ANSWER': _l1_natanswer,
+}
+
+
+def layer1_checklist(blocks, src, results=None, doc=None):
+    """v2.53 T-6 — [(status, gate, note)] for every LAYER1_ITEMS entry, in S4-11 order. Never raises: an item whose
+    own check raises reports NOT RUN with the error (never a pass, never a stop)."""
+    res = list(RESULTS if results is None else results)
+    out = []
+    for gate, kind, arg in LAYER1_ITEMS:
+        try:
+            if kind == 'twin':
+                st, note = _l1_twin(res, arg)
+            elif kind == 'advisory':
+                st, note = _l1_twin(res, arg)
+                st = 'RECORD' if st == 'FAIL' else st
+            elif kind == 'session':
+                st, note = 'SESSION', arg
+            elif kind == 'worker':
+                st, note = 'WORKER', arg
+            elif kind == 'soft':
+                st, note = _l1_soft(gate, blocks, src)
+            elif gate == 'G-COUNT-X-UNIQUE':
+                st, note = _l1_countxunique(blocks, src, res)
+            elif gate == 'G-BLANK':
+                st, note = _l1_blank(blocks, src, doc)
+            elif gate == 'G-OPTLABEL':
+                st, note = _l1_optlabel(blocks, src, res)
+            elif gate in ('G-ALLOC', 'G-ALLOC-SUBTOPIC'):
+                st, note = _l1_alloc(blocks, src, res, whole=(gate == 'G-ALLOC-SUBTOPIC'))
+            else:
+                st, note = _L1_OWN[gate](blocks, src)
+        except Exception as _e:                         # noqa: BLE001
+            st, note = 'NOT RUN', f'check raised {type(_e).__name__}: {_l1_short(_e, 80)}'
+        out.append((st, gate, note))
+    return out
+
+
+def layer1_report_text(rows, results=None, title=''):
+    """The gate report file: the checklist lines, the count line, then the auditor's own lines (Layer 2)."""
+    res = list(RESULTS if results is None else results)
+    lines = [f'LAYER 1 GATE CHECKLIST{(" — " + title) if title else ""} (engine: audit_canonical v2.53, S4-11)']
+    lines += [f'[{st:<7s}] {g:<20s} {n}' for st, g, n in rows]
+    lines.append(f'{len(rows)} G-* items — FAIL {sum(1 for r in rows if r[0] == "FAIL")}, NOT RUN '
+                 f'{sum(1 for r in rows if r[0] == "NOT RUN")}, worker lines {sum(1 for r in rows if r[0] == "WORKER")}')
+    lines += ['', '=== LAYER 2 AUDIT STDOUT ===']
+    n_fail = sum(1 for lvl, _, _ in res if lvl == 'FAIL')
+    n_warn = sum(1 for lvl, _, _ in res if lvl == 'WARN')
+    n_ok = sum(1 for lvl, _, _ in res if lvl == 'OK')
+    lines += ['=' * 70, f'PART-A MACHINE AUDIT  |  OK={n_ok}  WARN={n_warn}  FAIL={n_fail}', '=' * 70]
+    for lvl, code, msg in res:
+        mark = {'OK': '  ok ', 'WARN': ' WARN', 'FAIL': ' FAIL'}.get(lvl, lvl)
+        lines.append(f'[{mark}] {code:20s} {msg}')
+    return '\n'.join(lines) + '\n'
+
+
+def write_layer1_report(path, blocks, src, title='', doc=None):
+    """--layer1-report PATH: write the gate report file and print the Layer-1 summary (the count and every line that is
+    not PASS / DORMANT). Returns the rows. Never raises; never changes the audit's exit code."""
+    try:
+        rows = layer1_checklist(blocks, src, doc=doc)
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write(layer1_report_text(rows, title=title))
+        print(f'LAYER 1: {len(rows)} gates checked — {sum(1 for r in rows if r[0] == "FAIL")} FAIL; full list: {path}; '
+              f'append the two S4-11 worker lines')
+        for st, g, n in rows:
+            if st not in ('PASS', 'DORMANT'):
+                print(f'  [{st}] {g} — {n}')
+        return rows
+    except Exception as _e:                             # noqa: BLE001
+        print(f'LAYER 1: report not written ({type(_e).__name__}: {_e}) — Layer 1 engine failed; run the S4-11 checklist by hand '
+              f'(python3 bootstrap.py --show-section S4-11). Never a stop.')
+        return []
 
 
 # ============================================================================
@@ -14334,6 +15010,186 @@ def self_test():
     _reset(); gate_dup(_blst, dict(_src35(), registry=dict(_reg_c3, series_registry={'papers': []}), total_questions=4))
     _c3_gap = _lv('A-DUP')
     check('C3-dedup-by-series-registry', _c3_on[0] == ['OK'] and 'series registry' in _c3_on[1] and _c3_gap == ['WARN'])
+    # ---- v2.53 T-9 (R1.3.3): the first paper of a series --------------------------
+    global C_ADUP_FIRST_PAPER
+    _reset(); gate_dup(_blst, dict(_src35(), registry={'stem_texts': [], 'papers_completed': []}, total_questions=4))
+    _t9_first = (_lv('A-DUP'), _msg('A-DUP'))
+    _reset(); gate_dup(_blst, dict(_src35(), registry={'stem_texts': [], 'papers_completed': ['MOCK:M9']},
+                                   total_questions=4))
+    _t9_other = _lv('A-DUP')
+    C_ADUP_FIRST_PAPER = False
+    try:
+        _reset(); gate_dup(_blst, dict(_src35(), registry={'stem_texts': [], 'papers_completed': []}, total_questions=4))
+        _t9_off = _lv('A-DUP')
+    finally:
+        C_ADUP_FIRST_PAPER = True
+    check('T9-adup-first-paper-ok', _t9_first[0] == ['OK'] and 'no earlier paper' in _t9_first[1]
+          and _t9_other == ['WARN'] and _t9_off == ['WARN'])
+    # ---- v2.53 T-6 (R1.3.3): the Layer-1 checklist as engine code -------------------------------------------------
+    def _bdoc(d):
+        for n, stem_bold, opt_bold in ((1, True, False), (2, False, False), (3, True, True)):
+            p = d.add_paragraph(); r = p.add_run(f'Q.{n}  Pick the right one.'); r.bold = stem_bold
+            for i, o in enumerate(('Alpha', 'Beta', 'Gamma', 'Delta'), 1):
+                q = d.add_paragraph(); rr = q.add_run(f'{i}.  {o}'); rr.bold = (opt_bold and i == 2) or None
+            d.add_paragraph('')
+    _blb = parse_blocks(Document(_mini_doc(tmp, _bdoc)))[1]
+    _sb = _src_stub(tq=3)
+    _bold = _l1_bold(_blb, _sb)
+    check('T6-bold-catches-stem-and-option', _bold[0] == 'FAIL' and 'Q2 stem not bold' in _bold[1]
+          and 'Q3 option bold' in _bold[1] and 'Q1' not in _bold[1])
+    check('T6-bold-pass', _l1_bold(_blb[:1], _sb)[0] == 'PASS')
+    _res = [('OK', 'A-COUNT', '3 blocks'), ('WARN', 'A-SEQ', 'odd'), ('FAIL', 'A-SECHDR', 'missing header'),
+            ('OK', 'A-MSQ-INSTR', 'no multi-mode subtopics in this mock (dormant).'),
+            ('OK', 'A-DUP', 'no earlier paper in this series — nothing to deduplicate against.')]
+    check('T6-twin-fail-warn-pass-notrun-dormant',
+          _l1_twin(_res, ('A-SECHDR',))[0] == 'FAIL' and _l1_twin(_res, ('A-COUNT', 'A-SEQ'))[0] == 'PASS'
+          and _l1_twin(_res, ('A-COUNT', 'A-SEQ'))[1].startswith('auditor WARN A-SEQ')
+          and _l1_twin([('WARN', 'A-STYLE', 'DORMANT — style profile not supplied')], ('A-STYLE',))[0] == 'DORMANT'
+          and _l1_twin(_res, ('A-NOPE',))[0] == 'NOT RUN'
+          and _l1_twin(_res, ('A-MSQ-INSTR',))[0] == 'DORMANT' and _l1_twin(_res, ('A-DUP',))[0] == 'PASS')
+    _cm6 = {'1': {'subtopic_id': 's1', 'scenario_key': 'k1', 'answer_verified': True,
+                  'quality': {'author_counts': {'facets': 1, 'moves': 1, 'principles': 1, 'speed_hack': 0, 'negative': 0}}},
+            '2': {'subtopic_id': 's2', 'scenario_key': 'k2', 'answer_verified': True,
+                  'quality': {'author_counts': {'facets': 1, 'moves': 1, 'principles': 1, 'speed_hack': 0, 'negative': 0}}}}
+    def _s6(**kw):
+        _d6 = dict(_src_stub(tq=2), concept_map=json.loads(json.dumps(_cm6)), answers={'1': 1, '2': 3})
+        _d6.update(kw)
+        return _d6
+    _b6 = _bl35
+    check('T6-key-fail-and-pass', _l1_key(_b6, _s6())[0] == 'PASS'
+          and _l1_key(_b6, dict(_s6(), answers={'1': 1}))[0] == 'FAIL')
+    _sd = _s6(); _sd['concept_map']['2']['scenario_key'] = 'K1 '
+    check('T6-conceptdup-fail-pass-dormant', _l1_conceptdup(_b6, _sd)[0] == 'FAIL' and _l1_conceptdup(_b6, _s6())[0] == 'PASS'
+          and _l1_conceptdup(_b6, dict(_s6(), concept_map={'1': {}, '2': {}}))[0] == 'DORMANT')
+    _su = _s6(); _su['concept_map']['1']['answer_verified'] = False
+    check('T6-unique-fail-pass', _l1_unique(_b6, _su)[0] == 'FAIL' and _l1_unique(_b6, _s6())[0] == 'PASS')
+    _sc = _s6(); del _sc['concept_map']['2']['quality']
+    _bnd = dict(_bs_difficulty_labels=['Easy', 'Medium', 'Hard'], _bs_plan_target={'1': 'Hard', '2': 'Medium'})
+    check('T6-selfcount-fail-pass-dormant', _l1_selfcount(_b6, dict(_sc, **_bnd))[0] == 'FAIL'
+          and _l1_selfcount(_b6, _s6(**_bnd))[0] == 'PASS'
+          and _l1_selfcount(_b6, dict(_sc, _bs_difficulty_mode='ladder', **_bnd))[0] == 'DORMANT'
+          and _l1_selfcount(_b6, dict(_sc, _bs_difficulty_labels=['A', 'B'], _bs_plan_target={'1': 'A'}))[0] == 'DORMANT'
+          and _l1_selfcount(_b6, dict(_sc, _bs_difficulty_labels=['E', 'M', 'H'], _bs_plan_target={'1': 'H'}))[0] == 'PASS'
+          and _l1_selfcount(_b6, dict(_sc, _bs_batch_range=(1, 1), **_bnd))[0] == 'PASS')
+    _plan = {'1': 's1', '2': 's2'}
+    check('T6-alloc-off-plan-fail', _l1_alloc(_b6, _s6(subtopic_by_qnum={'1': 's1', '2': 's9'}))[0] == 'FAIL'
+          and _l1_alloc(_b6, _s6(subtopic_by_qnum=_plan), whole=True)[0] == 'PASS'
+          and _l1_alloc(_b6, _s6(), results=[('OK', 'A-ALLOC', 'dormant — partial')])[0] == 'DORMANT')
+    _sx = _s6(subtopic_by_qnum=_plan); _sx['concept_map']['2']['scenario_key'] = 'k1'
+    check('T6-countxunique-rule-b-fail', _l1_countxunique(_b6, _sx, [])[0] == 'FAIL'
+          and _l1_countxunique(_b6, _s6(subtopic_by_qnum=_plan), [])[0] == 'PASS')
+    _man = lambda **m: _s6(subtopic_by_qnum=_plan, manifest=m)
+    check('T6-altgroup', _l1_altgroup(_b6, _man(alternation_groups={'g': ['s1', 's2']}))[0] == 'FAIL'
+          and _l1_altgroup(_b6, _man(alternation_groups={'g': ['s1', 's7']}))[0] == 'PASS'
+          and _l1_altgroup(_b6, _man())[0] == 'DORMANT')
+    check('T6-groupmandate', _l1_groupmandate(_b6, _man(mandatory_groups={'g': {'members': ['s7', 's8'], 'min': 1}}))[0] == 'FAIL'
+          and _l1_groupmandate(_b6, _man(mandatory_groups={'g': {'members': ['s1'], 'min': 1}}))[0] == 'PASS'
+          and _l1_groupmandate(_b6, _man())[0] == 'DORMANT')
+    check('T6-mincount', _l1_mincount(_b6, _man(min_counts={'s1': 2}))[0] == 'FAIL'
+          and _l1_mincount(_b6, _man(min_counts={'s1': 1}))[0] == 'PASS' and _l1_mincount(_b6, _man())[0] == 'DORMANT')
+    _sf = _s6()
+    for q in ('1', '2'):
+        _sf['concept_map'][q].update(subtopic_class='CLASS-2', concept_group='cg', stem_format_variant='v1',
+                                     distractor_strategy='d1')
+    _sf2 = json.loads(json.dumps(_sf, default=list)); _sf2['concept_map']['2']['stem_format_variant'] = 'v2'
+    check('T6-formatdup', _l1_formatdup(_b6, _sf)[0] == 'FAIL' and _l1_formatdup(_b6, _sf2)[0] == 'PASS'
+          and _l1_formatdup(_b6, _s6())[0] == 'DORMANT')
+    _sg = _s6(); _sg['concept_map']['1'].update(figure_files=['a.png'], image_role='stem_only')
+    _ok_obj = [{'role': 'problem', 'kind': 'STRUCTURE', 'name': 'ethanol', 'canonical': 'CCO', 'descriptor': {}}]
+    check('T6-figsem', _l1_figsem(_b6, _sg)[0] == 'FAIL'
+          and _l1_figsem(_b6, dict(_sg, figural_semantic_objects={'1': _ok_obj}))[0] == 'PASS'
+          and _l1_figsem(_b6, dict(_sg, figural_semantic_objects={'1': [{'role': 'problem', 'kind': 'STRUCTURE'}]}))[0] == 'FAIL'
+          and _l1_figsem(_b6, _s6())[0] == 'DORMANT')
+    _sm = _s6(multi_present=True, answers={'1': [1, 2], '2': [1, 2, 3, 4]})
+    _sm['concept_map']['1']['answer_cardinality'] = 'multi'; _sm['concept_map']['2']['answer_cardinality'] = 'multi'
+    check('T6-msq-set', _l1_msq(_b6, _sm)[0] == 'FAIL' and _l1_msq(_b6, dict(_sm, answers={'1': [1], '2': [2, 4]}))[0] == 'PASS'
+          and _l1_msq(_b6, _s6())[0] == 'DORMANT')
+    _sn = _s6(nat_present=True, answers={'1': '2.5', '2': 'x'})
+    _sn['concept_map']['1']['answer_type'] = 'numerical'; _sn['concept_map']['2']['answer_type'] = 'numerical'
+    check('T6-nat-answer', _l1_natanswer(_b6, _sn)[0] == 'FAIL'
+          and _l1_natanswer(_b6, dict(_sn, answers={'1': '2.5', '2': '3'}))[0] == 'PASS' and _l1_natanswer(_b6, _s6())[0] == 'DORMANT')
+    _rows6 = layer1_checklist(_b6, _s6(subtopic_by_qnum=_plan), results=_res)
+    check('T6-checklist-65-in-order-never-raises', len(_rows6) == 65 and [r[1] for r in _rows6] == [g for g, _k, _a in LAYER1_ITEMS]
+          and all(r[0] in _L1_STATUS for r in _rows6)
+          and dict((g, s) for s, g, _n in _rows6)['G-SECTIONHDR'] == 'FAIL'
+          and dict((g, s) for s, g, _n in _rows6)['G-KBAL'] == 'SESSION')
+    _bad_rows = layer1_checklist(_b6, dict(_s6(), concept_map='not-a-dict', manifest=7), results=_res)
+    check('T6-bad-input-not-run-never-pass', len(_bad_rows) == 65 and all(r[0] in _L1_STATUS for r in _bad_rows))
+    def _sepdoc(d, gap_q=None, lab=None):
+        for n in (1, 2, 3):
+            d.add_paragraph(f'Q.{n}  Pick one.')
+            for i, o in enumerate(('Alpha', 'Beta', 'Gamma', 'Delta'), 1):
+                d.add_paragraph((lab if (lab and n == 2 and i == 3) else f'{i}.  ') + o)
+            if n != gap_q:
+                d.add_paragraph('')
+    _dg = Document(_mini_doc(tmp, _sepdoc)); _bg = parse_blocks(_dg)[1]
+    _dx = Document(_mini_doc(tmp, lambda d: _sepdoc(d, gap_q=2))); _bx = parse_blocks(_dx)[1]
+    _dl = Document(_mini_doc(tmp, lambda d: _sepdoc(d, gap_q=3))); _bl = parse_blocks(_dl)[1]
+    _s3 = _src_stub(tq=3)
+    check('T6-blank-per-question', _l1_blank(_bg, _s3, _dg)[0] == 'PASS' and _l1_blank(_bx, _s3, _dx) == ('FAIL', 'no blank separator after Q2')
+          and _l1_blank(_bl, _s3, _dl)[1].endswith('the last question') and _l1_blank(_bg, _s3, None)[0] == 'NOT RUN')
+    _ok3 = [('OK', 'A-OPTLABEL', 'labels match format.')]
+    _dp = Document(_mini_doc(tmp, lambda d: _sepdoc(d, lab='(3)  '))); _bp = parse_blocks(_dp)[1]
+    _d1 = Document(_mini_doc(tmp, lambda d: _sepdoc(d, lab='3. '))); _b1 = parse_blocks(_d1)[1]
+    _dc = Document(_mini_doc(tmp, lambda d: _sepdoc(d, lab='3)  '))); _bc6 = parse_blocks(_dc)[1]
+    check('T6-optlabel-one-form', _l1_optlabel(_bg, _s3, _ok3)[0] == 'PASS'
+          and _l1_optlabel(_bp, _s3, _ok3)[0] == 'FAIL' and 'Q2' in _l1_optlabel(_bp, _s3, _ok3)[1]
+          and _l1_optlabel(_b1, _s3, _ok3)[0] == 'FAIL' and _l1_optlabel(_bc6, _s3, _ok3)[0] == 'FAIL'
+          and _l1_optlabel(_bg, dict(_s3, opt_label_fmt='(a)/(b)/(c)/(d)'), _ok3)[0] == 'PASS'
+          and _l1_optlabel(_bg, _s3, [('FAIL', 'A-OPTLABEL', 'bad label family: Q1')])[0] == 'FAIL')
+    # mutation-gate fixtures (audit_mutation): every FAIL branch of the T-6 own checks fires on its own
+    _sf3 = dict(_src_stub(tq=2), concept_map={'1': {'figure_files': ['a.png'], 'image_role': 'stem_only'},
+                                              '2': {'figure_files': ['b.png'], 'image_role': 'stem_and_options'}},
+                figural_semantic_objects={'1': [{'role': 'option:1', 'kind': 'STRUCTURE', 'name': 'm', 'canonical': 'C'}],
+                                          '2': [{'role': 'problem', 'kind': 'STRUCTURE', 'name': 'm', 'canonical': 'C'},
+                                                {'role': 'option:1', 'kind': 'STRUCTURE', 'name': 'e', 'canonical': 'CC'}]})
+    _fs3 = _l1_figsem(_bl35, _sf3)
+    check('T6-figsem-roles', _fs3[0] == 'FAIL' and 'Q1 no problem object' in _fs3[1]
+          and 'Q2 fewer option objects than options' in _fs3[1])
+    _cm3 = {str(q): {'subtopic_class': 'CLASS-2', 'concept_group': 'cg', 'stem_format_variant': 'v1',
+                     'distractor_strategy': f'd{q}'} for q in (1, 2, 3)}
+    _fd3 = _l1_formatdup(_bg, dict(_s3, concept_map=_cm3))
+    check('T6-formatdup-three-one-format', _fd3[0] == 'FAIL' and 'one stem format' in _fd3[1] and 'presentation_key' not in _fd3[1])
+    _cmm = {'1': {'answer_cardinality': 'multi'}, '2': {'answer_cardinality': 'multi'}}
+    _sm3 = dict(_src_stub(tq=2), concept_map=_cmm, multi_present=True, msq_k_mode='fixed', msq_k=2)
+    check('T6-msq-card', _l1_msq(_bl35, dict(_sm3, answers={'1': [1], '2': [1, 2]}), True)[0] == 'FAIL'
+          and _l1_msq(_bl35, dict(_sm3, answers={'1': [1, 3], '2': [2, 4]}), True)[0] == 'PASS'
+          and _l1_msq(_bl35, dict(_sm3, msq_k_mode='range'), True)[0] == 'DORMANT')
+    _cmn = {'1': {'answer_type': 'numerical', 'ca_range': [5, 1]}, '2': {'answer_type': 'numerical', 'ca_range': ['x', 'y']}}
+    _cmi = {'1': {'answer_type': 'numerical'}, '2': {'answer_type': 'numerical', 'ca_range': [1, 2, 3]}}
+    _ni = _l1_natanswer(_bl35, dict(_src_stub(tq=2), concept_map=_cmi, nat_present=True, nat_answer_type='integer',
+                                     answers={'1': '2.5', '2': 3}))
+    _nn = _l1_natanswer(_bl35, dict(_src_stub(tq=2), concept_map=_cmi, nat_present=True, answers={'2': 'nan'}))
+    check('T6-nat-integer-arity-none', _ni[0] == 'FAIL' and 'not integral' in _ni[1] and 'Q2 ca_range [1, 2, 3]' in _ni[1]
+          and 'Q1 no value recorded' in _nn[1] and 'non-numeric' in _nn[1])
+    _sm4 = dict(_src_stub(tq=2), multi_present=True, concept_map=_cmm, answers={'1': '1,3', '2': [0, 2]})
+    _ms4 = _l1_msq(_bl35, _sm4)
+    _da = Document(_mini_doc(tmp, lambda d: (_add_q(d, 1, opts=('Alpha', 'Beta', 'Gamma', 'All of the above')),
+                                              _add_q(d, 2))))
+    _ba = parse_blocks(_da)[1]
+    _sma = dict(_src_stub(tq=2), multi_present=True, concept_map=_cmm, answers={'1': [1, 2], '2': []})
+    _ma = _l1_msq(_ba, _sma)
+    _mb = _l1_msq(_ba, dict(_sma, msq_allow_aota=True, answers={'1': [1, 2], '2': [1, 2, 3, 4]}))
+    check('T6-msq-aota-empty-all', 'Q1 "All of the above"' in _ma[1] and 'Q2 key empty' in _ma[1]
+          and 'Q1' not in _mb[1] and 'Q2 every option correct' in _mb[1])
+    _nmix = _l1_natanswer(_bl35, dict(_src_stub(tq=2), nat_present=True, answers={'1': '4', '2': 'B'},
+                                      concept_map={'1': {'answer_type': 'numerical'}, '2': {'answer_type': 'option'}}))
+    _fcg = _l1_formatdup(_bl35, dict(_src_stub(tq=2), concept_map={
+        '1': {'subtopic_class': 'CLASS 2', 'subtopic_id': 'a.x', 'stem_format_variant': 'v', 'distractor_strategy': 'd'},
+        '2': {'subtopic_class': 'class_2', 'subtopic_id': 'b.y', 'stem_format_variant': 'v', 'distractor_strategy': 'd'}}))
+    check('T6-nat-skips-option-qs-and-formatdup-cg-fallback', _nmix == ('PASS', '1 NAT question(s)')
+          and _fcg[0] == 'PASS')
+    check('T6-msq-string-key-and-range', 'Q1' not in _ms4[1] and 'Q2 key [0, 2] outside 1..4' in _ms4[1])
+    _na3 = _l1_natanswer(_bl35, dict(_src_stub(tq=2), concept_map=_cmn, nat_present=True, answers={'1': '2', '2': '3'}))
+    check('T6-nat-ca-range', _na3[0] == 'FAIL' and 'Q1 ca_range [5, 1]' in _na3[1] and "Q2 ca_range ['x', 'y']" in _na3[1])
+    _rp = os.path.join(tmp, 'l1.txt')
+    import io as _io6, contextlib as _cl6
+    with _cl6.redirect_stdout(_io6.StringIO()):
+        write_layer1_report(_rp, _b6, _s6(subtopic_by_qnum=_plan))
+        _none = write_layer1_report(os.path.join(tmp, 'no_such_dir', 'x.txt'), _b6, _s6())
+    _txt6 = open(_rp, encoding='utf-8').read()
+    check('T6-report-file-and-unwritable-path', _txt6.startswith('LAYER 1 GATE CHECKLIST') and '=== LAYER 2 AUDIT STDOUT ===' in _txt6
+          and _txt6.count('] G-') == 65 and _none == [])
     # ---- A-ITEMRULE (G07) ---------------------------------------------------------
     _reset(); gate_itemrule(_bl35, _src35(concept_map={'2': {'correct_option': 1}}))
     check('A-ITEMRULE-q33-longest-key-fail', _lv('A-ITEMRULE') == ['FAIL'] and _items('A-ITEMRULE') == ['2'] and 'LONGEST_KEY' in _msg('A-ITEMRULE'))
@@ -15504,6 +16360,9 @@ def main():
     ap.add_argument('--key', dest='key',
                     help='optional answer_key.json (concept_map) — normally NOT delivered (S0-1).')
     ap.add_argument('--self-test', action='store_true', dest='self_test')
+    ap.add_argument('--layer1-report', dest='layer1_report', metavar='PATH',
+                    help='v2.53 (R1.3.3 T-6): write the Create S4-11 Layer-1 checklist + this audit to PATH (the STEP D gate '
+                         'report file) and print its summary. Never changes the exit code.')
     # C1 (v2.15) — cross-session checkpoint. /home/claude does not survive a
     # session boundary, so an audit that spans sessions must carry its ledger AND
     # its evidence with it or S5-1A C5/C6 can never certify.

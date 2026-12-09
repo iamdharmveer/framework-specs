@@ -37,10 +37,10 @@
     },
     "Framework_MockTestCreate.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
-      "lines": 15906,
-      "sha256": "b589d8243904ac126450fc42fb01f0250c38fc6c8176c420e36bd5ef9e8a6494",
-      "size_bytes": 1124789,
-      "version_header": "# Framework_MockTestCreate v8.21"
+      "lines": 15883,
+      "sha256": "e84b613b450515f195c3f2834371524c4ca870083b6c7fdf547a09103ff87989",
+      "size_bytes": 1124206,
+      "version_header": "# Framework_MockTestCreate v8.22"
     },
     "Framework_MockTestExplain.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
@@ -50,11 +50,11 @@
       "version_header": "# Framework_MockTestExplain v1.57.1"
     },
     "Framework_MockTestOrchestrate.md": {
-      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.21.0",
-      "lines": 655,
-      "sha256": "e75df727fbfbb10bc736a316306f370473681b60750ebff242940735110630fe",
-      "size_bytes": 57219,
-      "version_header": "# Framework_MockTestOrchestrate v1.21.0"
+      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.22.0",
+      "lines": 665,
+      "sha256": "e23c7e48b6a8a72e40d313322b20133af40849cc56be148f46acb5f79e2625bf",
+      "size_bytes": 58290,
+      "version_header": "# Framework_MockTestOrchestrate v1.22.0"
     },
     "Framework_NotesAudit.md": {
       "end_sentinel": "# END OF Framework_NotesAudit v3.9.0",
@@ -182,6 +182,13 @@
       "size_bytes": 140225,
       "version_header": "{"
     },
+    "RULE_LEDGER.json": {
+      "end_sentinel": "}",
+      "lines": 228,
+      "sha256": "b843f3d1aeaf6259e30b891642c58a08eee2ec675c06b32b1b26d96991830aed",
+      "size_bytes": 12697,
+      "version_header": "{"
+    },
     "audit_callgraph.py": {
       "end_sentinel": "    sys.exit(main(sys.argv))",
       "lines": 1567,
@@ -191,9 +198,9 @@
     },
     "audit_canonical.py": {
       "end_sentinel": "    main()",
-      "lines": 15605,
-      "sha256": "a61c8486bd013a96eb54fd82f635e8bdee248cd1e52042081b4d22aa7fa0e022",
-      "size_bytes": 959507,
+      "lines": 16464,
+      "sha256": "4cd3bed566cbe9cf2823faf9202453572565355a8bc8e5e54082d9c2538162ee",
+      "size_bytes": 1010422,
       "version_header": "#!/usr/bin/env python3"
     },
     "audit_deep.py": {
@@ -210,6 +217,13 @@
       "size_bytes": 38244,
       "version_header": "#!/usr/bin/env python3"
     },
+    "audit_rule_ledger.py": {
+      "end_sentinel": "    sys.exit(main())",
+      "lines": 292,
+      "sha256": "113627627f98f514e1c7b7fa244c8cd15c4b1c0a8ff58532733d94bb7b095a0e",
+      "size_bytes": 14495,
+      "version_header": "#!/usr/bin/env python3"
+    },
     "audit_seam.py": {
       "end_sentinel": "    sys.exit(main(sys.argv))",
       "lines": 537,
@@ -219,9 +233,9 @@
     },
     "audit_specs_ext.py": {
       "end_sentinel": "    sys.exit(main(args))",
-      "lines": 938,
-      "sha256": "468933fab2abdb8703fd6d8566520cbf2ed74374ee50373c8a2a3e764a4a7758",
-      "size_bytes": 52861,
+      "lines": 940,
+      "sha256": "794ad410dbb6bfde485c219da5e3e64bdcd656b5fa0ed5db5dcf738d8343878c",
+      "size_bytes": 53043,
       "version_header": "#!/usr/bin/env python3"
     },
     "audit_sync.py": {
@@ -233,9 +247,9 @@
     },
     "blueprint_core.py": {
       "end_sentinel": "    print(\"blueprint_core.py — shared allocation core. Run with --self-test.\")",
-      "lines": 40547,
-      "sha256": "cdc473f47b5e5c8fcdd84e99f9d284b8f781c9778b703f24e6c3a779f5cde1ae",
-      "size_bytes": 2516904,
+      "lines": 40550,
+      "sha256": "1db0510a7948d445b77e3ceb10546524a18983ac6fb882af367430d43ff851c3",
+      "size_bytes": 2517275,
       "version_header": "\"\"\""
     },
     "build_spec_manifest.py": {
@@ -303,9 +317,9 @@
     },
     "final_assembly.py": {
       "end_sentinel": "    print(\"final_assembly.py — Step 7 Final Assembly engine. Run with --self-test.\")",
-      "lines": 8106,
-      "sha256": "dca2c2280692cb1c17ce11bada9da6742234d3f616c935a68114713aef839b64",
-      "size_bytes": 564562,
+      "lines": 8236,
+      "sha256": "3e34775c4b2b9a443e47b4150152a1e01ad922b7daf11ab463c9020e9506e0c7",
+      "size_bytes": 572108,
       "version_header": "\"\"\""
     },
     "frequency_xlsx.py": {

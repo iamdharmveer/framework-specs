@@ -13,7 +13,7 @@ repo root before running the gate.
 ```
 FRAMEWORK COUNTS
   MANIFEST.json files        : 61
-  SPEC_MANIFEST.json entries : 62
+  SPEC_MANIFEST.json entries : 64
   routes.json triggers       : 23
 ```
 

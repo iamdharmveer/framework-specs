@@ -97,6 +97,15 @@ jobs:
             python3 audit_sync.py --self-test
             python3 audit_sync.py
           fi
+      # release 2026.12.18 R1.3.3 T-5 (owner OD-9): history moved out of a spec must never take a rule or a code fence
+      # with it. RULE_LEDGER.json records each release's proof (audit_rule_ledger.py --before/--after); this step proves
+      # every recorded approval still holds (a moved text is in SPEC_HISTORY.md; a change has its reason).
+      - name: Rule ledger (no rule or code lost to a history move)
+        run: |
+          if [ -f audit_rule_ledger.py ]; then
+            python3 audit_rule_ledger.py --self-test
+            python3 audit_rule_ledger.py --check RULE_LEDGER.json
+          fi
       # GAP-2026-08-23-AUDITSYNC-FIXTURE-STALE (deploy block #3 of 2026-08-23).
       # The deploy environment runs engine self-tests this workflow never listed,
       # so a verification that executed this file VERBATIM was still a SUBSET of

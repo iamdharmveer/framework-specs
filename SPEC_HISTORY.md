@@ -2317,6 +2317,75 @@ Rationale moved at framework release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN r
   band.
 ```
 
+History moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2, T-5, owner OD-9; proven by audit_rule_ledger.py — RULE_LEDGER.json): APPENDIX B (the M1 defect log of SSC_CGL_TIER1) and the v1.0 → v3.9 summary that followed the END line, verbatim. Every other history passage of the spec stays where it is: it shares its paragraphs with rule text (S6-3b, S4-7, S7-CONCEPT …), and no rule sentence moves.
+
+```
+#
+# Mock 1 (SSC_CGL_TIER1) was generated in production before v2.0 framework.
+# The following defects were confirmed and must be fixed in regeneration:
+#
+# M1-D01: All 100 questions generated in one response (batch enforcement violated)
+# M1-D02: Section headings ("SECTION: General Intelligence...") in docx body — R8 violation
+# M1-D03: Answer key page embedded at end of docx — R5/R12 violation
+# M1-D04: Font is Arial (not Calibri 11pt)
+# M1-D05: Option labels use "(1)" format (not "1.  text" format)
+# M1-D06: DI table as plain text pipe-delimited (not Word table XML)
+# M1-D07: OMML not used for math (npm docx package used — cannot produce OMML)
+# M1-D08: Figural questions delivered as text descriptions
+# M1-D09: Direction Sense absent from GIR (MANDATORY every mock)
+# M1-D10: Address Matching absent from GIR (MANDATORY every mock, 2025)
+# M1-D11: Mensuration 3D absent from QA (MANDATORY every mock)
+# M1-D12: Both Simple Interest AND Compound Interest in M1 (alternation violated)
+# M1-D13: pending_registry not used — registry written directly during generation
+# M1-D14: content_tracking L4-L18 fields absent from registry
+# M1-D15: progress.json never written (passage_linked_qs/cloze_linked_qs lost)
+# M1-D16: answer_key sidecar JSON never created
+# M1-D17: GIR pair rotation (A/B/C) not applied
+# M1-D18: Question content visible in chat (print() debug statements — MANDATE 0 violation)
+# M1-D19: MANDATE 0 violated (stem text visible in verification output)
+# M1-D20: batch_state.json built but not consulted per-batch for gated stops
+#
+# STATUS: M1 is a known-defective mock. Recommend regenerating M1 with v2.0 spec.
+# M2 onwards: follow v3.0 spec. All 20 defects addressed; batch logic hardened.
+```
+
+```
+# Version: 5.8 | Date: 2026-07-04
+# (Full per-version rationale was RELOCATED 2026-07-31 to CHANGELOG.md, section
+#  'ARCHIVE — Framework_MockTestCreate' — that archive is authoritative for history.
+#  The v1.0→v3.9 summary below is retained for continuity only.)
+# v1.0 → v2.0: 20 production gaps fixed after M1 live failure
+# v2.0 → v3.0: definitive batch-processing rewrite (§4); audit.py answer locked
+# v3.0 → v3.1: DOUBT-3 intra-mock concept-uniqueness (first pass)
+# v3.1 → v3.2: DOUBT-3 allocation-count (RULE A) + scenario-uniqueness (RULE B);
+#              10 bugs fixed
+# v3.2 → v3.3: DOUBT-3 final hardening — 7 issues fixed (L3 fix, per-Q concept_map
+#              persistence, 4 subtopic CLASSES incl. linked-stimulus & vocabulary,
+#              cross/intra-mock boundary, resume-safe ledger)
+# v3.3 → v3.4: subtopic_id contract (join blueprint↔section_rules by id, §20)
+# v3.4 → v3.5: delivery-contract hardening (§13 executable steps; closed 2-file
+#              deliverable set; G-DELIVERY-SET; R-DELIVER)
+# v3.5 → v3.6: linked-question self-containment (§9 full rewrite; Model A default
+#              stimulus-per-member; R-LINKED; G-STIMULUS-ORPHAN; S10-LINKED helper)
+# v3.6 → v3.7: Q.N-FIRST block contract — every block opens with "Q.<N>"; linked
+#              order = Q.N context → stimulus → ask; R14 generalised; G-QNUM-FIRST
+# v3.7 → v3.8: DOUBT-4 presentation-uniqueness — RULE C presentation_key (§6-3c)
+#              for CLASS 2/3; CHECK 1b in the generation loop; G-FORMATDUP;
+#              R19 anti-clustering. Fixes same-concept clones (Q.77/79, Q.78/80)
+# v3.8 → v3.9: v3.8 hardening (deep audit) — 6 integration gaps closed:
+#              classify_subtopic()+SUBTOPIC_CLASS populated; menu/family helpers
+#              defined; presentation_ledger persisted+resumed; build_question
+#              render-consistency + verify_presentation_match; G-FORMATDUP selects
+#              by class (missing-key now caught); RULE C requires distinct visible
+#              stem_format. No new gate/rule — pure closure.
+```
+
+Entry v8.21 moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2; v8.22 supersedes).
+
+```
+# v8.21 — 2026-12-07 — releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2. Entry v8.20 moved to SPEC_HISTORY.md.
+```
+
 Entry v8.20 moved at framework releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2 (GAP-2026-12-07-R1.3.1-PLAN rev 2, GAP-2026-12-07-R1.3.2-PLAN rev 2; v8.21 supersedes).
 
 ```
@@ -8434,6 +8503,13 @@ text. Two controls follow: (1) READ-RETENTION — every read is proved
 present at fixed points (O3-3); (2) WORKER MODE — the paper is written by worker sub-agents whose size
 the orchestrator sees and replaces before compaction; the user's chat stays small for any paper size
 and the run finishes in the chat where it started (owner requirement R-ONE, OD-2026-11-06).
+```
+
+Entry v1.21.0 moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2; v1.22.0 supersedes).
+
+```
+# v1.21.0 — 2026-12-07 — releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2 (input heal, reuse after it, room rule, wide
+#   waves, job durations). Entry v1.20.0 moved to SPEC_HISTORY.md.
 ```
 
 Entry v1.20.0 moved at framework releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2 (GAP-2026-12-07-R1.3.1-PLAN rev 2, GAP-2026-12-07-R1.3.2-PLAN rev 2; v1.21.0 supersedes).

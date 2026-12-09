@@ -1,0 +1,228 @@
+{
+ "_note": "audit_rule_ledger.py proofs: every rule sentence / code fence of the previous release is kept, moved verbatim to SPEC_HISTORY.md, or deliberately changed with a reason. --check verifies the approvals still hold.",
+ "tool": "audit_rule_ledger.py v1.0",
+ "proofs": [
+  {
+   "spec": "Framework_MockTestCreate.md",
+   "release": "2026.12.18 R1.3.3",
+   "before": "Framework_MockTestCreate v8.21 (release 2026.12.17)",
+   "before_sha256": "b589d8243904ac126450fc42fb01f0250c38fc6c8176c420e36bd5ef9e8a6494",
+   "after_sha256": "e84b613b450515f195c3f2834371524c4ca870083b6c7fdf547a09103ff87989",
+   "entries": [
+    {
+     "sha12": "d1cb46f73da7",
+     "kind": "changed",
+     "reason": "T-5 convention: the version header moves to v8.22; the v8.21 entry line is moved verbatim to SPEC_HISTORY.md",
+     "text": "Framework_MockTestCreate v8.21 v8.21 — 2026-12-07 — releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2."
+    },
+    {
+     "sha12": "c8c3bdf85515",
+     "kind": "changed",
+     "reason": "T-5 convention: header line 2 now names v8.21 as the entry moved (v8.22 header)",
+     "text": "Entry v8.20 moved to SPEC_HISTORY.md."
+    },
+    {
+     "sha12": "4eeff06ff7f9",
+     "kind": "changed",
+     "reason": "T-6 (OD-8): STEP B item 1 gains the v8.22 sentence that the auditor writes the checklist; this sentence is the old one re-split at the new text (every word kept)",
+     "text": "it never re-derives adjacency by eye.) 2."
+    },
+    {
+     "sha12": "259d7f61e52a",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "Mock 1 (SSC_CGL_TIER1) was generated in production before v2.0 framework."
+    },
+    {
+     "sha12": "113b1c99447c",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "The following defects were confirmed and must be fixed in regeneration:"
+    },
+    {
+     "sha12": "32b51f413f2d",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "M1-D01: All 100 questions generated in one response (batch enforcement violated) M1-D02: Section headings (\"SECTION: General Intelligence...\") in docx body — R8 violation M1-D03: Answer key page embedded at end of docx — R5/R12 violation M1-D04: Font is Arial (not Calibri 11pt) M1-D05: Option labels use \"(1)\" format (not \"1."
+    },
+    {
+     "sha12": "57334663c082",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "text\" format) M1-D06: DI table as plain text pipe-delimited (not Word table XML) M1-D07: OMML not used for math (npm docx package used — cannot produce OMML) M1-D08: Figural questions delivered as text descriptions M1-D09: Direction Sense absent from GIR (MANDATORY every mock) M1-D10: Address Matching absent from GIR (MANDATORY every mock, 2025) M1-D11: Mensuration 3D absent from QA (MANDATORY every mock) M1-D12: Both Simple Interest AND Compound Interest in M1 (alternation violated) M1-D13: pending_registry not used — registry written directly during generation M1-D14: content_tracking L4-L18 fields absent from registry M1-D15: progress.json never written (passage_linked_qs/cloze_linked_qs lost) M1-D16: answer_key sidecar JSON never created M1-D17: GIR pair rotation (A/B/C) not applied M1-D18: Question content visible in chat (print() debug statements — MANDATE 0 violation) M1-D19: MANDATE 0 violated (stem text visible in verification output) M1-D20: batch_state.json built but not consulted per-batch for gated stops"
+    },
+    {
+     "sha12": "ed2cb261b2f4",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "STATUS: M1 is a known-defective mock."
+    },
+    {
+     "sha12": "d6892d7cf64e",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "Recommend regenerating M1 with v2.0 spec."
+    },
+    {
+     "sha12": "61fc25809fa8",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "M2 onwards: follow v3.0 spec."
+    },
+    {
+     "sha12": "c82dcf2d7fff",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "All 20 defects addressed;"
+    },
+    {
+     "sha12": "b554c65f5135",
+     "kind": "changed",
+     "reason": "T-5: END line bumped to v8.22 and the v1.0-v3.9 summary that followed it moved verbatim to SPEC_HISTORY.md",
+     "text": "END OF Framework_MockTestCreate v8.21 Version: 5.8 | Date: 2026-07-04 (Full per-version rationale was RELOCATED 2026-07-31 to CHANGELOG.md, section 'ARCHIVE — Framework_MockTestCreate' — that archive is authoritative for history."
+    },
+    {
+     "sha12": "75704a83cc1e",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "The v1.0→v3.9 summary below is retained for continuity only.) v1.0 → v2.0: 20 production gaps fixed after M1 live failure v2.0 → v3.0: definitive batch-processing rewrite (§4);"
+    },
+    {
+     "sha12": "9587fde426ef",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "audit.py answer locked v3.0 → v3.1: DOUBT-3 intra-mock concept-uniqueness (first pass) v3.1 → v3.2: DOUBT-3 allocation-count (RULE A) + scenario-uniqueness (RULE B);"
+    },
+    {
+     "sha12": "4d5e45b43d09",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "10 bugs fixed v3.2 → v3.3: DOUBT-3 final hardening — 7 issues fixed (L3 fix, per-Q concept_map persistence, 4 subtopic CLASSES incl."
+    },
+    {
+     "sha12": "61d7f5eec1a4",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "linked-stimulus & vocabulary, cross/intra-mock boundary, resume-safe ledger) v3.3 → v3.4: subtopic_id contract (join blueprint↔section_rules by id, §20) v3.4 → v3.5: delivery-contract hardening (§13 executable steps;"
+    },
+    {
+     "sha12": "e477fa503a8a",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "closed 2-file deliverable set;"
+    },
+    {
+     "sha12": "87ab02960019",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "G-DELIVERY-SET;"
+    },
+    {
+     "sha12": "f975968cebcf",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "R-DELIVER) v3.5 → v3.6: linked-question self-containment (§9 full rewrite;"
+    },
+    {
+     "sha12": "935eba1e995f",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "G-STIMULUS-ORPHAN;"
+    },
+    {
+     "sha12": "75e6f33cee88",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "S10-LINKED helper) v3.6 → v3.7: Q.N-FIRST block contract — every block opens with \"Q.<N>\";"
+    },
+    {
+     "sha12": "ada530f2e8ed",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "R14 generalised;"
+    },
+    {
+     "sha12": "5ca5c4aa4fc6",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "G-QNUM-FIRST v3.7 → v3.8: DOUBT-4 presentation-uniqueness — RULE C presentation_key (§6-3c) for CLASS 2/3;"
+    },
+    {
+     "sha12": "20ce569e70f0",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "CHECK 1b in the generation loop;"
+    },
+    {
+     "sha12": "cabfbb11274c",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "G-FORMATDUP;"
+    },
+    {
+     "sha12": "cd1cb3c265db",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "R19 anti-clustering."
+    },
+    {
+     "sha12": "01f8ab13499d",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "Fixes same-concept clones (Q.77/79, Q.78/80) v3.8 → v3.9: v3.8 hardening (deep audit) — 6 integration gaps closed: classify_subtopic()+SUBTOPIC_CLASS populated;"
+    },
+    {
+     "sha12": "7829b4210f62",
+     "kind": "moved",
+     "reason": "T-5 (OD-9): history moved verbatim to SPEC_HISTORY.md (Appendix B / v1.0-v3.9 summary)",
+     "text": "G-FORMATDUP selects by class (missing-key now caught);"
+    },
+    {
+     "sha12": "16f9c8fc571c",
+     "kind": "changed",
+     "reason": "T-6 (OD-8): the STEP B auditor command gains --layer1-report <gate report file>; every other line byte-identical",
+     "text": "              ```\n              PYTHONPATH=/tmp/fw python3 /home/claude/[ExamCode]_mock_test_audit.py \\\n                  /home/claude/<cumulative>.docx \\\n                  --blueprint [BP_SRC_PATH] \\\n                  --rules /tmp/fw_inputs/[ExamCode]_section_rules.md \\\n                  --manifest /tmp/fw_inputs/[ExamCode]_subtopic_manifest.json \\\n                  --registry /home/claude/[ExamCode]_registry.json \\\n                  --profile /tmp/fw_inputs/[ExamCode]_difficulty_profile.json \\\n                  --stimulus-profile /home/claude/[ExamCode]_M[N]_stimulus_profile.json \\\n                  --key /home/claude/[ExamCode]_M[N]_answer_key.json \\\n                  --fig-manifest /home/claude/[ExamCode]_fig_manifest.json \\\n                  --mockN [N] --batch [B] --through-q [last Q in the docx] \\\n                  --item-findings /home/claude/[ExamCode]_M[N]_batch_findings.json \\\n                  --item-texts /home/claude/[ExamCode]_M[N]_item_texts.json\n              ```"
+    }
+   ]
+  },
+  {
+   "spec": "Framework_MockTestOrchestrate.md",
+   "release": "2026.12.18 R1.3.3",
+   "before": "Framework_MockTestOrchestrate v1.21.0 (release 2026.12.17)",
+   "before_sha256": "e75df727fbfbb10bc736a316306f370473681b60750ebff242940735110630fe",
+   "after_sha256": "e23c7e48b6a8a72e40d313322b20133af40849cc56be148f46acb5f79e2625bf",
+   "entries": [
+    {
+     "sha12": "088190a715ea",
+     "kind": "changed",
+     "reason": "version header moves to v1.22.0; the v1.21.0 entry is moved verbatim to SPEC_HISTORY.md",
+     "text": "Framework_MockTestOrchestrate v1.21.0 v1.21.0 — 2026-12-07 — releases 2026.12.16 R1.3.1 / 2026.12.17 R1.3.2 (input heal, reuse after it, room rule, wide waves, job durations)."
+    },
+    {
+     "sha12": "37392ed81edf",
+     "kind": "changed",
+     "reason": "header line names v1.21.0 as the entry moved (v1.22.0 header)",
+     "text": "Entry v1.20.0 moved to SPEC_HISTORY.md."
+    },
+    {
+     "sha12": "cdf45b6f4a30",
+     "kind": "changed",
+     "reason": "T-1 (second check): the reason list gains `resume` (O2-5 condition 1 — never refused by the guard); every other word kept",
+     "text": "v1.14.0 (O2-11): right before starting a fresh worker run `python3 bootstrap.py --timing-log worker_start --agent worker --reason <why>` — <why> is one of `first` (the run's first worker), `room` (O2-5 condition 2), `rotate` (a ROTATE report), `retention_fail`, `repair` (the repair request failed) or `workdir_lost` (O2-7)."
+    },
+    {
+     "sha12": "e1bdb64ef6b7",
+     "kind": "changed",
+     "reason": "T-1: the sentence gains the v1.22.0 parenthesis (worker_start --reason room refuses a start the newest room line decided REUSE / STANDBY); every word kept",
+     "text": "The orchestrator also logs: `worker_start --agent worker --reason <why>` before every fresh worker (O2-2) and `worker_start --agent standby` before every warm standby (O2-10);"
+    },
+    {
+     "sha12": "f1b61bd8d2b8",
+     "kind": "changed",
+     "reason": "END line bumped to v1.22.0",
+     "text": "END OF Framework_MockTestOrchestrate v1.21.0"
+    }
+   ]
+  }
+ ]
+}
