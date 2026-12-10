@@ -1,4 +1,7 @@
-# Framework_MockTestCreate v8.22
+# Framework_MockTestCreate v8.23
+# v8.23 — 2026-12-09 — release 2026.12.19 R1.4 (GAP-2026-12-09-R1.4 rev 2): G-02 parallel adjudication (LAW-BC-4), G-04
+#   the OD-3 agreed-key sample (LAW-BC-4 / LAW-ORG-7), G-09 the key budget sampler (S3-13), G-08 feature flags (S3-16),
+#   G-10 / G-12 / G-11 in STEP A2 and the footer, G-04 registry stats (S13-4).
 # v8.22 — 2026-12-08 — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2): S4-11 written by the auditor
 #   (--layer1-report; two worker lines), the S4-11 list / §12 catalogue / §18 glossary on demand (--show-section), the
 #   resume scope (bootstrap), history moved to SPEC_HISTORY.md (T-5, audit_rule_ledger). Entry v8.21 moved to SPEC_HISTORY.md.
@@ -284,7 +287,8 @@
     C6 DECISION CONTRACT — bc.decision_contract_check(author decisions, grader_1 decisions, recipe minimum).
     C7 TWO FRESH BLIND SOLVERS — each a fresh context given the stem and options only; each returns its
        answer, confidence and every assumption it made. bc.key_unanimous(author, [s1, s2], qtype, NAT
-       tolerance) and bc.solver_assumption_check: a decisive assumption fails the candidate (LAW-ORG-7).
+       tolerance) and bc.solver_assumption_check: a decisive assumption fails the candidate (LAW-ORG-7; v8.23: an
+       eligible agreed key is adjudicated on the OD-3 1-in-3 sample — LAW-BC-4).
        Recorded as key_votes {author, solver_1, solver_2, unanimous}.
     C8 FIGURE PROOFS (organic figures) — S0-OP-8; every other structure / data figure — S0-NF-7.
     C9 MINIMAL IDENTIFYING PARTS (v6.1, every multi-part item) — S0-NF-4.
@@ -741,6 +745,23 @@
          deviation is disclosed (AMBER).
          MINIMUM RESULTS: with only 2 reviewer answers after bc.BC_ROLE_ASKS asks, the key settles only through the
          adjudicator (AMBER "2 of 3 reviewers available"); fewer than 2 -> LAW-BC-9.
+         v8.23 (R1.4, owner OD-3 / G-04 — bc.C_ADJ_SAMPLE): an ELIGIBLE agreed key (bc.bc_adj_deferrable: MCQ, three
+         solver answers equal to the key, all 'high', no second option, no contested selectivity, no correctness code,
+         K-PASS failing only on a decisive assumption; ladder mode; not a stimulus-group member; not a restored version)
+         is adjudicated only when bc.bc_od3_sampled(content_sha, paper id) draws it (1 in 3, the same on resume and
+         replay); otherwise it settles 'unanimous' with adj_sample 'skipped' and its assumptions_unadjudicated recorded
+         (review record and registry). KILL-SWITCH: a sampled adjudication of an eligible key that returns anything but
+         author_correct turns the sample off for the rest of the paper (batch_state['od3']['killed']); the skipped keys
+         of the batch not yet delivered are adjudicated in its next round, a skipped key of a delivered batch gets the
+         footer line bc.OD3_AMBER_LINE. The registry keeps adj_sample_stats across papers (OD-5 evidence).
+         v8.23 (R1.4 G-02 — bc.C_ADJ_PARALLEL): a disagreement about the answer is still settled BEFORE any rewrite. An
+         eligible agreed key (under OD-3: a sampled one) whose text must be rewritten whatever the verdict (a level miss,
+         a finding named by 2+ reviewers, a computed finding) is rewritten NOW; the old text's adjudicator runs in the
+         next round beside the new text's review (job folder `q<q>_v<sha8>_adj`). author_correct: recorded on the old
+         version (still a B-2 candidate). Any other verdict: the old version is never delivered or restored, and the
+         verdict reaches the NEXT rewrite brief, which uses up no rung (climb_brief 'rung_free': 'adj_parallel'). A B-2 or
+         R5b choice that involves a version still waiting for its verdict waits (STEP A2 action 'hold'). Never for a
+         stimulus-group member or a restored version; MSQ / NAT / counted mode never qualify.
     LAW-BC-5 PROVEN STRUCTURE TEXT (R3). Reviewer and adjudicator packets carry, beside each structure figure, the
          SMILES its identity proof certified (bc.bc_proven_structures; packet field `proven_structures`). A reviewer never
          receives it for a file in its own `figures_to_read`, and a vision read-back never receives it — the blind
@@ -4098,9 +4119,27 @@ action: the same paper, the same two files, the same "continue".
                                "must run before the answer budget — the NAT "
                                "exclusions are derived from placement.")
           nat_positions = {q for q, sid in subtopic_by_qnum.items() if sid in nat_ids}
-  answer_budget = build_answer_budget(total_questions, sections,
-                                      msq_positions=msq_positions,
-                                      nat_positions=nat_positions)
+  # v8.23 (R1.4 G-09, GAP-2026-12-09-R1.4 rev 2): a NEW paper's budget comes from the seeded constrained random
+  # sampler (bc.build_answer_budget_r14 — K-BAL band, no run of 3, no repeated sequence of period >= 2, at most half the
+  # aligned blocks a permutation; seed = this paper's id + "key", so a replay rebuilds it); a sampler that finds no
+  # budget falls back to build_answer_budget above and says KEY_BUDGET_FALLBACK. bc.C_KEY_BUDGET_R14 False = v8.22.
+  answer_budget = None
+  try:
+      import blueprint_core as _bc_kb
+      if getattr(_bc_kb, 'C_KEY_BUDGET_R14', False):
+          answer_budget, _kb_info = _bc_kb.build_answer_budget_r14(
+              total_questions, sections, excluded=set(msq_positions) | set(nat_positions),
+              paper_id=f"{EXAM}:{paper_id}")
+          if answer_budget is None:
+              print(f"S3-13: KEY_BUDGET_FALLBACK — no budget met the structure rules in {_kb_info.get('restarts')} "
+                    f"restarts; the least-used builder is used (A-KPAT-STRUCT will say so).")
+  except Exception as _e_kb:                       # the v8.22 builder below is always available
+      print(f"S3-13: KEY_BUDGET_FALLBACK ({type(_e_kb).__name__}) — the least-used builder is used.")
+      answer_budget = None
+  if answer_budget is None:
+      answer_budget = build_answer_budget(total_questions, sections,
+                                          msq_positions=msq_positions,
+                                          nat_positions=nat_positions)
   budget_path = f'/home/claude/{EXAM}_M{N}_answer_budget.json'
   # v6.5 (GAP-2026-11-13-STEP7-SPEED G-10): a session start on a paper IN PROGRESS (fa.paper_in_progress) keeps
   # the budget the paper was written against — the questions already written sit on its positions.
@@ -4392,6 +4431,17 @@ action: the same paper, the same two files, the same "continue".
           + (f" [{_v.get('source')}]" if _v.get('source') == 'owner line' else '')
           for _s, _v in (_mt16.get('subjects') or {}).items()) or 'no subject profile — every subject off')
           + ''.join(f"; {_i}" for _i in (_mt16.get('info') or [])))
+      # v8.23 (R1.4 G-08): can this paper carry a multi-part stem or typeset maths? Only an explicit False lets
+      # bootstrap --read leave S10-2b / the maths-typesetting text out of a worker's read (bc.r14_features_possible;
+      # unknown -> served). Written only while bootstrap.C_READ_SCOPE_R14 is on.
+      try:
+          if getattr(__import__('bootstrap'), 'C_READ_SCOPE_R14', False) \
+                  and isinstance(batch_state.get('features_possible'), dict):
+              import blueprint_core as _bc_rs16
+              batch_state['features_possible'].update(_bc_rs16.r14_features_possible(batch_state))
+              json.dump(batch_state, open(f'/home/claude/{EXAM}_M{N}_batch_state.json', 'w'))
+      except Exception:                             # served in full (never a stop)
+          pass
   ```
 
 ## S3-17 — Mandatory subtopic + alternation pre-check (v3.4 — manifest-driven)
@@ -5439,6 +5489,14 @@ action: the same paper, the same two files, the same "continue".
            adjudicator — NOW, never at Final Assembly. The block below is idempotent and resume-safe
            (final_assembly.bv_batch_step over bc.bc_apply): it collects every returned job, decides every question
            (K-PASS / adjudication / re-key / the ladder / settle) and writes the jobs still needed.
+           v8.23 (R1.4): (G-12) a reviewer's D-PARAPHRASE that cites only the item's own ranking label is dropped
+           ("DROPPED self-paraphrase Qn"; the job record keeps self_label / self_ref, the packet is unchanged); (G-10)
+           the reading the render-parity gate compared is kept for every checked item (bv.rpar_reading_log), options
+           printed several to a line are read one per label, and a block whose options cannot be segmented but whose
+           leftovers are the record's own option text gets the INFO line P5 — never a send-back; (G-02 / G-04) an
+           earlier text's adjudicator job is written by the block itself; `STEP A2: OD-3 KILL-SWITCH …` needs nothing from
+           you (the block adjudicates the skipped keys itself); a question in 'hold' needs nothing either — its decision
+           waits for a job of the same round.
            v8.0 (Cluster R3) — in difficulty modes 'ladder' and 'counted' (batch_state['difficulty_mode']): each
            reviewer gets, per question, task 'rank' (mode 'ladder': SIX questions under opaque labels — this one and
            five real past questions of the exam around the slot band's cut, from the ladder's GRADING pool the writer
@@ -13525,6 +13583,10 @@ if AUDIT_AVAILABLE:
   for _qf, _lines_f in sorted((_bs_g.get('bc_footer') or {}).items(), key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else 0):
       for _cls_f, _txt_f in (_lines_f or []):                  # S0-BC: every question's batch footer line (bc.bc_amber_lines)
           (_amber_g if _cls_f == 'AMBER' else _info_g).append(_txt_f)
+  _src_g = bc.bc_single_reviewer_line(_bs_g.get('src_footer'))   # v8.23 (R1.4 G-11): single-reviewer codes, ONE line
+  if _src_g:
+      _info_g.append(_src_g)
+  _amber_g += bc.bc_od3_amber_lines(_cm_g, _bs_g.get('od3'))      # v8.23 (R1.4 G-04): skipped keys after a kill-switch
   # v8.7 (GAP-2026-11-21-A3-OMML-PARITY): a question STEP A3 bound after its one text-guard refusal (A3-TEXT)
   for _qf, _lines_f in sorted((_bs_g.get('a3_footer') or {}).items(), key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else 0):
       for _cls_f, _txt_f in (_lines_f or []):
@@ -14231,7 +14293,10 @@ if AUDIT_AVAILABLE:
       difficulty_state=_bs.get('difficulty_state'),     # v5.92 — Part D record -> MockDeliver 3f' lines
       shape_infeasible=list((_bs.get('shape_plan') or {}).get('_infeasible') or []),   # v5.90 — S3-12d planner record -> A-SHAPEMIX
       nf_disclosed=(_akd.get('nf_disclosed') if isinstance(_akd, dict) else None),     # v6.1 S0-NF-9 -> footer / MockDeliver
-      manifest_hash=bc.manifest_hash(globals().get('manifest') or {}))                 # v6.1 S0-NF-0 (F-08)
+      manifest_hash=bc.manifest_hash(globals().get('manifest') or {}),                 # v6.1 S0-NF-0 (F-08)
+      # v8.23 (R1.4 G-04 / OD-5): this paper's OD-3 sample counts, kept across papers in the registry
+      adj_sample_stats=bc.bc_od3_stats([h.get('items') for h in (_bs.get('bv_history') or {}).values()
+                                        if isinstance(h, dict)] + [(_bs.get('bv') or {}).get('items')]))
   except ValueError as _e_commit:
       # LAW F2.3: a figure record without object_type (or another per-question record
       # defect) raises inside commit_registry — an ITEM defect, repaired via the ladder.
@@ -15826,7 +15891,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.22
+# END OF Framework_MockTestCreate v8.23
 # The v1.0 → v3.9 version summary that stood here: SPEC_HISTORY.md, section "Framework_MockTestCreate.md"
 #   (moved verbatim at release 2026.12.18 R1.3.3, T-5).
 # Total guard gates: 81 (see the §12 catalogue + §17 DoD, current through v5.70; the

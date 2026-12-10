@@ -18,6 +18,14 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.39.0 — release 2026.12.19 R1.4 (GAP-2026-12-09-R1.4 rev 2). G-06: NEW C_PACKET_COMPACT, PACKET_LINE_MAX,
+      bv_packet_text, bv_write_packet (indent=0 packets). G-03: NEW C_WAVE8, bv_parallel_max, bv_wave_floor,
+      bv_wave_plan (job sizes kept, overflow = next wave). G-12: NEW bv_self_labels, bv_drop_self_paraphrase. G-10:
+      NEW RPAR_READING_CAP, bv_rpar_reading_record, bv.rpar_reading_log, bc_prereview_gaps(info=). G-07: NEW
+      C_WORKER_QUIET (off), bv_quiet_keep, bv_quiet_log_name. G-02 / G-04: the OD-3 context and kill-switch, the earlier
+      text's adjudicator job (q<q>_v<sha8>_adj) and its verdict; G-11: batch_state['src_footer']; commit_registry
+      adj_sample_stats. _r14_fa_self_test. No new stop; every change behind its switch.
+
     v1.38.0 — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2). T-2: NEW C_COUNT_RULES_IF_COUNTED,
       bv_trim_counting_rules — a reviewer packet carries counting_rules only when one of its items has task 'count'. T-3
       (OD-10): the rank text table (bc.C_RANK_TEXT_TABLE) is ON. T-8 (measurement only): NEW C_FIG_READ_LOG,
@@ -565,7 +573,9 @@ QINDEX_OP_FIELDS = ('organic', 'organic_reason', 'chain', 'decisions_author', 'd
                     'bc_fallback',
                     # v1.31.0 (release 2026.12.08, GAP-2026-11-28-RELEASE1-PART2): the deciding rule (K2), the open
                     # reviewer findings with their codes (K3), the key refresh record (K1) — each only when present
-                    'deciding_rule', 'open_findings', 'rekey_refresh')
+                    'deciding_rule', 'open_findings', 'rekey_refresh',
+                    # R1.4 G-04 (OD-3): a key not drawn by the agreed-key sample and its unstated assumptions
+                    'adj_sample', 'assumptions_unadjudicated')
 # v1.17 (GAP-2026-11-11-NONORGANIC-MOCK-FIDELITY): the per-item non-organic fidelity records
 QINDEX_NF_FIELDS = ('subject', 'part', 'mip', 'given_in_stem', 'measured_axis2', 'text_fingerprint', 'stem_text',
                     'option_texts', 'manifest_hash')
@@ -601,8 +611,11 @@ def commit_registry(registry, pending, bp, N, *, paper_id, batches_completed,
                      axis1_snapshots=None, axis3_snapshots=None,
                      framework_repo_commit=None, spec_source_report=None,
                      timestamp=None, answer_key=None, quality_readiness=None, shape_infeasible=None,
-                     difficulty_state=None, nf_disclosed=None, manifest_hash=None):
-    """Registry update protocol (v2.0 GAP-03 + GAP-04 fix; v5.48.0 QINDEX-FK
+                     difficulty_state=None, nf_disclosed=None, manifest_hash=None, adj_sample_stats=None):
+    """R1.4 G-04 (OD-5): adj_sample_stats {'eligible', 'adjudicated', 'rejected'} of THIS paper (bc.bc_od3_stats) is
+    kept per paper in registry['adj_sample_stats']['papers'][paper_id] with the totals over every paper — the evidence
+    that decides R1.5's Option A (None: nothing written, the registry as before).
+    Registry update protocol (v2.0 GAP-03 + GAP-04 fix; v5.48.0 QINDEX-FK
     enforcement; v5.52 idempotency — see module docstring deviation 4;
     v5.54 same-series dedupe + axis snapshot persistence — see the module
     docstring's v5.54 section).
@@ -621,6 +634,13 @@ def commit_registry(registry, pending, bp, N, *, paper_id, batches_completed,
     on success.
     """
     reg = copy.deepcopy(registry)
+    if isinstance(adj_sample_stats, dict):              # R1.4 G-04 (OD-5): the OD-3 sample measured across papers
+        _as = reg.setdefault('adj_sample_stats', {})
+        _as.setdefault('papers', {})[str(paper_id)] = {k: int(adj_sample_stats.get(k) or 0)
+                                                       for k in ('eligible', 'adjudicated', 'rejected')}
+        _as['total'] = {k: sum(int((v or {}).get(k) or 0) for v in _as['papers'].values())
+                        for k in ('eligible', 'adjudicated', 'rejected')}
+        _as['papers_n'] = len(_as['papers'])
     pending = pending or {}
 
     # ── FIRST-MOCK REGISTRY INITIALISATION (unchanged logic) ────────────────
@@ -2517,11 +2537,192 @@ WAVE_SPLIT_MIN_QS = 4
 BV_WAVE_FILE = 'fw_wave.json'
 
 
+# R1.4 G-06 (GAP-2026-12-09-R1.4 rev 2): reviewer and adjudicator packets are written with indent=0 (one key or array
+# item per line, no leading spaces): measured on R1.3.3, 47 packets 701,754 B -> 637,050 B (-9.2%). Never one line: the
+# sub-agent Read tool truncates a line above 2,000 characters, so a packet with any line above PACKET_LINE_MAX is
+# written with indent=1 as before. The object, the field names and the packet sha (computed on sort_keys text) are
+# unchanged. C_PACKET_COMPACT False = release 2026.12.18 (indent=1 always).
+C_PACKET_COMPACT = True
+PACKET_LINE_MAX = 1800
+
+
+def bv_packet_text(obj):
+    """THE packet text (G-06): indent=0 when C_PACKET_COMPACT and no line exceeds PACKET_LINE_MAX, else indent=1 (the
+    2026.12.18 form). Pure."""
+    import json as _jg6
+    if C_PACKET_COMPACT:
+        _t = _jg6.dumps(obj, ensure_ascii=False, indent=0)
+        if max(len(_x) for _x in _t.split('\n')) <= PACKET_LINE_MAX:
+            return _t
+    return _jg6.dumps(obj, ensure_ascii=False, indent=1)
+
+
+def bv_write_packet(path, obj):
+    """Write one job packet (G-06) as bv_packet_text(obj)."""
+    with open(path, 'w', encoding='utf-8') as _fh:
+        _fh.write(bv_packet_text(obj))
+
+
+# R1.4 G-12 (GAP-2026-12-09-R1.4 rev 2): the item's own ranking label and text ref, kept in the JOB RECORD (the packet
+# is unchanged, so reviewers stay blind) and used to drop a D-PARAPHRASE that cites the item itself
+# (bc.bc_self_paraphrase_filter). C_PARAPHRASE_SELF lives in blueprint_core.
+
+
+def bv_self_labels(packet, tasks_by_q):
+    """G-12 — {'self_label': {q: label}, 'self_ref': {q: ref}} for the rank items of one reviewer job: the label whose
+    task map entry is 'ITEM' and, with a rank text table, that label's ref. {} when nothing is ranked. Pure."""
+    sl, sr = {}, {}
+    try:
+        for row in (packet or {}).get('items') or []:
+            q = str(row.get('q'))
+            mp = ((tasks_by_q or {}).get(q) or {}).get('map') or {}
+            lab = next((l for l, a in mp.items() if a == 'ITEM'), None)
+            if lab is None:
+                continue
+            sl[q] = lab
+            ref = next((ri.get('ref') for ri in (row.get('rank_items') or []) if isinstance(ri, dict)
+                        and ri.get('label') == lab and ri.get('ref')), None)
+            if ref:
+                sr[q] = ref
+    except (AttributeError, TypeError):
+        return {}
+    return dict(({'self_label': sl} if sl else {}), **({'self_ref': sr} if sr else {}))
+
+
+def bv_drop_self_paraphrase(result, job, st=None, say=None):
+    """G-12 — a reviewer's result.json with each item's self-citing D-PARAPHRASE findings dropped
+    (bc.bc_self_paraphrase_filter, by the job record's self_label / self_ref). Logs 'DROPPED self-paraphrase Qn' and
+    appends {q, dir, dropped, mixed} to st['self_paraphrase']. The same object when nothing changes. Never raises."""
+    try:
+        if not isinstance(result, dict) or not isinstance(result.get('items'), dict) or not isinstance(job, dict):
+            return result
+        sl, sr = job.get('self_label') or {}, job.get('self_ref') or {}
+        if not (sl or sr):
+            return result
+        items, changed = dict(result['items']), False
+        for q, rec in result['items'].items():
+            row, dr, mx = bc.bc_self_paraphrase_filter(rec, sl.get(str(q)), sr.get(str(q)))
+            if dr or mx:
+                items[q], changed = row, True
+                if dr and say:
+                    say(f"DROPPED self-paraphrase Q{q}")
+                if isinstance(st, dict):
+                    st.setdefault('self_paraphrase', []).append({'q': str(q), 'dir': str(job.get('dir') or ''),
+                                                                 'dropped': dr, 'mixed': mx})
+        return dict(result, items=items) if changed else result
+    except Exception:                                   # noqa: BLE001 — a filter never blocks a result
+        return result
+
+
+# R1.4 G-03 (GAP-2026-12-09-R1.4 rev 2, owner OD-2): waves of up to SESSION_BUDGET parallel_jobs_max (8 — the P-0 probe of
+# 2026-12-09 started 8 lean sub-agents in one message: accepted, all 8 ran at once). A round's jobs keep their size
+# (reviewer jobs of review_qs_per_job, adjudicator groups of at most bc.BC_ADJ_PER_JOB): the round is no longer squeezed
+# into ONE wave by enlarging jobs (bc.bv_round_job_caps); jobs beyond the wave form a second wave in the same round
+# (bv_wave_plan: adjudicators first — they are short —, then the reviewer jobs of the batch with more rounds left, then
+# the other batch). A refused wave steps down by one (`bootstrap.py --wave-refused <n>`), never below parallel_jobs_floor
+# (6); below that the O2-3 G-15 halving applies. On by switch, not by a typed flag: `--wide-waves` is accepted and
+# ignored. C_WAVE8 False = release 2026.12.18 (one wave of 6, jobs enlarged to fit; --wide-waves as before).
+C_WAVE8 = True
+
+
+def bv_parallel_max():
+    """G-03 — the wave cap in force: SESSION_BUDGET parallel_jobs_max with C_WAVE8, else parallel_jobs_floor (6, the
+    2026.12.18 value), so the switch alone restores the old wave. Never raises."""
+    try:
+        v = int(bv_budget_value('parallel_jobs_max', 6) or 6)
+    except (TypeError, ValueError):
+        v = 6
+    return v if C_WAVE8 else min(v, bv_wave_floor())
+
+
+def bv_wave_floor():
+    """G-03 — the smallest wave a refusal steps down to (SESSION_BUDGET parallel_jobs_floor, default 6). Never raises."""
+    try:
+        return max(1, int(bv_budget_value('parallel_jobs_floor', 6) or 6))
+    except (TypeError, ValueError):
+        return 6
+
+
+def bv_wave_plan(dirs, size, rounds_left=None):
+    """G-03 — THE packing of one round's job folders into waves of at most `size`: adjudicator folders (name ending
+    '_adj' or '_adj_switch') first, then reviewer folders of the batch with more rounds left (rounds_left {batch id:
+    n}; a folder's batch is its 'b<id>' path part), then the other batch, each group in the given order. Returns
+    [[dir, ...], ...] (every folder exactly once). Pure."""
+    import re as _rg3
+    ds = [str(d) for d in (dirs or [])]
+    try:
+        w = max(1, int(size))
+    except (TypeError, ValueError):
+        w = 6
+
+    def _is_adj(d):
+        b = d.rstrip('/').rsplit('/', 1)[-1]
+        return b.endswith('_adj') or b.endswith('_adj_switch')
+
+    def _batch(d):
+        m = _rg3.search(r'(?:^|/)b([^/]+)/r\d+/', d)
+        return m.group(1) if m else ''
+    rl = {str(k): v for k, v in (rounds_left or {}).items()} if isinstance(rounds_left, dict) else {}
+    adj = [d for d in ds if _is_adj(d)]
+    rev = [d for d in ds if not _is_adj(d)]
+    order = []
+    for d in rev:
+        if _batch(d) not in order:
+            order.append(_batch(d))
+    first = {b: i for i, b in enumerate(order)}
+    order.sort(key=lambda b: (-int(rl.get(b) or 0), first[b]))
+    seq = adj + [d for b in order for d in rev if _batch(d) == b]
+    return [seq[i:i + w] for i in range(0, len(seq), w)]
+
+
+# R1.4 G-07 (GAP-2026-12-09-R1.4 rev 2): engine output a worker does not act on goes to a file, not into its context.
+# C_WORKER_QUIET (STEP A2) / bootstrap.C_SETUP_QUIET (session start): every line is written to
+# <E>_M<N>_<step>_b<B>_r<R>.log and the turn keeps every line that is not a PASS line, every instruction and every
+# HARD STOP text (bv_quiet_keep); a large input printed as data is never kept. Shipped OFF: the P-0 per-turn worker
+# token log (bootstrap --timing-log worker_turn, G-13) measures where the context grows first; DEPLOY_NOTES says when
+# to turn them on. False = release 2026.12.18 (everything printed).
+C_WORKER_QUIET = False
+QUIET_DATA_LINE_MAX = 2000
+_QUIET_PASS_RE = _re.compile(r'(^\s*\[\s*ok\s*\]|\bPASS\b|^TELEMETRY:|^\s*OK\b)')
+_QUIET_ACT_RE = _re.compile(r'(HARD STOP|STOP|FAIL|WARN|AMBER|ERROR|Traceback|REFUSED|RED\b|MISSING|missing|not |'
+                            r'NOT |must|MUST|REWRITE|JOBS OUT|PRE-REVIEW|SELF-COUNT|DONE|NO-MODEL|rewrite|run |Run |'
+                            r'send|start|fix|then )')
+
+
+def bv_quiet_log_name(exam, n, step, batch=None, rnd=None):
+    """G-07 — the step log file name <E>_M<N>_<step>_b<B>_r<R>.log. Pure."""
+    return f"{exam}_M{n}_{step}_b{batch if batch is not None else 0}_r{rnd if rnd is not None else 0}.log"
+
+
+def bv_quiet_keep(line):
+    """G-07 — True when a worker must SEE this output line: anything that is not a PASS line, every instruction and
+    every HARD STOP text; a data dump longer than QUIET_DATA_LINE_MAX characters (an exam ruler, a ladder, a blueprint
+    or a profile printed as JSON) is never kept. Pure."""
+    t = str(line or '')
+    if len(t) > QUIET_DATA_LINE_MAX and t.lstrip()[:1] in ('{', '['):
+        return False
+    if _QUIET_ACT_RE.search(t):
+        return True
+    return not _QUIET_PASS_RE.search(t)
+
+
 def bv_wave_size(home):
     """The wave this run may use: parallel_jobs_max, or — only when <home>/fw_wave.json was written ON after this run's
-    run_start — min(parallel_jobs_try, its recorded size), never below parallel_jobs_max. Never raises."""
+    run_start — min(parallel_jobs_try, its recorded size), never below parallel_jobs_max. R1.4 G-03 (C_WAVE8):
+    parallel_jobs_max, or the smaller size a refused wave recorded after this run's run_start, never below
+    bv_wave_floor(); --wide-waves plays no part. Never raises."""
     import json as _js, os as _os
-    pmax = int(bv_budget_value('parallel_jobs_max', 6) or 6)
+    pmax = bv_parallel_max()
+    if C_WAVE8:
+        try:
+            rec = _js.load(open(_os.path.join(home, BV_WAVE_FILE), encoding='utf-8'))
+            ev = (_js.load(open(_os.path.join(home, BV_TIMING_FILE), encoding='utf-8')) or {}).get('events') or []
+            rs = [str(e.get('t') or '') for e in ev if isinstance(e, dict) and e.get('event') == 'run_start']
+            if isinstance(rec, dict) and rec.get('t') and rec.get('refused') and rs and str(rec['t']) >= max(rs):
+                return max(min(bv_wave_floor(), pmax), min(pmax, int(rec.get('size') or pmax)))
+        except Exception:                               # noqa: BLE001
+            pass
+        return pmax
     try:
         if not C_WAVE_WIDE:
             return pmax
@@ -2544,7 +2745,7 @@ def bv_wide_caps(needs, entries, qs_per_job, n_adj, home, base_caps):
     caps forced a reviewer job above qs_per_job and the wider wave makes the largest job smaller. Never raises."""
     try:
         w = bv_wave_size(home)
-        pmax = int(bv_budget_value('parallel_jobs_max', 6) or 6)
+        pmax = bv_parallel_max()
         if w <= pmax:
             return base_caps
         cand = bc.bv_round_job_caps(w, n_adj)
@@ -2907,11 +3108,27 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
     import json, os, shutil
     import time as _time_bv                             # R1.2 F-S3: the round's written_at / a2_calls times
     _lines = []
+    _qlog = [None]
 
     def _say(x):
         _lines.append(str(x))
         if echo:
-            print(x)
+            if C_WORKER_QUIET:                          # R1.4 G-07: the full text to the step log, only action lines here
+                try:
+                    if _qlog[0] is None:
+                        _bq = json.load(open(os.path.join(home, f'{exam}_M{n}_batch_state.json'), encoding='utf-8'))
+                        _qlog[0] = os.path.join(home, bv_quiet_log_name(exam, n, 'stepA2', _bq.get('current_batch'),
+                                                                        ((_bq.get('bv') or {}).get('round') or 0) + 1))
+                        print(f"STEP A2: full output in {_qlog[0]} (R1.4 G-07)")
+                    with open(_qlog[0], 'a', encoding='utf-8') as _fq:
+                        _fq.write(str(x) + '\n')
+                except Exception:                       # noqa: BLE001 — a log that cannot be written prints in full
+                    print(x)
+                    return
+                if bv_quiet_keep(x):
+                    print(x)
+            else:
+                print(x)
     _bsp_bv = os.path.join(home, f'{exam}_M{n}_batch_state.json')
     _kp_bv = os.path.join(home, f'{exam}_M{n}_answer_key.json')
     _bs_bv = json.load(open(_bsp_bv, encoding='utf-8'))
@@ -3002,6 +3219,8 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                                                 'ask_sha', 'packet_missing', 'jobs', 'jobs_log', 'ask_reasons', 'timing',
                                                 'round', 'floor_advice', 'render_missing')
                                      + (('precheck_log',) if C_PRECHECK_LOG else ())
+                                     + (('rpar_reading_log',) if getattr(bc, 'C_RPAR_TEXTOPT', False) else ())
+                                     + (('self_paraphrase',) if getattr(bc, 'C_PARAPHRASE_SELF', False) else ())
                                      + (('fig_read_log',) if C_FIG_READ_LOG else ()) if k in _st_bv}, default=str))
             except Exception as _tle:                   # noqa: BLE001
                 _say(f"TELEMETRY: bv_history not recorded ({type(_tle).__name__})")
@@ -3106,6 +3325,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 except (OSError, ValueError):
                     _rv = None
                 _k = int(_role_j.rsplit('_', 1)[-1])
+                _rv = bv_drop_self_paraphrase(_rv, _j, _st_bv, _say)                    # R1.4 G-12
                 _split = bc.bv_split_reviewer_result(_k, _rv, _labs_bv, _j.get('qs'), _j['sha256'],
                                                      {q: (_cm_bv.get(q) or {}).get('figure_dicts') for q in (_j.get('qs') or [])},
                                                      tasks_by_q=(_j.get('tasks') or {}) if _j.get('r3') else None)
@@ -3129,6 +3349,21 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                     _st_bv.setdefault('adj_group_notes', []).append({'dir': os.path.basename(_j['dir']),
                                                                      'round': _st_bv.get('round'), 'notes': _gnotes[:8]})
             continue
+        if _role_j == 'adjudicator' and _j.get('parallel_sha'):
+            # R1.4 G-02: an EARLIER text's adjudication (asked beside the new text's review) — applied to that version
+            _rpa = None
+            if _line.startswith('ADJUDICATE DONE') and os.path.exists(_rp):
+                try:
+                    _rpa = json.load(open(_rp, encoding='utf-8'))
+                except (OSError, ValueError):
+                    _rpa = None
+            _bq_p = (_st_bv.get('items') or {}).get(str(_j['q']))
+            if isinstance(_bq_p, dict):
+                _pv = bc.bc_parallel_verdict(_bq_p, _j['parallel_sha'], _rpa)
+                _st_bv.setdefault('adj_parallel_log', []).append({'q': str(_j['q']), 'sha': _j['parallel_sha'],
+                                                                  'round': _st_bv.get('round'), 'outcome': _pv})
+                _say(f"STEP A2: Q{_j['q']} earlier text's adjudication (G-02): {_pv}")
+            continue
         if _role_j == 'adjudicator':
             if _line.startswith('ADJUDICATE DONE') and os.path.exists(_rp):
                 try:
@@ -3148,6 +3383,35 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 _r = None
         if _r is not None:
             _res_bv.setdefault(_j['q'], {})[_j['role']] = {'result': _r, 'sha256': _j['sha256'], 'context': 'fresh'}
+    # R1.4 G-04 (OD-3): the paper's agreed-key sample — the verdicts of sampled adjudications returned now are recorded
+    # first, so the KILL-SWITCH acts in this very step: every skipped key of THIS (undelivered) batch is adjudicated
+    _od3_ctx = None
+    if getattr(bc, 'C_ADJ_SAMPLE', False) and _mode_bv == bc.R3_MODE_LADDER:
+        _od3_bs = _bs_bv.setdefault('od3', {})
+        for _q4, _rr4 in _res_bv.items():
+            _b4 = (_st_bv.get('items') or {}).get(str(_q4))
+            _o4 = (_b4 or {}).get('od3') if isinstance(_b4, dict) else None
+            if isinstance(_o4, dict) and _o4.get('sampled') and _o4.get('sha') == _b4.get('content_sha') \
+                    and isinstance(_rr4.get('adjudicator'), dict):
+                _a4 = bc.bc_read_adjudication(_rr4['adjudicator'].get('result'))
+                if _a4 is not None:
+                    _ok4 = (_a4['verdict'] == 'author_correct' and not str(_a4.get('single_answer') or '').lower()
+                            .startswith('no') and not any(c.get('confirmed') for c in _a4.get('claims') or []))
+                    bc._bc_od3_log(_b4, _o4['sha'], True, 'confirmed' if _ok4 else 'rejected')
+        _hist4 = [h.get('items') for h in (_bs_bv.get('bv_history') or {}).values() if isinstance(h, dict)]
+        if not _od3_bs.get('killed') and bc.bc_od3_rejected(_hist4 + [_st_bv.get('items') or {}]):
+            _od3_bs.update({'killed': True, 'killed_batch': str(_bp_bv['batch_id'])})
+            _reo4 = []
+            for _q4 in _qs_bv:
+                _b4 = (_st_bv.get('items') or {}).get(_q4)
+                if isinstance(_b4, dict) and ((_b4.get('key') or {}).get('adj_sample') == 'skipped'):
+                    _b4['key'], _b4['state'] = None, 'grading'
+                    if isinstance(_cm_bv.get(_q4), dict):
+                        _cm_bv[_q4].pop('bv_state', None)
+                    _reo4.append(_q4)
+            _say("STEP A2: OD-3 KILL-SWITCH — a sampled adjudication of an agreed key found a defect: the 1-in-3 sample is "
+                 "off for the rest of this paper" + (f"; skipped keys adjudicated now: {_reo4}" if _reo4 else ''))
+        _od3_ctx = {'paper_id': str(_bs_bv.get('paper_id') or f'{exam}_M{n}'), 'killed': bool(_od3_bs.get('killed'))}
     # S0-NF-6 IN THE BATCH: a repeat of an earlier question's template / an answer leak (the later of the two)
     _all_bv = []
     _qmax = max([int(_bp_bv['q_end'])] + [int(q) for q in _qs_bv])
@@ -3211,6 +3475,11 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
     # (an infrastructure round is not a quality round — it never starts a rung: bc_apply still sees rounds_left); without
     # this a NO-MODEL at the cap could never be resumed (found by the 600-paper property fuzz, invariant I8)
     _resume_infra = str(_st_bv.get('status') or '') == 'no_model'
+    if _left < 1:                                       # R1.4 G-02: no round left — an earlier text's parallel adjudication
+        for _q in _qs_bv:                               # can no longer run: that version is never restored (no wait)
+            _b5 = (_st_bv.get('items') or {}).get(_q)
+            for _s5 in (bc.bc_parallel_pending_shas(_b5) if isinstance(_b5, dict) else []):
+                bc.bc_parallel_giveup(_b5, _s5, 'no round left')
 
     def _decide(_q, _e, _mx):
         _cr = _e.get('ca_range') if isinstance(_e.get('ca_range'), (list, tuple)) and len(_e.get('ca_range')) == 2 else None
@@ -3231,7 +3500,8 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                           results=_res_bv.get(_q) or {}, findings=_fnd_bv.get(_q), vision_compare=_vcmp_bv,
                           figure_proof=_vprf_bv, asked=_asked_all.get(_q), max_asks=_mx, rounds_left=_left,
                           figure_intrinsic=_fi, family_engine=_fe, terminal=_term,
-                          **({'figure_texts': _figtxt_bv.get(str(_q))} if _figtxt_bv.get(str(_q)) else {}))
+                          **({'figure_texts': _figtxt_bv.get(str(_q))} if _figtxt_bv.get(str(_q)) else {}),
+                          **({'od3': _od3_ctx} if _od3_ctx is not None else {}))          # R1.4 G-04
         if _sj_tmp is not None:
             _e.pop('subject', None)
             if isinstance(_rr, dict) and isinstance(_rr.get('entry'), dict) and _rr['entry'].get('subject') == _sj_tmp:
@@ -3317,11 +3587,12 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
             # findings for this text; a gap goes back to the author with no reviewer started, at most
             # bc.BC_PREREVIEW_TRIES times per rung, then the text is reviewed as it stands (never a loop)
             if _q not in _sc_back and not bc_text_has_results(_r['entry']):
+                _info_g10 = []
                 _pg = bc_prereview_gaps(_r['entry'], _q, _pre_doc,
                                         block_reading=_pre_txt.get(str(_q)) if isinstance(_pre_txt.get(str(_q)), dict)
                                         else None,
                                         fig_ctx=rpar_fig_context(exam, _q, _r['entry'], home)
-                                        if isinstance(_pre_txt.get(str(_q)), dict) else None) + (
+                                        if isinstance(_pre_txt.get(str(_q)), dict) else None, info=_info_g10) + (
                     bv_r3_gaps(_r['entry'], _ans_bv.get(_q), bool(_labs_bv) and _tgt_bv.get(_q) == _labs_bv[-1],
                                _lad_bv, _mode_bv, context=_gctx(_q, _r['entry'])) if _r3_bv else [])
                 if _r3_bv:
@@ -3333,6 +3604,14 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                                                                                                      for x in _adv])
                     except Exception as _tle:          # noqa: BLE001
                         _say(f"TELEMETRY: floor_advice not recorded ({type(_tle).__name__})")
+                if getattr(bc, 'C_RPAR_TEXTOPT', False) and isinstance(_pre_txt.get(str(_q)), dict):
+                    try:                                # R1.4 G-10: the reading the gate compared, kept for every check
+                        _st_bv.setdefault('rpar_reading_log', {}).setdefault(_q, {})[_rk] = {
+                            'reading': bv_rpar_reading_record(_pre_txt.get(str(_q))), 'info': list(_info_g10)}
+                        for _il in _info_g10:
+                            _say(f"STEP A2: Q{_q} {_il} (never a send-back)")
+                    except Exception as _tle:          # noqa: BLE001
+                        _say(f"TELEMETRY: rpar_reading_log not recorded ({type(_tle).__name__})")
                 _pgs = _st_bv.setdefault('prereview', {}).setdefault(_q, {})
                 _fgm = any(str(x).startswith('G-FIG-MISSING') for x in (_pg or []))
                 _pgf = _st_bv.setdefault('prereview_fig', {}).setdefault(_q, {}) if _fgm else {}
@@ -3350,7 +3629,10 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 if _q in _pre_back:
                     try:                                    # R0.5a T5: every pre-review gap text is kept (measurement only)
                         _st_bv.setdefault('prereview_log', {}).setdefault(_q, {}).setdefault(_rk, []).append(
-                            {'try': _pre_back[_q]['try_no'], 'gaps': [str(x)[:600] for x in _pg]})
+                            dict({'try': _pre_back[_q]['try_no'], 'gaps': [str(x)[:600] for x in _pg]},
+                                 **({'rpar_reading': bv_rpar_reading_record(_pre_txt.get(str(_q)))}
+                                    if getattr(bc, 'C_RPAR_TEXTOPT', False) and isinstance(_pre_txt.get(str(_q)), dict)
+                                    and any('G-RENDER-PARITY' in str(x) for x in _pg) else {})))
                     except Exception as _tle:              # noqa: BLE001
                         _say(f"TELEMETRY: prereview_log not recorded ({type(_tle).__name__})")
         _cm_bv[_q] = _r['entry']
@@ -3429,6 +3711,29 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
         # asked in a step that also wrote jobs was printed only as JOBS OUT, so the worker handed the jobs over, the
         # text was never rewritten and the ladder moved on from the same text (a rung lost — found by the fuzz).
         _needs_bv, _adj_q = {}, []
+    # R1.4 G-02: earlier texts still waiting for their parallel adjudication — asked in this round when it writes jobs
+    # (a step that asks for text work writes none: the next one asks them beside the new texts' reviews); a question
+    # that has settled no longer needs them (moot: those versions are never restored)
+    _par_bv = []
+    for _q in _qs_bv:
+        _b5 = (_st_bv.get('items') or {}).get(_q)
+        if not isinstance(_b5, dict) or not bc.bc_parallel_pending_shas(_b5):
+            continue
+        if _b5.get('state') in bc.BC_STATES:
+            for _s5 in bc.bc_parallel_pending_shas(_b5):
+                bc.bc_parallel_giveup(_b5, _s5, 'moot: the question settled')
+            continue
+        if not (_sc_back or _pre_back or _acts_bv.get('rewrite') or _perm or _rest):
+            _par_bv += [(_q, _s5) for _s5 in bc.bc_parallel_pending_shas(_b5)]
+    for _q in _qs_bv:                                   # R1.4 G-04: the OD-3 record on the question (registry carries it)
+        _k6 = (((_st_bv.get('items') or {}).get(_q) or {}).get('key') or {})
+        if isinstance(_cm_bv.get(_q), dict):
+            if isinstance(_k6, dict) and _k6.get('adj_sample') == 'skipped':
+                _cm_bv[_q]['adj_sample'] = 'skipped'
+                _cm_bv[_q]['assumptions_unadjudicated'] = list(_k6.get('assumptions_unadjudicated') or [])
+            else:
+                _cm_bv[_q].pop('adj_sample', None)
+                _cm_bv[_q].pop('assumptions_unadjudicated', None)
     # the round folder: a quality round r<k>; a LAW-BC-9 resume beyond the budget r<k>i<j> (never reuses a folder)
     _rlabel = (f"r{_jr_bv}i{int(_st_bv.get('infra_rounds') or 0) + 1}" if (_left < 1 and _resume_infra)
                else f"r{_jr_bv + 1}")
@@ -3525,8 +3830,10 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                                 _say(f"TELEMETRY: parity_gap not recorded ({type(_tle).__name__})")
         _qpj = bv_review_qs_per_job(home)
         # v1.23 (P1): the round's reviewer jobs + adjudicator jobs fit in ONE wave of parallel_jobs_max
-        _mjr = bc.bv_round_job_caps(bv_budget_value('parallel_jobs_max', 6), len(_adj_single) + len(_adj_groups))   # R1 S-2: jobs
-        if C_WAVE_WIDE:                                 # R1.3.2 R2-2: a wider wave only where the wave cap made a job big (bv_wide_caps)
+        _mjr = bc.bv_round_job_caps(bv_parallel_max(), len(_adj_single) + len(_adj_groups))   # R1 S-2: jobs
+        if C_WAVE8:                                     # R1.4 G-03: job sizes never change; overflow = a second wave
+            _mjr = None
+        elif C_WAVE_WIDE:                               # R1.3.2 R2-2: a wider wave only where the wave cap made a job big (bv_wide_caps)
             _mjr = bv_wide_caps(_needs_bv, _cm_bv, _qpj, len(_adj_single) + len(_adj_groups), home, _mjr)
         for _jb in bc.bv_reviewer_jobs(_needs_bv, _cm_bv, _anc_bv, _labs_bv, _bg_bv, qs_per_job=_qpj,
                                        max_jobs_per_reviewer=_mjr):
@@ -3569,7 +3876,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 _row['figures_to_read'] = [x for x in (_copy_into(_d, f, _row.get('q')) for f in (_row.get('figures_to_read') or [])) if x]
                 bv_note_figure_reads(_st_bv, _rlabel, _jb.get('role'), _row)          # R1.3.3 T-8 (measure only)
             _sha = hashlib.sha256(json.dumps(_pk, sort_keys=True, default=str, ensure_ascii=False).encode('utf-8')).hexdigest()
-            json.dump(_pk, open(os.path.join(_d, 'packet.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+            bv_write_packet(os.path.join(_d, 'packet.json'), _pk)               # R1.4 G-06
             open(os.path.join(_d, 'JOB_BRIEF.txt'), 'w', encoding='utf-8').write(_jb['brief'].replace('<JOB_DIR>', _d))
             try:
                 open(os.path.join(_d, 'ASK_REASON.txt'), 'w', encoding='utf-8').write(
@@ -3578,7 +3885,8 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 _say(f"TELEMETRY: ASK_REASON.txt not written ({_tle})")
             _new_jobs.append(dict({'role': _jb['role'], 'qs': _jb['qs'], 'dir': _d, 'sha256': _sha, 'reasons': _why},
                                   **({'r3': True, 'tasks': {q: bv_job_task_record(_tk_k[q]) for q in _jb['qs'] if q in _tk_k}}
-                                     if _r3_bv else {})))
+                                     if _r3_bv else {}),
+                                  **bv_self_labels(_pk, _tk_k)))                      # R1.4 G-12 (job record only)
             for _q3 in _jb['qs']:
                 for _rl in _needs_bv.get(_q3) or []:
                     if _rl.endswith('_' + _kk0):
@@ -3614,7 +3922,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
         if _pk.get('item', {}).get('figure_files'):
             _pk['item']['figure_files'] = [x for x in (_copy_into(_d, f, _q) for f in _pk['item']['figure_files']) if x]
         _sha = hashlib.sha256(json.dumps(_pk, sort_keys=True, default=str, ensure_ascii=False).encode('utf-8')).hexdigest()
-        json.dump(_pk, open(os.path.join(_d, 'packet.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        bv_write_packet(os.path.join(_d, 'packet.json'), _pk)               # R1.4 G-06
         open(os.path.join(_d, 'JOB_BRIEF.txt'), 'w', encoding='utf-8').write(_aj['brief'].replace('<JOB_DIR>', _d))
         try:
             open(os.path.join(_d, 'ASK_REASON.txt'), 'w', encoding='utf-8').write(f"Q{_q} adjudicator {_wa}\n")
@@ -3641,7 +3949,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
         _gj = bc.bc_adjudicator_group_job(_items, name=f'g{_gi}_adj')
         _gpk = json.loads(json.dumps(_gj['packet'], default=str))
         _sha = hashlib.sha256(json.dumps(_gpk, sort_keys=True, default=str, ensure_ascii=False).encode('utf-8')).hexdigest()
-        json.dump(_gpk, open(os.path.join(_d, 'packet.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        bv_write_packet(os.path.join(_d, 'packet.json'), _gpk)              # R1.4 G-06
         open(os.path.join(_d, 'JOB_BRIEF.txt'), 'w', encoding='utf-8').write(_gj['brief'].replace('<JOB_DIR>', _d))
         try:
             open(os.path.join(_d, 'ASK_REASON.txt'), 'w', encoding='utf-8').write(
@@ -3652,6 +3960,30 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                           'item_sha': dict(_ish), 'reasons': {_q: {'adjudicator': _gw[_q]} for _q in _gq}})
         for _q in _gq:
             _adj_count(_q, _gw[_q])
+    for _q, _s5 in _par_bv:                             # R1.4 G-02: the earlier text's adjudicator, beside the new review
+        _b5 = (_st_bv.get('items') or {}).get(_q) or {}
+        _v5 = next((x for x in (_b5.get('versions') or []) if isinstance(x, dict) and x.get('content_sha') == _s5), None)
+        if _v5 is None:
+            continue
+        _e5 = dict(_v5.get('entry') or {})
+        _sv5 = [(_v5.get('solver_records') or {}).get(r) for r in bc.BV_ROLES_SOLVE
+                if isinstance((_v5.get('solver_records') or {}).get(r), dict)]
+        _aj5 = bc.bc_adjudicator_job(_q, _e5, _v5.get('author_key'), _sv5, _labs_bv, claims=None)
+        _d = os.path.join(_root_bv, f"b{_bp_bv['batch_id']}", _rlabel, f'q{_q}_v{str(_s5)[:8]}_adj') \
+            + ('_switch' if int(_v5.get('adj_parallel_asks') or 0) else '')
+        os.makedirs(_d, exist_ok=True)
+        _pk = json.loads(json.dumps(_aj5['packet'], default=str))
+        if _pk.get('item', {}).get('figure_files'):
+            _pk['item']['figure_files'] = [x for x in (_copy_into(_d, f, _q) for f in _pk['item']['figure_files']) if x]
+        _sha = hashlib.sha256(json.dumps(_pk, sort_keys=True, default=str, ensure_ascii=False).encode('utf-8')).hexdigest()
+        bv_write_packet(os.path.join(_d, 'packet.json'), _pk)
+        open(os.path.join(_d, 'JOB_BRIEF.txt'), 'w', encoding='utf-8').write(_aj5['brief'].replace('<JOB_DIR>', _d))
+        try:
+            open(os.path.join(_d, 'ASK_REASON.txt'), 'w', encoding='utf-8').write(f"Q{_q} adjudicator parallel\n")
+        except OSError as _tle:
+            _say(f"TELEMETRY: ASK_REASON.txt not written ({_tle})")
+        _new_jobs.append({'role': 'adjudicator', 'q': _q, 'qs': [_q], 'dir': _d, 'sha256': _sha,
+                          'reasons': {_q: {'adjudicator': 'parallel'}}, 'parallel_sha': _s5})
     for _j in _st_bv.get('jobs') or []:
         _j['done'] = True
     try:                                                # R0.5a T5: the replaced round's jobs are kept (report only)
@@ -3708,6 +4040,12 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                     break
     for _q in _bst['settled']:
         _foot[_q] = bc.bc_amber_lines(_q, _cm_bv[_q])
+        if getattr(bc, 'C_FOOTER_CODES', False):        # R1.4 G-11: single-reviewer blocking codes, resolved
+            _srcq = bc.bc_single_reviewer_codes(_cm_bv[_q].get('bv'))
+            if _srcq:
+                _bs_bv.setdefault('src_footer', {})[_q] = _srcq
+            else:
+                (_bs_bv.get('src_footer') or {}).pop(_q, None)
         if _r3_bv:
             # v1.31.0 (release 2026.12.08, K2): a selectivity question still without its deciding rule (or naming it in
             # the text) after the pre-review tries was reviewed and delivered as it stands — one AMBER line
@@ -4009,7 +4347,28 @@ BC_PREREVIEW_COMPOSITION_GATES = tuple(g for g in ('A-AXIS2', 'A-CLASSMIX', 'A-S
                                        if g in bc.NF_DISCLOSE_GATES)
 
 
-def bc_prereview_gaps(entry, q, findings_doc=None, block_reading=None, fig_ctx=None):
+RPAR_READING_CAP = 8192                 # R1.4 G-10: a stored gate reading above this many bytes keeps its sha256 + 2 KB ends
+
+
+def bv_rpar_reading_record(reading):
+    """R1.4 G-10 — the rendered reading the render-parity gate compared, as stored in bv.rpar_reading_log /
+    prereview_log: the reading itself when its JSON text is at most RPAR_READING_CAP bytes, else {'sha256', 'bytes',
+    'head', 'tail'} (first and last 2 KB of that text). None for no reading. Pure."""
+    import json as _jr, hashlib as _hr
+    if reading is None:
+        return None
+    try:
+        t = _jr.dumps(reading, ensure_ascii=False, sort_keys=True, default=str)
+    except (TypeError, ValueError):
+        t = str(reading)
+    b = t.encode('utf-8')
+    if len(b) <= RPAR_READING_CAP:
+        return reading
+    return {'sha256': _hr.sha256(b).hexdigest(), 'bytes': len(b), 'head': b[:2048].decode('utf-8', 'ignore'),
+            'tail': b[-2048:].decode('utf-8', 'ignore')}
+
+
+def bc_prereview_gaps(entry, q, findings_doc=None, block_reading=None, fig_ctx=None, info=None):
     """v1.24 (GAP-2026-11-15-RUN-ANALYSIS D1-D3) — what must be fixed in question q BEFORE its reviewers are paid:
     (1) an organic structure figure whose proof fails identity / gates (computed by bc_figure_with_layout — the
         S13-2P rule); (2) a packet the reviewers could not solve: the stem refers to List-I / List-II / Column-I but
@@ -4070,6 +4429,8 @@ def bc_prereview_gaps(entry, q, findings_doc=None, block_reading=None, fig_ctx=N
         try:
             _lb, _kn = fig_ctx if isinstance(fig_ctx, tuple) and len(fig_ctx) == 2 else ([], True)
             _dt = bc.render_parity_detail(e, block_reading, reader=a3_reading, figure_labels=_lb, labels_known=_kn)
+            if isinstance(info, list):                  # R1.4 G-10: INFO lines (P5) — reported, never a gap
+                info.extend(_dt.get('info') or [])
             if 'NC' not in _dt['codes']:
                 out += [f"{x[:200]} — rebuild Q{q} from its record (render_from_record, S10-3)"
                         for x in _dt['findings'][:8]]
@@ -5159,6 +5520,137 @@ def _r131_fa_self_test(check):
               and len(_pl_off['1']['0']) == 1)
 
 
+def _r14_fa_self_test(check):
+    """Release 2026.12.19 R1.4 (GAP-2026-12-09-R1.4 rev 2): G-06 compact packets, G-03 wave packing, G-12 self labels in the
+    job record, G-10 the stored gate reading, G-07 the quiet filter, G-02 the earlier text's adjudicator job written
+    beside the new text's review and its verdict applied to that version."""
+    import json as _js, os as _os, tempfile as _tf
+    global C_PACKET_COMPACT, C_WAVE8, C_WORKER_QUIET
+    # ── G-06 ──
+    _pk = {'items': [{'q': '1', 'item': {'stem_text': 'x', 'option_texts': ['a', 'b']}, 'rank_items': [{'label': 'A'}]}],
+           'labels': ['E', 'M', 'H'], 'decision_rule': 'd'}
+    _t0 = bv_packet_text(_pk)
+    _long = dict(_pk, decision_rule='w' * 1900)
+    C_PACKET_COMPACT = False
+    try:
+        _toff = bv_packet_text(_pk)
+    finally:
+        C_PACKET_COMPACT = True
+    check('r14_g06_compact_reparses_identical', _js.loads(_t0) == _pk and '\n ' not in _t0 and '\n' in _t0
+          and len(_t0) < len(_js.dumps(_pk, ensure_ascii=False, indent=1))
+          and bv_packet_text(_long) == _js.dumps(_long, ensure_ascii=False, indent=1)
+          and _toff == _js.dumps(_pk, ensure_ascii=False, indent=1))
+    # ── G-03 ──
+    _dirs = ['/h/E_M1_bv/b1/r2/reviewer_1', '/h/E_M1_bv/b1/r2/reviewer_2', '/h/E_M1_bv/b2/r1/reviewer_1',
+             '/h/E_M1_bv/b2/r1/reviewer_2', '/h/E_M1_bv/b2/r1/reviewer_3', '/h/E_M1_bv/b1/r2/q3_adj',
+             '/h/E_M1_bv/b2/r1/g1_adj', '/h/E_M1_bv/b1/r2/reviewer_3', '/h/E_M1_bv/b1/r2/q7_adj_switch']
+    _wp = bv_wave_plan(_dirs, 4, {'1': 3, '2': 7})
+    check('r14_g03_wave_plan_adjudicators_first_then_batch_with_more_rounds_left',
+          _wp == [['/h/E_M1_bv/b1/r2/q3_adj', '/h/E_M1_bv/b2/r1/g1_adj', '/h/E_M1_bv/b1/r2/q7_adj_switch',
+                   '/h/E_M1_bv/b2/r1/reviewer_1'],
+                  ['/h/E_M1_bv/b2/r1/reviewer_2', '/h/E_M1_bv/b2/r1/reviewer_3', '/h/E_M1_bv/b1/r2/reviewer_1',
+                   '/h/E_M1_bv/b1/r2/reviewer_2'],
+                  ['/h/E_M1_bv/b1/r2/reviewer_3']]
+          and sorted(x for w in _wp for x in w) == sorted(_dirs) and bv_wave_plan([], 8) == [])
+    with _tf.TemporaryDirectory() as _h:
+        _js.dump({'events': [{'t': '2026-12-19T05:00:00Z', 'event': 'run_start'}]}, open(_os.path.join(_h, BV_TIMING_FILE), 'w'))
+        _w_def = bv_wave_size(_h)
+        _js.dump({'refused': True, 'size': 7, 't': '2026-12-19T05:10:00Z'}, open(_os.path.join(_h, BV_WAVE_FILE), 'w'))
+        _w_ref = bv_wave_size(_h)
+        _js.dump({'refused': True, 'size': 3, 't': '2026-12-19T05:10:00Z'}, open(_os.path.join(_h, BV_WAVE_FILE), 'w'))
+        _w_floor = bv_wave_size(_h)
+        _js.dump({'refused': True, 'size': 7, 't': '2026-12-19T04:10:00Z'}, open(_os.path.join(_h, BV_WAVE_FILE), 'w'))
+        _w_old = bv_wave_size(_h)
+        C_WAVE8 = False
+        try:
+            _w_off, _pm_off = bv_wave_size(_h), bv_parallel_max()
+        finally:
+            C_WAVE8 = True
+    check('r14_g03_wave_size', (_w_def, _w_ref, _w_floor, _w_old, _w_off, _pm_off, bv_parallel_max())
+          == (8, 7, 6, 8, 6, 6, 8))
+    # job sizes never change under C_WAVE8: 12 questions -> reviewer jobs of at most 5 (3 per reviewer), every question
+    # in exactly three distinct reviewers
+    with _tf.TemporaryDirectory() as _h:
+        _cms = {str(q): {'stem_text': f'Compute quantity number {q} of the sample system here', 'option_texts': ['1', '2', '3', '4'],
+                         'subtopic_id': 'A.b', 'qtype': 'mcq'} for q in range(1, 13)}
+        _js.dump({'concept_map': _cms, 'answers': {str(q): 1 for q in range(1, 13)}},
+                 open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 12}], 'current_batch': 1,
+                  'difficulty_labels': ['Easy', 'Medium', 'Hard'],
+                  'difficulty_plan_target': {str(q): 'Medium' for q in range(1, 13)}},
+                 open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _sj = bv_batch_step('EX', 1, home=_h, echo=False)
+        _sizes, _jq = [], {}
+        for _d in _sj['jobs']:
+            _its = _js.load(open(_os.path.join(_d, 'packet.json')))['items']
+            _sizes.append(len(_its))
+            for _r in _its:
+                _jq.setdefault(_r['q'], set()).add(_d.rsplit('/', 1)[-1].split('_p')[0])
+            _txt = open(_os.path.join(_d, 'packet.json'), encoding='utf-8').read()
+        check('r14_g03_job_size_unchanged_overflow_is_a_second_wave', max(_sizes) <= 5 and len(_sj['jobs']) == 9
+              and all(v == {'reviewer_1', 'reviewer_2', 'reviewer_3'} for v in _jq.values()) and len(_jq) == 12
+              and '\n "' not in _txt and len(bv_wave_plan(_sj['jobs'], bv_wave_size(_h))) == 2)
+    # ── G-12 ──
+    _pkr = {'items': [{'q': '3', 'rank_items': [{'label': 'A', 'ref': 'T1'}, {'label': 'D', 'ref': 'T4'}]},
+                      {'q': '4', 'rank_items': [{'label': 'A', 'text': 'x'}]}]}
+    _sl = bv_self_labels(_pkr, {'3': {'map': {'A': 'a1', 'D': 'ITEM'}}, '4': {'map': {'A': 'a2'}}})
+    _st12, _said = {}, []
+    _res = {'items': {'3': {'answer': 1, 'defects': [{'code': 'D-PARAPHRASE', 'evidence': 'as past question T4 (rank label D)'},
+                                                     {'code': 'D-LEAK', 'evidence': 'x'}]},
+                      '4': {'answer': 2, 'defects': []}}}
+    _out = bv_drop_self_paraphrase(_res, dict(_sl, dir='/x/reviewer_1'), _st12, _said.append)
+    check('r14_g12_job_record_and_drop', _sl == {'self_label': {'3': 'D'}, 'self_ref': {'3': 'T4'}}
+          and _out['items']['3']['defects'] == [{'code': 'D-LEAK', 'evidence': 'x'}] and _said == ['DROPPED self-paraphrase Q3']
+          and _st12['self_paraphrase'] == [{'q': '3', 'dir': '/x/reviewer_1', 'dropped': 1, 'mixed': 0}]
+          and _res['items']['3']['defects'][0]['code'] == 'D-PARAPHRASE'
+          and bv_drop_self_paraphrase(_res, {}, None) is _res and bv_self_labels({}, {}) == {})
+    # ── G-10 ──
+    _small = {'paras': ['q.1 x', '1. a']}
+    _big = {'paras': ['y' * 9000]}
+    _rb = bv_rpar_reading_record(_big)
+    check('r14_g10_reading_stored_capped', bv_rpar_reading_record(_small) == _small and bv_rpar_reading_record(None) is None
+          and set(_rb) == {'sha256', 'bytes', 'head', 'tail'} and len(_rb['head']) == 2048 and _rb['bytes'] > RPAR_READING_CAP)
+    # ── G-07 ──
+    check('r14_g07_quiet_keep', bv_quiet_keep('STEP A2: JOBS OUT /x') and bv_quiet_keep('HARD STOP [HS:INFRA] x')
+          and bv_quiet_keep('[ WARN] A-X y') and not bv_quiet_keep('[  ok ] A-X fine') and not bv_quiet_keep('TELEMETRY: x')
+          and not bv_quiet_keep('{"ruler": ' + '1, ' * 1200 + '}') and bv_quiet_keep('an unknown line')
+          and bv_quiet_log_name('E', 1, 'stepA2', 2, 3) == 'E_M1_stepA2_b2_r3.log' and C_WORKER_QUIET is False)
+    # ── G-02 in the I/O shell: the earlier text's adjudicator runs beside the new text's review ──
+    with _tf.TemporaryDirectory() as _h:
+        _e = {'q': '1', 'stem_text': 'The major product P is v1 of the long reaction sequence here', 'option_texts':
+              ['alpha', 'beta', 'gamma', 'delta'], 'subtopic_id': 'A.b', 'qtype': 'mcq'}
+        _old = {'stem_text': 'The major product P is v0 of the long reaction sequence here', 'option_texts':
+                ['alpha', 'beta', 'gamma', 'delta'], 'subtopic_id': 'A.b', 'qtype': 'mcq'}
+        _ver = {'rung': 0, 'content_sha': 'oldsha0000', 'entry': _old, 'author_key': 2, 'confirmed': True,
+                'confirmed_key': 2, 'support': 3, 'figures_ok': True,
+                'solver_records': {'solver_1': {'answer': 2, 'confidence': 'high'}, 'solver_2': {'answer': 2},
+                                   'solver_3': {'answer': 2}}, 'adj_pending_parallel': True, 'adj_parallel_asks': 0}
+        _js.dump({'concept_map': {'1': _e}, 'answers': {'1': 2}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 1}], 'current_batch': 1,
+                  'difficulty_labels': ['Easy', 'Medium', 'Hard'], 'difficulty_plan_target': {'1': 'Medium'},
+                  'bv': {'batch': 1, 'round': 1, 'status': 'open', 'rule': bc.BC_RULE,
+                         'items': {'1': {'rule': bc.BC_RULE, 'rung': 1, 'versions': [_ver], 'state': 'grading'}}}},
+                 open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _s1 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _pj = [d for d in _s1['jobs'] if '_v' in d.rsplit('/', 1)[-1] and d.endswith('_adj')]
+        _rv = [d for d in _s1['jobs'] if 'reviewer_' in d]
+        check('r14_g02_old_adjudicator_in_the_same_round_as_new_review', _s1['status'] == 'jobs_out' and len(_pj) == 1
+              and _pj[0].endswith('q1_voldsha00_adj') and len(_rv) == 3
+              and _js.load(open(_os.path.join(_pj[0], 'packet.json')))['item']['stem_text'].endswith('v0 of the long '
+                                                                                                    'reaction sequence here'))
+        _js.dump({'verdict': 'question_defective', 'correct_answer': None, 'single_answer': 'no: 3',
+                  'reason': 'two readings', 'missing_condition': 'name the solvent'},
+                 open(_os.path.join(_pj[0], 'result.json'), 'w'))
+        open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'w').write(
+            _pj[0] + ' ADJUDICATE DONE\n' + ''.join(d + ' REVIEW FAILED test\n' for d in _rv))
+        bv_batch_step('EX', 1, home=_h, echo=False)
+        _b2 = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))
+        _v2 = _b2['bv']['items']['1']['versions'][0]
+        check('r14_g02_verdict_applied_to_that_version', _v2.get('confirmed') is False and not _v2.get('adj_pending_parallel')
+              and _b2['bv']['items']['1'].get('rung_free_next') == 'adj_parallel'
+              and (_b2['bv'].get('adj_parallel_log') or [{}])[0].get('outcome') == 'defect')
+
+
 def _r133_fa_self_test(check):
     """R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2): T-2 counting rules only with a count item; T-3 the rank text table
     on (OD-10) and its brief note lands once in both reviewer briefs."""
@@ -5216,7 +5708,17 @@ def _r132_fa_self_test(check):
     """Release 2026.12.17 R1.3.2 (GAP-2026-12-07-R1.3.2-PLAN rev 2) — R2-2: a wider wave only after --wide-waves on in
     THIS run, and only for a round whose wave cap forced a job above review_qs_per_job (the R1.3 bench's 8-question
     rounds b1/r3 and b2/r3; every other bench round unchanged);
-    R2-3: the shared text table is lossless and hides no item."""
+    R2-3: the shared text table is lossless and hides no item. (R1.4 G-03: tested with C_WAVE8 off — that rule.)"""
+    global C_WAVE8
+    _w8 = C_WAVE8
+    C_WAVE8 = False
+    try:
+        _r132_fa_self_test_body(check)
+    finally:
+        C_WAVE8 = _w8
+
+
+def _r132_fa_self_test_body(check):
     import tempfile as _tf, os as _os, json as _js
     global C_WAVE_WIDE
 
@@ -7632,7 +8134,13 @@ def self_test():
         _bv_js.dump({'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 10}], 'current_batch': 1, 'difficulty_labels': L,
                      'difficulty_plan_target': {str(q): 'Medium' for q in range(1, 11)}},
                     open(_bv_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
-        _sj = bv_batch_step('EX', 1, home=_h, echo=False)
+        global C_WAVE8
+        _w8_sj = C_WAVE8
+        C_WAVE8 = False                                 # R1.4 G-03: the v1.23 one-wave rule is tested with C_WAVE8 off
+        try:
+            _sj = bv_batch_step('EX', 1, home=_h, echo=False)
+        finally:
+            C_WAVE8 = _w8_sj
         _jq = {}
         for _d in _sj['jobs']:
             for _r in _bv_js.load(open(_bv_os.path.join(_d, 'packet.json')))['items']:
@@ -8176,6 +8684,7 @@ def self_test():
     _r131_fa_self_test(check)                # release 2026.12.16 R1.3.1 B3 / B4 / B6.4 (GAP-2026-12-07-R1.3.1-PLAN rev 2)
     _r132_fa_self_test(check)                # release 2026.12.17 R1.3.2 R2-2 / R2-3 (GAP-2026-12-07-R1.3.2-PLAN rev 2)
     _r133_fa_self_test(check)                # release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2)
+    _r14_fa_self_test(check)                 # release 2026.12.19 R1.4 (GAP-2026-12-09-R1.4 rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))

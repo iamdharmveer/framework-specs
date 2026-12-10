@@ -1,5 +1,56 @@
 # Changelog
 
+## 2026.12.19 — GAP-2026-12-09-R1.4 rev 2 (R1.4 part 1): faster, cheaper Step 7 with the same questions — every exam
+
+(over release 2026.12.18. Owner rulings 2026-12-09: OD-1, OD-2, OD-3, OD-4, OD-5, OD-6 — GAP-2026-12-09-R1.4 rev 2.
+Part 1 of R1.4 = every gap except G-01 (two batches side by side, part 2) and G-05 (spec rules only, part 3); each part
+passes the full gate on its own. bootstrap; final_assembly v1.39.0; blueprint_core v2.25; audit_canonical v2.54;
+spec_sections; Framework_MockTestCreate v8.23; Framework_MockTestOrchestrate v1.23.0; Framework_DeliveryFooter v1.61.0;
+LAW_REGISTRY (LAW-ORG-7, LAW-BC-2, LAW-BC-4, LAW-BV-9, LAW-RESUME-AUTO amended); SESSION_BUDGET.json (parallel_jobs_max
+6 -> 8, NEW parallel_jobs_floor 6, batch_minutes_target 10 -> 38, NEW project_cap_bytes, read_growth_baseline_bytes
+MockCreate / TestCreate 709,907 -> 715,793: the R1.4 law text — LAW-BC-4 OD-3 / G-02 amendments and the STEP A2 note —
+owner rulings OD-2 / OD-3 of 2026-12-09; part 3 (G-05) lowers it again). mtc-agents plugin 2026.12.19 (agent text
+unchanged; the description carries the version). No new hard stop, loop or job type; no change to a gate's rule,
+quorum, BV_MAX_ROUNDS, the ladder's rungs, difficulty measurement or rendering. Every change behind its own C_* switch;
+off = 2026.12.18.)
+
+**Evidence (R1.3.3 and R1.3.1 benches; evidence scripts R1.4_evidence.zip).** 65.2 / 92.3 min, 2.45 / 4.10 M tokens; 42
+of 75 adjudications on agreed keys, all confirmed; 47 packets 701,754 B (indent=1); both delivered keys 5 of 5 aligned
+4-blocks a permutation (R1.3.3 also Q1-8 = Q9-16); 14 render-parity send-backs of correct text-option questions (options
+printed two to a line — reproduced: rpar_segments found no option run); 8 of 16 D-PARAPHRASE findings cited the item
+itself; "UNCODED" footer codes; 5 of 14 worker turns without a total; batch_minutes_target below writing time.
+P-0 probe 1 (2026-12-09 15:59 IST): one message started 8 lean mtc-agents sub-agents — accepted, all 8 ran at once.
+
+**Shipped.**
+- G-02 (C_ADJ_PARALLEL): an eligible agreed key whose text must be rewritten anyway (level miss, 2-reviewer or computed
+  finding) is rewritten at once; the old text's adjudicator runs beside the new text's review (q<q>_v<sha8>_adj); a
+  defective verdict makes the old version undeliverable and the next rewrite rung-free; B-2 / R5b wait ('hold').
+- G-03 (C_WAVE8): waves of up to 8; job sizes unchanged (5 / 4); WAVE PLAN printed (adjudicators first); refused wave
+  steps down by one, never below 6; --wide-waves ignored.
+- G-04 (C_ADJ_SAMPLE, OD-3): eligible agreed keys adjudicated on a deterministic 1-in-3 sample; skipped keys certified
+  unanimous with assumptions_unadjudicated; kill-switch; ADJ SAMPLE run-report line; registry adj_sample_stats (OD-5).
+- G-06 (C_PACKET_COMPACT): packets indent=0 (indent=1 when a line would exceed 1,800 characters); -9.2 % packet bytes.
+- G-07 (C_WORKER_QUIET, C_SETUP_QUIET): built, shipped OFF until the per-turn worker log (G-13) measures the growth.
+- G-08 (C_READ_SCOPE_R14): S10-2b multi-part stem layout left out of a worker's read when the plan has no multi-part
+  stem (recorded AND derived False); 'math' feature flag in place for part 3's tagged sections.
+- G-09 (C_KEY_BUDGET_R14): seeded constrained random answer budget (new papers; a free slot never completes a run of 3
+  — K-PAT max run 2, regression-tested over 400 budgets); NEW A-KPAT-STRUCT (block-permutation share: FAIL on papers
+  of 2026.12.19+, WARN before; a period repeat alone: WARN, advisory — a review re-key moves keys after the budget and
+  makes one in about 1 paper of 4, so it never costs a sweep). 420 budgets over 7 paper shapes pass K-BAL, K-PAT and A-KPAT-STRUCT; block share 0.097
+  (chance 0.094); both bench keys fail A-KPAT-STRUCT. A-KPAT-STRUCT is routed 'recapture' at S13-2F (blueprint_core
+  PAPER_GATE_ROUTE): the structure is fixed at S3-13, so after the re-sweeps the finding is delivered disclosed (AMBER),
+  never a stop.
+- G-10 (C_RPAR_TEXTOPT): options printed several to a line read one per label (fixture from the stored send-backs:
+  P1+P3 -> PASS); P5 INFO (never a send-back); every gate reading stored (bv.rpar_reading_log, 8 KB cap).
+- G-11 (C_FOOTER_CODES): PRECHECK / CHECK codes; one INFO line for single-reviewer blocking codes, resolved.
+- G-12 (C_PARAPHRASE_SELF): a D-PARAPHRASE citing only the item's own ranking label is dropped and logged.
+- G-13: --round-close; worker_turn logging; switches printed at run_start and in the run report; 0-job jobs_start
+  dropped by every reader; returned lines counted once.
+- G-14: batch_minutes_target 38 (R1.3.3 median 30.3 x 1.25); re-set from the R1.4 bench.
+- G-15 (C_PROJECT_CAP_WARN): project knowledge above 90 % of project_cap_bytes -> AMBER with the attach-in-chat line.
+- Release package: --lean-agents yes --agents-version <v>; a version other than LEAN_AGENTS_VERSION (2026.12.19) or none
+  -> AMBER line and the general-purpose fallback (never a stop).
+
 ## 2026.12.18 — GAP-2026-12-08-R1.3.3-PLAN rev 2 (R1.3.3): fewer tokens per run, same questions — every exam
 
 (over release 2026.12.17. Owner go-ahead 2026-12-08: one release; OD-8 Layer-1 checklist as engine code; OD-9 history

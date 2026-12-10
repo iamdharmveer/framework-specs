@@ -1,4 +1,7 @@
-# Framework_MockTestOrchestrate v1.22.0
+# Framework_MockTestOrchestrate v1.23.0
+# v1.23.0 — 2026-12-09 — release 2026.12.19 R1.4 (GAP-2026-12-09-R1.4 rev 2): waves of up to parallel_jobs_max by
+#   default with the printed WAVE PLAN (G-03), worker_turn and --round-close logging (G-13), the mtc-agents version
+#   recorded with --lean-agents (release package).
 # v1.22.0 — 2026-12-08 — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2): worker=<W> on every jobs_start
 #   with a known total, late totals with their duration (@<ms>), FRESH WORKER REFUSED (T-1). Entry v1.21.0 moved to
 #   SPEC_HISTORY.md.
@@ -53,8 +56,8 @@ Besides that it reads only bootstrap output, SESSION_BUDGET.json and worker repo
 Framework_MockTestCreate.md, Framework_MockReview.md or Framework_DeliveryFooter.md; never opens the
 paper, a sidecar, the registry, the BATCH STATE, a review folder or a verdict file; never authors,
 repairs or checks a question; never prints question content (MTC MANDATE 0 binds the whole run).
-v1.21.0: run every bootstrap command in /tmp/fw_effective; a trigger with `--wide-waves`: `bootstrap.py --wide-waves on`
-after `run_start`.
+v1.21.0: run every bootstrap command in /tmp/fw_effective. v1.23.0 (R1.4 G-03): waves of up to `parallel_jobs_max` are
+on by default — `--wide-waves` on a trigger is accepted and ignored (bootstrap says so).
 Before the first worker, in this order: Step 0 passed in this chat; STAGING COMPLETE was printed when
 bootstrap printed SURFACE; this spec was read in full and its retention check printed `RETENTION: PASS`;
 v1.10.1: `python3 bootstrap.py --install-agents` was run, then `python3 bootstrap.py --lean-agents yes` if this chat's
@@ -63,6 +66,10 @@ sub-agent tool lists the agent types `mtc-reviewer` and `mtc-adjudicator` (v1.15
 by the owner, makes them present when a chat starts), else `--lean-agents no` (O2-3 — recorded
 BEFORE the first worker, because the worker's engine sizes the first round's reviewer jobs from it; definitions
 written during a chat usually appear only in a later chat, so `no` on the first run is normal, never a stop).
+v1.23.0 (R1.4 release package): with `yes`, add `--agents-version <v>` — v is the version the agent description shows
+(`mtc-agents <v>`; none shown: leave the option out). bootstrap prints `MTC-AGENTS: version <v>` or the AMBER line
+`MTC-AGENTS: missing / version <v>, expected <release>` and then records the fallback itself (general-purpose jobs of
+`review_qs_per_job_fallback`); never a stop.
 
 ## O2-2 — Starting a worker
 
@@ -155,7 +162,12 @@ is an earlier turn's and is handled as a turn that ended without that line (belo
   always. The drop lasts for this run only (O2-1 records the lean types afresh at the next run).
   Start them in waves of at most SESSION_BUDGET.json `parallel_jobs_max` (each wave in ONE message: one sub-agent
   call per job, every call in the same message) so they run at the same time, and wait for all; only when the tool
-  cannot run them together, one after another. v1.19.0: STEP A2 reads `jobs_start` to tell an unstarted round from
+  cannot run them together, one after another. v1.23.0 (R1.4 G-03): the engine keeps every job at its size (reviewer
+  jobs of `review_qs_per_job`, adjudicator groups of at most 4) and bootstrap prints a WAVE PLAN under GRADE JOBS
+  (adjudicators first, then the reviewer jobs of the batch with more rounds left): start `WAVE 1` in one message, then
+  `WAVE 2` in one message when WAVE 1 has returned — one `jobs_start --jobs <that wave's jobs>` before and one
+  `jobs_return` after EACH wave; after the last wave run `python3 bootstrap.py --round-close --exam <E> --paper <N>`
+  (G-13), then send GRADE RETURNED with every job of every wave. v1.19.0: STEP A2 reads `jobs_start` to tell an unstarted round from
   an unreturned one — a STEP A2 "NOT started" line names the SAME folders: start them. Run `python3 bootstrap.py
   --timing-log jobs_start --jobs <n> --agent-tokens "worker=<W>"` before the first wave (n = the job folders this
   request starts; v1.21.0: `worker=<W>` on the next event whenever a result or notification reported a total, never
@@ -342,6 +354,9 @@ The orchestrator logs, with `python3 bootstrap.py --timing-log <event>` (one fil
 `run_start` right after O1-1 decided WORKER MODE; `continue` (with `--batch <K+1>`) on each continue trigger;
 `final_assembly` when it sends `FINAL ASSEMBLY`; `jobs_start` / `jobs_return` around reviewer waves (O2-3);
 `delivered` after each delivery call of BATCH_DELIVERED and PAPER_DELIVERED (and after the session-start chat block).
+v1.23.0 (R1.4 G-13): after EVERY worker turn, `worker_turn --reason <the STATE of its report> --agent-tokens
+"worker=<W>"` (W as the platform reported it; none reported: leave --agent-tokens out) — the run report shows the
+worker's growth by turn type; and `--round-close` after the last wave of every review round (O2-3).
 Workers log `read_start` / `read_end`. `python3 bootstrap.py --timing-show` prints one line per batch and for Final
 Assembly; a window over its SESSION_BUDGET.json target becomes one FRAMEWORK NOTE in the next CHAT BLOCK (the worker
 adds it, O3-4). Never a stop, never a question to the user.
@@ -662,4 +677,4 @@ defect: the paper continues on the PREVIOUS verified production release (Step 0 
 framework incident naming the stop site is recorded in difficulty_state['incidents']. A worker report that is
 missing, stale or for the wrong part is answered with a fresh worker that resumes the saved state.
 
-# END OF Framework_MockTestOrchestrate v1.22.0
+# END OF Framework_MockTestOrchestrate v1.23.0

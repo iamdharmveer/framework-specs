@@ -42,6 +42,11 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.25 (2026-12-09) — release 2026.12.19 R1.4 (GAP-2026-12-09-R1.4 rev 2). G-02 C_ADJ_PARALLEL (bc_apply,
+      _bc_hold, bc_parallel_*); G-04 C_ADJ_SAMPLE (bc_od3_*, OD3_AMBER_LINE); G-09 C_KEY_BUDGET_R14
+      (build_answer_budget_r14, key_struct_findings); G-08 r14_features_possible; G-10 C_RPAR_TEXTOPT (rpar_segments
+      split, P5 INFO); G-11 C_FOOTER_CODES (PRECHECK / CHECK, bc_single_reviewer_*); G-12 C_PARAPHRASE_SELF
+      (bc_self_paraphrase_filter). _r14_self_test.
     v2.24 (2026-12-08) — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2). T-3 (owner OD-10): C_RANK_TEXT_TABLE
       switched ON — a reviewer packet carries each ranking text once (rank_texts) and rank_items name it by ref; lossless
       (r3_rank_text_resolve), labels / shuffle / map / grading untouched. No other change.
@@ -11215,11 +11220,292 @@ def _r131_self_test(check):
     check('r131_od1_kpat_two_cycles', _k_on == ((4, 0), (4, 0), (3, 0), None, (2, 0), None) and _k_off == (None, None))
 
 
+def _r14_self_test(check):
+    """Release 2026.12.19 R1.4 (GAP-2026-12-09-R1.4 rev 2): G-02 parallel adjudication, G-04 the OD-3 sample, G-08 feature
+    flags, G-09 the key budget and A-KPAT-STRUCT, G-10 options printed several to a line, G-11 footer codes, G-12 the
+    self-paraphrase filter — each against its switch (off = release 2026.12.18)."""
+    global C_ADJ_PARALLEL, C_ADJ_SAMPLE, C_PARAPHRASE_SELF, C_RPAR_TEXTOPT, C_FOOTER_CODES, C_KEY_BUDGET_R14
+    import statistics as _stt
+    # ── G-12 ──
+    _d_self = {'code': 'D-PARAPHRASE', 'where': 'stem', 'evidence': 'same options as past question T4 (rank label D)'}
+    _d_mix = {'code': 'D-PARAPHRASE', 'where': 'stem', 'evidence': 'restates past question G and past question D'}
+    _d_oth = {'code': 'D-PARAPHRASE', 'where': 'stem', 'evidence': 'it restates past question T18'}
+    _d_non = {'code': 'D-PARAPHRASE', 'where': 'stem', 'evidence': 'it restates a known question'}
+    _d_min = {'code': 'D-DISTRACTOR-WEAK', 'where': 'option 2', 'evidence': 'label D is weak'}
+    _rec = {'answer': 2, 'defects': [_d_self, _d_mix, _d_oth, _d_non, _d_min]}
+    _row, _dr, _mx = bc_self_paraphrase_filter(_rec, 'D', 'T4')
+    check('r14_g12_cites', bc_paraphrase_cites(_d_self) == ({'D'}, {'T4'}) and bc_paraphrase_cites(_d_oth) == (set(), {'T18'})
+          and bc_paraphrase_cites({'evidence': 'ranked item G, with GPP added'}) == ({'G'}, set()))
+    check('r14_g12_self_dropped_mixed_kept_other_kept', _dr == 1 and _mx == 1 and len(_row['defects']) == 4
+          and _row['defects'][0].get('self_cited') is True and _row['defects'][1] == _d_oth
+          and _row['defects'][2] == _d_non and _row['defects'][3] == _d_min and _rec['defects'][0] is _d_self)
+    check('r14_g12_no_self_label_unchanged', bc_self_paraphrase_filter(_rec, None, None) == (_rec, 0, 0)
+          and bc_self_paraphrase_filter({'defects': [_d_oth]}, 'D', 'T4') == ({'defects': [_d_oth]}, 0, 0))
+    C_PARAPHRASE_SELF = False
+    try:
+        _off12 = bc_self_paraphrase_filter(_rec, 'D', 'T4')
+    finally:
+        C_PARAPHRASE_SELF = True
+    check('r14_g12_switch_off', _off12 == (_rec, 0, 0))
+    # ── G-10 ──
+    _st10 = 'The major product of the reaction of azulene with trifluoroacetic anhydride is'
+    _op10 = ['2-(trifluoroacetyl)azulene', '4-(trifluoroacetyl)azulene', '1-(trifluoroacetyl)azulene',
+             '6-(trifluoroacetyl)azulene']
+    _e10 = {'stem_text': _st10, 'option_texts': list(_op10)}
+    _b10 = ['Q.4 ' + _st10, '1. ' + _op10[0] + '\t2. ' + _op10[1], '3. ' + _op10[2] + '\t4. ' + _op10[3]]
+    _sg10 = rpar_segments(_b10, 4)
+    _ok10 = render_parity_detail(_e10, {'body': _b10, 'paras': _b10})
+    check('r14_g10_two_to_a_line_read_as_options', _sg10['opt_start'] == 1 and _sg10.get('split') is True
+          and len(_sg10['options']) == 4 and _ok10['findings'] == [] and not _ok10.get('info'))
+    C_RPAR_TEXTOPT = False
+    try:
+        _off10 = render_parity_detail(_e10, {'body': _b10, 'paras': _b10})
+    finally:
+        C_RPAR_TEXTOPT = True
+    check('r14_g10_switch_off_is_2026_12_18', set(_off10['codes']) == {'P1', 'P3'})
+    _bdel = _b10[:2] + ['3. ' + _op10[2]]
+    _bext = ['Q.4 ' + _st10 + ' when heated strongly in dry benzene'] + _b10[1:]
+    check('r14_g10_deleted_option_still_fails', render_parity_detail(_e10, {'body': _bdel, 'paras': _bdel})['codes'] == ['P1'])
+    check('r14_g10_genuine_extra_words_still_p3', render_parity_detail(_e10, {'body': _bext, 'paras': _bext})['codes'] == ['P3'])
+    _b5 = ['Q.4 ' + _st10, '(1) ' + _op10[0] + ' ; 2. ' + _op10[1], 'iii) ' + _op10[2] + ' d. ' + _op10[3]]
+    _p5 = render_parity_detail(_e10, {'body': _b5, 'paras': _b5})
+    check('r14_g10_p5_info_never_a_finding', _p5.get('info_codes') == ['P5'] and 'P3' not in _p5['codes']
+          and not any('P5' in f for f in _p5['findings']))
+    check('r14_g10_one_per_paragraph_unchanged', rpar_segments(['Q.1 x', '1. a', '2. b', '3. c', '4. d'], 4)
+          == {'stem': ['x'], 'options': ['a', 'b', 'c', 'd'], 'opt_start': 1})
+    # ── G-11 ──
+    _bv11 = {'finding_open': ['PRECHECK (top band): one fact', 'CHECK (x): y', 'D-LEAK: z', 'something else'],
+             'solvers': {'solver_1': {'defects': [{'code': 'D-PARAPHRASE', 'severity': 'blocking'},
+                                                  {'code': 'D-AMBIGUOUS', 'severity': 'blocking'},
+                                                  {'code': 'D-LEAK', 'severity': 'blocking'},
+                                                  {'code': 'D-DISTRACTOR-WEAK'}]},
+                         'solver_2': {'defects': [{'code': 'D-GIVEAWAY'}]},
+                         'solver_3': {'defects': [{'code': 'D-GIVEAWAY', 'severity': 'blocking'}]}},
+             'claims': {'rejected': [{'code': 'D-AMBIGUOUS', 'reason': 'no'}]}}
+    check('r14_g11_codes', [f['code'] for f in bc_open_findings(_bv11)] == ['PRECHECK', 'CHECK', 'D-LEAK', 'UNCODED']
+          and r1b_finding_codes(bc_open_findings(_bv11)) == ['PRECHECK', 'CHECK', 'D-LEAK', 'UNCODED'])
+    _src11 = bc_single_reviewer_codes(_bv11)
+    check('r14_g11_single_reviewer_codes', _src11 == [['D-AMBIGUOUS', 'adjudicator: not confirmed'],
+                                                     ['D-PARAPHRASE', 'one reviewer only, quorum 2']]
+          and bc_single_reviewer_line({'3': _src11, '1': [['D-LEAK', 'x']]})
+          == SRC_INFO_PREFIX + 'Q1 D-LEAK (x); Q3 D-AMBIGUOUS (adjudicator: not confirmed); Q3 D-PARAPHRASE '
+                               '(one reviewer only, quorum 2)'
+          and bc_single_reviewer_line({}) is None)
+    C_FOOTER_CODES = False
+    try:
+        _off11 = ([f['code'] for f in bc_open_findings(_bv11)], bc_single_reviewer_codes(_bv11),
+                  bc_single_reviewer_line({'1': [['D-LEAK', 'x']]}))
+    finally:
+        C_FOOTER_CODES = True
+    check('r14_g11_switch_off', _off11 == (['UNCODED', 'UNCODED', 'D-LEAK', 'UNCODED'], [], None))
+    # ── G-09 ──
+    _k133 = [3, 1, 2, 4, 2, 3, 1, 4, 3, 1, 2, 4, 2, 3, 1, 4, 2, 4, 1, 3]
+    _k131 = [2, 1, 4, 3, 1, 3, 4, 2, 4, 3, 1, 2, 3, 4, 1, 2, 2, 4, 3, 1]
+    _f133, _f131 = key_struct_findings([_k133]), key_struct_findings([_k131])
+    check('r14_g09_bench_keys_fail', len(_f133) == 2 and 'period 8' in _f133[1] and '5 of 5' in _f133[0]
+          and len(_f131) == 1 and '5 of 5' in _f131[0])
+    check('r14_g09_struct_rules', key_square([1, 2, 1, 2]) == (2, 0) and key_square([1, 1, 2, 3]) is None
+          and key_block_perm_share([1, 2, 3, 4, 1, 1, 2, 3]) == (0.5, 2) and key_struct_findings([[1, 2, 3, 4]]) == []
+          and key_struct_findings([[1, 2], [1, 2, 3, 1, 3, 2, 4]]) == []
+          and key_struct_findings([[1, 2, 3, 1, 2, 3, 4, 4], [1]]) != [])
+    _shapes = [(20, None, 4, (), None), (25, [{'q_range': [1, 15]}, {'q_range': [16, 25]}], 4, (), None),
+               (30, None, 4, (7, 8), {3: 2}), (40, None, 4, (), {10: 1, 11: 1}), (75, None, 4, (), None),
+               (30, None, 5, (), None), (10, None, 4, (2, 3, 4), None)]
+    _shares, _okb, _det = [], True, True
+    for _i in range(60):
+        for _N, _sec, _oc, _ex, _pin in _shapes:
+            _b, _inf = build_answer_budget_r14(_N, _sec, _oc, excluded=_ex, pinned=_pin, paper_id=f'P{_i}')
+            if _b is None:
+                _okb = False
+                continue
+            _qsb = [q for q in range(1, _N + 1) if q not in _ex]
+            _ks = [_b[str(q)] for q in _qsb]
+            _cnt = {o: _ks.count(o) for o in range(1, _oc + 1)}
+            _band = len(_ks) < 4 * _oc or all(0.2 * len(_ks) - 1e-9 <= c <= 0.3 * len(_ks) + 1e-9 for c in _cnt.values())
+            _secq = _key_sections(_N, _sec)
+            _bys = {}
+            for q in _qsb:
+                _bys.setdefault(_secq[q], []).append(_b[str(q)])
+            _struct = len(_ks) < KEY_STRUCT_MIN_FREE or (not key_struct_findings([_bys[k] for k in sorted(_bys)], _oc)
+                                                         and kpat_cycle(_ks) is None)
+            _okb = _okb and _band and _struct and all(_b[str(q)] is None for q in _ex) \
+                and all(_b[str(q)] == v for q, v in (_pin or {}).items())
+            if _N == 20:
+                _shares.append(key_block_perm_share(_ks, 4)[0])
+            if _i < 3:
+                _det = _det and build_answer_budget_r14(_N, _sec, _oc, excluded=_ex, pinned=_pin, paper_id=f'P{_i}')[0] == _b
+    check('r14_g09_budget_passes_every_rule_every_shape', _okb)
+    check('r14_g09_block_share_near_chance', abs(_stt.mean(_shares) - 24 / 256) <= 0.03)
+    _r3ok = True                                                  # K-PAT max run 2 holds for every free slot
+    for _i3 in range(400):
+        _N3 = (20, 40, 65, 75, 100, 150)[_i3 % 6]
+        _ex3 = set(range(3, _N3, 7)) if _i3 % 3 == 0 else set()
+        _b3, _ = build_answer_budget_r14(_N3, [{'q_range': [1, _N3 // 3]}, {'q_range': [_N3 // 3 + 1, _N3]}],
+                                         excluded=_ex3, paper_id=f'R3:{_i3}')
+        _s3 = [_b3[str(q)] for q in range(1, _N3 + 1) if q not in _ex3] if _b3 else []
+        _r3ok = _r3ok and bool(_s3) and all(not (_s3[j] == _s3[j + 1] == _s3[j + 2]) for j in range(len(_s3) - 2))
+    check('r14_g09_never_run_of_3', _r3ok)
+    check('r14_g02_pending_helpers_never_raise', all(
+        bc_parallel_pending_shas(_x) == [] and _bc_parallel_pending(_x, 's') is False
+        for _x in (None, 'x', [None, {}], {'versions': 'x'}, {'versions': [None, 'y']})))
+    check('r14_g09_same_seed_same_budget', _det and build_answer_budget_r14(20, None, paper_id='A')[0]
+          != build_answer_budget_r14(20, None, paper_id='B')[0])
+    check('r14_g09_impossible_band_falls_back', build_answer_budget_r14(20, None, 4, pinned={q: 1 for q in range(1, 12)},
+                                                                       paper_id='X')[0] is None)
+    # ── G-08 ──
+    _bs8 = {'shape_plan': {'1': 'identify_product', '2': ['sequence']}, 'subtopic_by_qnum': {'1': 'oc.a', '2': 'oc.b'},
+            'math_typeset': {'subjects': {'Org': {'mode': 'off'}}, 'subject_of': {'oc.a': 'Org', 'oc.b': 'Org'}},
+            'stem_form': {'statement_forms': {'Org': {'n': 0}}}}
+    _bs8b = dict(_bs8, shape_plan={'1': 'statements', '2': 'x'})
+    _bs8c = dict(_bs8, math_typeset={'subjects': {'Org': {'mode': 'strict'}}, 'subject_of': {'oc.a': 'Org', 'oc.b': 'Org'}})
+    check('r14_g08_feature_flags', r14_features_possible(_bs8) == {'multipart': False, 'math': False}
+          and r14_features_possible(_bs8b)['multipart'] is True and r14_features_possible(_bs8c)['math'] is True
+          and r14_features_possible({}) == {'multipart': True, 'math': True}
+          and r14_features_possible(dict(_bs8, stem_form={'statement_forms': {'Org': {'n': 3}}}))['multipart'] is True)
+    # ── G-04 / G-02: the key decision ──
+    L3, C3 = ['Easy', 'Medium', 'Hard'], [0.4, 0.75]
+
+    def PL(kind):
+        if kind == 'H':
+            return {'valid': True, 'rule': 'far', 'below_wins': 2, 'below_n': 2, 'median_wins': 1, 'median_n': 2,
+                    'upper_wins': 0, 'upper_n': 0, 'p_new': 0.85, 'bracket': [0.78, 0.9], 'cuts': C3}
+        if kind == 'E':
+            return {'valid': True, 'rule': 'far', 'below_wins': 0, 'below_n': 2, 'median_wins': 0, 'median_n': 2,
+                    'upper_wins': 0, 'upper_n': 0, 'p_new': 0.2, 'bracket': [0.1, 0.3], 'cuts': C3}
+        return {'valid': True, 'rule': 'far', 'below_wins': 0, 'below_n': 2, 'median_wins': 0, 'median_n': 2,
+                'upper_wins': 0, 'upper_n': 0, 'p_new': 0.57, 'bracket': [0.45, 0.7], 'cuts': C3}
+    _asm = [{'about': 'conditions', 'text': 'NaOEt at reflux is read as E2', 'changes_answer': True}]
+
+    def RR(kind='M', asm=True, ans=(2, 2, 2)):
+        out = {}
+        for k in (1, 2, 3):
+            call = {'H': 'Hard', 'E': 'Easy'}.get(kind, 'Medium')
+            out[f'grader_{k}'] = {'result': {'band': call, 'band_call': call, 'placement': PL(kind), 'decisions': 3,
+                                             'rationale': 'ok', 'class': 'c', 'computation_generic': False,
+                                             'concept': 'c'}, 'sha256': f'g{k}', 'context': 'fresh'}
+            out[f'solver_{k}'] = {'result': {'answer': ans[k - 1], 'confidence': 'high', 'single_answer': 'yes',
+                                             'assumptions': list(_asm) if asm else [], 'defects': []},
+                                  'sha256': f's{k}', 'context': 'fresh'}
+        return out
+
+    def _it(txt='v0', **kw):
+        return dict({'q': '5', 'stem_text': f'The major product P is {txt}', 'option_texts': ['a', 'b', 'c', 'd'],
+                     'qtype': 'mcq', 'answer': 2, 'difficulty_mode': 'ladder'}, **kw)
+
+    def _first(res, item=None, od3=None, left=8):
+        r0 = bc_apply(dict(item or _it()), 'Hard', L3, {}, 2, 'mcq', rounds_left=left, od3=od3)
+        return bc_apply(r0['entry'], 'Hard', L3, {}, 2, 'mcq', results=res, rounds_left=left, od3=od3)
+    # find a paper id whose sample draws / skips the first text
+    _sha0 = bc_apply(dict(_it()), 'Hard', L3, {}, 2, 'mcq', rounds_left=8)['entry']['bv']['content_sha']
+    _pid_s = next(f'p{i}' for i in range(200) if bc_od3_sampled(_sha0, f'p{i}'))
+    _pid_k = next(f'p{i}' for i in range(200) if not bc_od3_sampled(_sha0, f'p{i}'))
+    check('r14_g04_sample_one_in_three_deterministic',
+          28 <= sum(bc_od3_sampled(f's{i}', 'P') for i in range(120)) <= 52
+          and bc_od3_sampled('abc', 'P') == bc_od3_sampled('abc', 'P'))
+    _old_par = C_ADJ_PARALLEL
+    try:
+        C_ADJ_PARALLEL = False
+        _sk = _first(RR('H'), od3={'paper_id': _pid_k, 'killed': False})
+        _kd = _sk['entry']['bv']['key']
+        check('r14_g04_skipped_key_certified_unanimous', _sk['action'] == 'settled' and _kd['certified_by'] == 'unanimous'
+              and _kd['adj_sample'] == 'skipped' and _kd['assumptions_unadjudicated']
+              and bc_od3_outcome(_sk['entry']['bv']) == 'skipped'
+              and _sk['entry']['bv']['od3_log'] == [{'sha': _sha0, 'sampled': False, 'verdict': None}])
+        _rr = bc_review_record(_sk['entry'], 'h1')
+        check('r14_g04_review_record_carries_skip', _rr['adj_sample'] == 'skipped' and _rr['assumptions_unadjudicated']
+              and _rr['certified_by'] == 'unanimous')
+        _sa = _first(RR('H'), od3={'paper_id': _pid_s, 'killed': False})
+        check('r14_g04_sampled_key_adjudicated', _sa['action'] == 'adjudicate' and bc_od3_outcome(_sa['entry']['bv']) == 'pending')
+        _kl = _first(RR('H'), od3={'paper_id': _pid_k, 'killed': True})
+        _no = _first(RR('H'))
+        _st4 = _first(RR('H'), item=_it(stimulus_group_id='g1'), od3={'paper_id': _pid_k, 'killed': False})
+        _ua = _first(RR('H', asm=False), od3={'paper_id': _pid_k, 'killed': False})
+        _dis = _first(RR('H', ans=(2, 3, 2)), od3={'paper_id': _pid_k, 'killed': False})
+        check('r14_g04_kill_switch_stimulus_and_no_sample_adjudicate', _kl['action'] == 'adjudicate' and _no == _first(RR('H'))
+              and _no['action'] == 'adjudicate' and _st4['action'] == 'adjudicate' and _dis['action'] == 'adjudicate'
+              and 'adj_sample' not in (_ua['entry']['bv'].get('key') or {}))
+        C_ADJ_SAMPLE = False
+        try:
+            _off4 = _first(RR('H'), od3={'paper_id': _pid_k, 'killed': False})
+        finally:
+            C_ADJ_SAMPLE = True
+        check('r14_g04_switch_off', _off4['action'] == 'adjudicate' and _off4 == _first(RR('H')))
+        _bvo = {'content_sha': 'x', 'od3': {'sha': 'x', 'sampled': True}, 'od3_log': [{'sha': 'x', 'sampled': True,
+                                                                                      'verdict': None}],
+                'adj': {'verdict': 'question_defective', 'claims': []}}
+        check('r14_g04_outcome_stats_kill', bc_od3_outcome(_bvo) == 'rejected' and bc_od3_note_verdicts(_bvo) == 'rejected'
+              and bc_od3_rejected([{'5': _bvo}]) and bc_od3_stats([{'5': _bvo}, {'6': _sk['entry']['bv']}])
+              == {'eligible': 2, 'adjudicated': 1, 'rejected': 1}
+              and bc_od3_amber_lines({'5': _sk['entry']}, {'killed': True}) == [OD3_AMBER_LINE.format(q='5')]
+              and bc_od3_amber_lines({'5': _sk['entry']}, {'killed': False}) == [])
+        # ── G-02 ──
+        C_ADJ_PARALLEL = True
+        _p = _first(RR('M'))
+        _v = _p['entry']['bv']['versions'][-1]
+        check('r14_g02_certain_rewrite_asked_now', _p['action'] == 'rewrite' and _p.get('adj_parallel') is True
+              and _v.get('adj_pending_parallel') is True and 'adj_deferred' not in _v
+              and bc_parallel_pending_shas(_p['entry']['bv']) == [_sha0])
+        _ph = _first(RR('H'))
+        C_ADJ_PARALLEL = False
+        _ph0, _p0 = _first(RR('H')), _first(RR('M'))
+        C_ADJ_PARALLEL = True
+        check('r14_g02_no_rewrite_adjudicated_now_and_switch_off', _ph['action'] == 'adjudicate' and _ph == _ph0
+              and _p0['action'] == 'adjudicate' and 'adj_parallel' not in _p0)
+        check('r14_g02_stimulus_member_waits_as_before', _first(RR('M'), item=_it(stimulus_group_id='g1'))['action']
+              == 'adjudicate')
+        # the old text's verdict: confirmed / defect (rung-free next rewrite)
+        import copy as _cp14
+        _bA = _cp14.deepcopy(_p['entry']['bv'])
+        check('r14_g02_verdict_confirmed', bc_parallel_verdict(_bA, _sha0, {'verdict': 'author_correct',
+                                                                           'single_answer': 'yes'}) == 'confirmed'
+              and _bA['versions'][-1]['confirmed'] is True and not bc_parallel_pending_shas(_bA)
+              and bc_parallel_verdict(_bA, _sha0, {'verdict': 'author_correct'}) == 'none')
+        _bD = _cp14.deepcopy(_p['entry']['bv'])
+        check('r14_g02_verdict_defect', bc_parallel_verdict(_bD, _sha0, {'verdict': 'question_defective',
+                                                                        'reason': 'two readings',
+                                                                        'missing_condition': 'state the solvent'})
+              == 'defect' and _bD['versions'][-1]['confirmed'] is False and _bD['rung_free_next'] == 'adj_parallel'
+              and _bD['parallel_notes'][0]['missing_condition'] == 'state the solvent'
+              and bc_version_adj_defect(_bD['versions'][-1]))
+        _bN = _cp14.deepcopy(_p['entry']['bv'])
+        check('r14_g02_no_result_then_giveup', bc_parallel_verdict(_bN, _sha0, None) == 'no_result'
+              and bc_parallel_pending_shas(_bN) == [_sha0] and bc_parallel_verdict(_bN, _sha0, {}) == 'no_result'
+              and not bc_parallel_pending_shas(_bN) and _bN['versions'][-1]['confirmed'] is False)
+        # the next text (rewritten) misses again: that rewrite uses up no rung and its brief carries the verdict
+        _e2 = dict(_p['entry'], stem_text='The major product P is v1', bv=_bD)
+        _r2a = bc_apply(_e2, 'Hard', L3, {}, 2, 'mcq', rounds_left=7)
+        _r2 = bc_apply(_r2a['entry'], 'Hard', L3, {}, 2, 'mcq', results=RR('E', asm=False), rounds_left=7,
+                       findings=['GATE: G-TEST still failing'])
+        _cb = _r2['entry']['bv'].get('climb_brief') or {}
+        check('r14_g02_next_rewrite_rung_free_with_verdict', _r2['action'] == 'rewrite' and _cb.get('rung_free') == 'adj_parallel'
+              and _r2['entry']['bv']['rung'] == _p['entry']['bv']['rung']
+              and any('ADJUDICATOR (earlier text): question_defective' in str(x) for x in _cb.get('reasons') or [])
+              and 'rung_free_next' not in _r2['entry']['bv'])
+        # a B-2 / R5b decision that involves the pending version waits ('hold')
+        _bH = _cp14.deepcopy(_p['entry']['bv'])
+        _hold = _bc_terminal(dict(_p['entry']), _bH, 'other-sha', 2, 'mcq', None, BC_TERMINAL, L3, {}, 'Hard', 'x', [])
+        check('r14_g02_r5b_waits_for_pending_verdict', _hold['action'] == 'hold' and _bH['state'] == 'hold')
+    finally:
+        C_ADJ_PARALLEL = _old_par
+        C_ADJ_SAMPLE = True
+
+
 def _r13_self_test(check):
     """Release 2026.12.15 R1.3 T1 (owner Q2-B, 2026-12-06) — an agreed key whose only K-PASS trigger is a decisive
     assumption is adjudicated on the DELIVERED text: a text the same step rewrites spends no adjudication; every other
     outcome is decided exactly as release 2026.12.14 decides it; a restored version that skipped its adjudication gets
     it before it is delivered."""
+    global C_ADJ_DEFER_TO_DELIVERED, C_ADJ_PARALLEL
+    import copy as _cp13
+    _par13 = C_ADJ_PARALLEL
+    C_ADJ_PARALLEL = False                              # R1.4 G-02: the R1.3 T1 rule is tested with C_ADJ_PARALLEL off
+    try:
+        _r13_self_test_body(check)
+    finally:
+        C_ADJ_PARALLEL = _par13
+
+
+def _r13_self_test_body(check):
     global C_ADJ_DEFER_TO_DELIVERED
     import copy as _cp13
     L3, C3 = ['Easy', 'Medium', 'Hard'], [0.4, 0.75]
@@ -17015,6 +17301,7 @@ PYQ_IMAGE_ANALYSIS:
     _r12_self_test(check)                    # release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2)
     _r13_self_test(check)                    # release 2026.12.15 R1.3 (R1.3-TOKEN-SPEED-PLAN, owner Q2-B)
     _r131_self_test(check)                   # release 2026.12.16 R1.3.1 B5 / OD-1 (GAP-2026-12-07-R1.3.1-PLAN rev 2)
+    _r14_self_test(check)                    # release 2026.12.19 R1.4 (GAP-2026-12-09-R1.4 rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -25672,6 +25959,9 @@ PAPER_GATE_ROUTE = {
     'A-QINDEX': 'recapture', 'A-DOSSIER': 'recapture', 'A-QUALITYSTATUS': 'recapture',
     'A-DGATE': 'recapture', 'A-FIGTYPE-KIND': 'recapture', 'A-DPROFILE': 'recapture',
     'A-FIGPROFILE': 'recapture',
+    # release 2026.12.19 R1.4 G-09: the answer key's structure is fixed at S3-13 — nothing at S13-2F can rebuild it, so
+    # after the re-sweeps the finding is delivered disclosed (AMBER), never a stop
+    'A-KPAT-STRUCT': 'recapture',
     # the batch-ledger completion gate (--audit-state; never passed at S13-2F): rebuild the ledger
     'C0': 'recapture', 'C1': 'recapture', 'C2': 'recapture', 'C6': 'recapture',
 }
@@ -27926,6 +28216,238 @@ def kpat_creates_cycle(seq, choice, max_period=None):
 
 
 C_KPAT_CYCLE_RULE = True        # R1.2 K-PAT: the answer budget avoids key cycles (False = the run-only builder, today)
+
+
+# ── R1.4 G-09 (GAP-2026-12-09-R1.4 rev 2): an answer key that cannot be read off its own structure ──────────────────
+# Both R1.3 bench keys were built least-used-first, which forces every aligned block of 4 keys to be a permutation of
+# the 4 letters (10 of 10 blocks; chance (4!/4^4)^5 ~ 7.2e-6 per paper): a student who knows three answers of a block
+# knows the fourth. The R1.3.3 key also repeated Q1-8 as Q9-16. K-BAL and K-PAT both passed. With C_KEY_BUDGET_R14 a NEW
+# paper's budget is drawn by a SEEDED constrained random sampler (build_answer_budget_r14): each free slot takes a
+# letter uniformly from those that keep (a) the final counts inside the K-BAL band, (b) no run longer than 2, (c) no
+# repeated sequence of period p (2 <= p <= n//2) over two consecutive periods inside a section; a dead end restarts
+# with the next seed (at most KEY_BUDGET_RESTARTS, then the 2026.12.18 builder with KEY_BUDGET_FALLBACK logged). A
+# budget is accepted only when at most KEY_PERM_SHARE_MAX of its aligned blocks are permutations (chance 0.094 for 4
+# options) and K-PAT holds. Seed = sha256(paper id + "key"): a resume or replay rebuilds the same budget (and a stored
+# budget is never rebuilt — LAW-RESUME-AUTO). The auditor's A-KPAT-STRUCT (key_struct_findings) checks the result.
+C_KEY_BUDGET_R14 = True
+KEY_PERM_SHARE_MAX = 0.5
+KEY_BUDGET_RESTARTS = 1000
+KEY_STRUCT_MIN_FREE = 8            # fewer free MCQ keys: K-BAL only (no structure check, no structure constraint)
+KEY_STRUCT_MIN_BLOCKS = 3          # A-KPAT-STRUCT judges the permutation share only from this many aligned blocks
+
+
+def key_block_perm_share(keys, k=4):
+    """G-09 — (share, blocks): of the aligned blocks of k consecutive keys (keys[0:k], keys[k:2k], ...; a short tail is
+    not a block), the share that hold k DIFFERENT keys (a permutation of the k letters). (0.0, 0) when there is no
+    block. Pure."""
+    xs = [x for x in (keys or [])]
+    try:
+        k = int(k)
+    except (TypeError, ValueError):
+        k = 4
+    bl = [xs[i:i + k] for i in range(0, len(xs) - k + 1, k)] if k > 1 else []
+    if not bl:
+        return 0.0, 0
+    pm = sum(1 for b in bl if None not in b and len(set(b)) == k)
+    return pm / len(bl), len(bl)
+
+
+def key_square(keys, pmin=2):
+    """G-09 — the first repeated sequence of period p (pmin <= p <= len//2) over two consecutive periods, as (p, start
+    index), else None: keys[i:i+p] == keys[i+p:i+2p]. A None key breaks a window. Pure."""
+    xs = list(keys or [])
+    n = len(xs)
+    for p in range(max(2, int(pmin)), n // 2 + 1):
+        for i in range(0, n - 2 * p + 1):
+            a, b = xs[i:i + p], xs[i + p:i + 2 * p]
+            if None not in a and a == b:
+                return (p, i)
+    return None
+
+
+def _key_square_ending(xs, pmin=2):
+    """True when the sequence xs ENDS with a repeated block of period p >= pmin (the incremental form of key_square)."""
+    n = len(xs)
+    for p in range(max(2, pmin), n // 2 + 1):
+        if xs[n - 2 * p:n - p] == xs[n - p:] and None not in xs[n - p:]:
+            return True
+    return False
+
+
+def key_struct_findings(keys_by_section, options_count=4):
+    """G-09 — A-KPAT-STRUCT: [finding] over the single-answer MCQ keys of each section in paper order (lists of keys;
+    sections never mix): the aligned option-count block permutation share above KEY_PERM_SHARE_MAX with at least
+    KEY_STRUCT_MIN_BLOCKS blocks, or a repeated sequence of period p (2 <= p <= n//2) over 2p keys. [] when fewer than
+    KEY_STRUCT_MIN_FREE keys in all. Pure; never raises."""
+    try:
+        secs = [list(x) for x in (keys_by_section or []) if isinstance(x, (list, tuple))]
+        if sum(len(x) for x in secs) < KEY_STRUCT_MIN_FREE:
+            return []
+        out, pm, nb = [], 0, 0
+        for si, ks in enumerate(secs):
+            sh, b = key_block_perm_share(ks, options_count)
+            pm += round(sh * b)
+            nb += b
+            sq = key_square(ks)
+            if sq:
+                out.append(f"section {si + 1}: keys {sq[1] + 1}-{sq[1] + 2 * sq[0]} repeat with period {sq[0]} "
+                           f"({''.join(str(x) for x in ks[sq[1]:sq[1] + 2 * sq[0]])})")
+        if nb >= KEY_STRUCT_MIN_BLOCKS and pm / nb > KEY_PERM_SHARE_MAX:
+            out.insert(0, f"{pm} of {nb} aligned {options_count}-key blocks hold every option once (share "
+                          f"{pm / nb:.2f} > {KEY_PERM_SHARE_MAX}; chance about "
+                          f"{_m_factorial(options_count) / options_count ** options_count:.3f})")
+        return out
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def _m_factorial(n):
+    import math as _mf
+    return _mf.factorial(int(n))
+
+
+def _key_sections(total_questions, sections):
+    """G-09 — the section index of every question 1..N from sections ([{q_range: [lo, hi]}] or [{q_start, q_end}]);
+    one section when none is usable. Pure."""
+    sec = {q: 0 for q in range(1, int(total_questions) + 1)}
+    try:
+        for i, s in enumerate(sections or []):
+            if not isinstance(s, dict):
+                continue
+            r = s.get('q_range') or [s.get('q_start'), s.get('q_end')]
+            lo, hi = int(r[0]), int(r[1])
+            for q in range(lo, hi + 1):
+                if q in sec:
+                    sec[q] = i
+    except (TypeError, ValueError, IndexError):
+        return {q: 0 for q in range(1, int(total_questions) + 1)}
+    return sec
+
+
+def build_answer_budget_r14(total_questions, sections=None, options_count=4, excluded=(), pinned=None, paper_id='',
+                            kbal_lo=0.20, kbal_hi=0.30):
+    """G-09 — THE seeded constrained random answer budget: ({str(q): key | None}, info) or (None, info) when no budget
+    passed in KEY_BUDGET_RESTARTS restarts (the caller then uses the 2026.12.18 builder and logs KEY_BUDGET_FALLBACK).
+    excluded: question numbers with no single key (MSQ, NAT, fixed sets) -> None; pinned {q: key}: keys kept as given
+    (stimulus groups, restored versions, re-keyed items), the sampler fills only the free slots around them. K-BAL band
+    kbal_lo-kbal_hi of the single-key questions when there are at least 4 x options_count of them (else best effort,
+    as the 2026.12.18 builder). Runs, repeats and blocks are judged over the single-key questions in paper order; a
+    period repeat and a block never cross a section boundary. Fewer than KEY_STRUCT_MIN_FREE free keys: K-BAL only.
+    A free slot never completes a run of 3 (K-PAT max run 2); a dead end restarts with the next seed. Pure."""
+    import hashlib as _hk
+    import math as _mk
+    import random as _rk
+    N = int(total_questions)
+    oc = int(options_count)
+    ex = {int(q) for q in (excluded or ())}
+    pin = {int(q): int(v) for q, v in (pinned or {}).items() if v is not None}
+    qs = [q for q in range(1, N + 1) if q not in ex]
+    secq = _key_sections(N, sections)
+    n = len(qs)
+    nfree = sum(1 for q in qs if q not in pin)
+    strict = nfree >= KEY_STRUCT_MIN_FREE
+    if n >= 4 * oc:
+        lo, hi = _mk.ceil(kbal_lo * n - 1e-9), _mk.floor(kbal_hi * n + 1e-9)
+    else:
+        lo, hi = 0, n
+    base = int(_hk.sha256((str(paper_id) + 'key').encode('utf-8')).hexdigest(), 16)
+    letters = list(range(1, oc + 1))
+    info = {'restarts': 0, 'seed_base': str(paper_id) + 'key', 'kbal': [lo, hi], 'strict': strict}
+    for attempt in range(KEY_BUDGET_RESTARTS):
+        rng = _rk.Random(base + attempt)
+        seq, cnt, ok = [], {o: 0 for o in letters}, True
+        for idx, q in enumerate(qs):
+            left_after = sum(1 for x in qs[idx + 1:] if x not in pin)
+            if q in pin:
+                v = pin[q]
+                seq.append(v)
+                cnt[v] = cnt.get(v, 0) + 1
+                continue
+            sec_now = [seq[j] for j in range(idx) if secq[qs[j]] == secq[q]]
+            pinned_left = {}
+            for x in qs[idx + 1:]:
+                if x in pin:
+                    pinned_left[pin[x]] = pinned_left.get(pin[x], 0) + 1
+
+            def _band_ok(o):
+                c = dict(cnt)
+                c[o] = c.get(o, 0) + 1
+                fin_min = {k: c.get(k, 0) + pinned_left.get(k, 0) for k in letters}
+                if any(v > hi for v in fin_min.values()):
+                    return False
+                return sum(max(0, lo - v) for v in fin_min.values()) <= left_after
+            band = [o for o in letters if _band_ok(o)]
+            nxt = qs[idx + 1] if idx + 1 < n else None
+            nxt2 = qs[idx + 2] if idx + 2 < n else None
+
+            def _ok(o):
+                # K-PAT max run 2 (the 2026.12.18 builder's rule, STEP D "K-PAT (max run=2)"): a free slot never
+                # completes a run of 3 — with the keys before it, nor with pinned keys right after it
+                if len(seq) >= 2 and seq[-1] == seq[-2] == o:
+                    return False
+                if seq and seq[-1] == o and nxt in pin and pin[nxt] == o:
+                    return False
+                if nxt in pin and pin[nxt] == o and nxt2 in pin and pin[nxt2] == o:
+                    return False
+                if strict and _key_square_ending(sec_now + [o]):
+                    return False
+                return True
+            cand = [o for o in band if _ok(o)]
+            if not cand:
+                ok = False
+                break
+            ch = rng.choice(cand)
+            seq.append(ch)
+            cnt[ch] += 1
+        if not ok:
+            continue
+        if strict:
+            by_sec = {}
+            for q, v in zip(qs, seq):
+                by_sec.setdefault(secq[q], []).append(v)
+            if key_struct_findings([by_sec[k] for k in sorted(by_sec)], oc) or kpat_cycle(seq) is not None:
+                continue
+        info['restarts'] = attempt
+        bud = {str(q): None for q in range(1, N + 1)}
+        for q, v in zip(qs, seq):
+            bud[str(q)] = v
+        return bud, info
+    info['restarts'] = KEY_BUDGET_RESTARTS
+    return None, info
+
+
+# R1.4 G-08 (GAP-2026-12-09-R1.4 rev 2): the paper features a worker's read may leave out (bootstrap._absent_features,
+# spec_sections FEATURE_SECTIONS) — written by Create S3-16 into batch_state.features_possible and re-derived from the
+# saved state at read time; only an explicit False on both cuts a section (unknown -> served).
+R14_MULTIPART_SHAPE_TOKENS = ('statement', 'combination', 'match', 'assert', 'list')
+
+
+def r14_features_possible(bs):
+    """G-08 — {'multipart': bool, 'math': bool} for a paper's batch_state: multipart True when any planned shape names a
+    statement / combination / matching / assertion / list ask, or any subject of the paper writes statement sets in its
+    past papers (stem_form.statement_forms n > 0), or the plan or subjects cannot be read; math True when any subject
+    of the paper has a maths-typesetting mode other than 'off', or the plan cannot be read. Pure; never raises."""
+    try:
+        b = bs if isinstance(bs, dict) else {}
+        sp = b.get('shape_plan') if isinstance(b.get('shape_plan'), dict) else None
+        mt = b.get('math_typeset') if isinstance(b.get('math_typeset'), dict) else None
+        sbq = b.get('subtopic_by_qnum') if isinstance(b.get('subtopic_by_qnum'), dict) else None
+        if sp is None or mt is None or not sbq:
+            return {'multipart': True, 'math': True}
+
+        def _flat(v):
+            return [str(x) for x in (v if isinstance(v, (list, tuple)) else [v])]
+        mp = any(t in x.lower() for v in sp.values() for x in _flat(v) for t in R14_MULTIPART_SHAPE_TOKENS)
+        so = mt.get('subject_of') if isinstance(mt.get('subject_of'), dict) else {}
+        subs = {so.get(str(sid)) for sid in sbq.values()}
+        if None in subs:
+            return {'multipart': True, 'math': True}
+        sf = ((b.get('stem_form') or {}).get('statement_forms') or {}) if isinstance(b.get('stem_form'), dict) else {}
+        mp = mp or any(_qf_int((sf.get(sj) or {}).get('n'), 0) > 0 for sj in subs)
+        ms = any(str(((mt.get('subjects') or {}).get(sj) or {}).get('mode') or 'off') != 'off' for sj in subs)
+        return {'multipart': bool(mp), 'math': bool(ms)}
+    except Exception:                                   # noqa: BLE001
+        return {'multipart': True, 'math': True}
 
 
 def kpat_budget_pick(seq, counts, available, n_total, kbal_lo=0.20, kbal_hi=0.30):
@@ -32278,6 +32800,53 @@ def bv_split_reviewer_result(k, result, labels, qs=None, sha=None, figure_dicts_
     return out
 
 
+# ── R1.4 G-12 (GAP-2026-12-09-R1.4 rev 2): a D-PARAPHRASE that cites the item's OWN ranking entry ──────────────────
+# A reviewer ranks the item among real past questions and does not know which label is the item, so 8 of 16
+# D-PARAPHRASE findings over both benches cited the item itself ("same as past question T9 (rank label C)" where C was
+# the item). The job record keeps the item's own label and ranking-text ref (self_label / self_ref, never in the packet:
+# reviewers stay blind); a finding whose every cited label / ref is the item's own is dropped and logged, a finding
+# citing the item AND another past question is kept with the self citation recorded, and a finding that cites nothing
+# recognisable is kept unchanged. C_PARAPHRASE_SELF False = release 2026.12.18 (every finding kept).
+C_PARAPHRASE_SELF = True
+_PARA_LABEL_RE = re.compile(r'\b(?:rank(?:ed)?\s+(?:label|item)|past\s+question|label|item)\s+([A-Z])\b')
+_PARA_REF_RE = re.compile(r'\bT(\d{1,3})\b')
+
+
+def bc_paraphrase_cites(defect):
+    """G-12 — the ranking labels and text refs one D-PARAPHRASE finding cites in its 'where' and 'evidence':
+    (set of labels, set of refs 'T<n>'). Pure; never raises."""
+    d = defect if isinstance(defect, dict) else {}
+    t = ' '.join(str(d.get(k) or '') for k in ('where', 'evidence'))
+    return set(_PARA_LABEL_RE.findall(t)), {'T' + x for x in _PARA_REF_RE.findall(t)}
+
+
+def bc_self_paraphrase_filter(rec, self_label=None, self_ref=None):
+    """G-12 — one reviewer's result row for one item with its self-citing D-PARAPHRASE findings removed. Returns
+    (row, dropped, mixed): row a copy (or the same object when nothing changed), dropped the number of findings removed,
+    mixed the number kept that also cite the item (each gains 'self_cited': True). A finding is removed only when it
+    cites at least one label / ref and every one of them is the item's own. Off (C_PARAPHRASE_SELF False), no row,
+    or no self label and no self ref: (rec, 0, 0). Pure; never raises."""
+    if not C_PARAPHRASE_SELF or not isinstance(rec, dict) or not isinstance(rec.get('defects'), list) \
+            or not (self_label or self_ref):
+        return rec, 0, 0
+    keep, dropped, mixed = [], 0, 0
+    for d in rec['defects']:
+        if isinstance(d, dict) and str(d.get('code') or '').strip().upper() == 'D-PARAPHRASE':
+            labs, refs = bc_paraphrase_cites(d)
+            selfs = ({self_label} if self_label else set()) | ({self_ref} if self_ref else set())
+            cited = labs | refs
+            if cited and cited <= selfs:
+                dropped += 1
+                continue
+            if cited & selfs:
+                d = dict(d, self_cited=True)
+                mixed += 1
+        keep.append(d)
+    if not dropped and not mixed:
+        return rec, 0, 0
+    return dict(rec, defects=keep), dropped, mixed
+
+
 BC_PREREVIEW_TRIES = 2        # v2.9 D1-D3: a pre-review gap (figure proof, packet, auditor item finding) goes back at most
                               # this many times per rung, then the text is reviewed as it stands
 BC_SELFCOUNT_TRIES = 2        # v2.7 P3: an author self-count miss is sent back at most this many times per rung, then reviewed
@@ -32680,6 +33249,192 @@ def bc_adj_deferrable(author_key, solvers, qtype='mcq', tolerance=None, item_tex
         return (not ok) and str(why).startswith('decisive assumption')
     except Exception:                                   # noqa: BLE001
         return False
+
+
+# ── R1.4 G-04 (GAP-2026-12-09-R1.4 rev 2, owner OD-3 / OD-5): the agreed-key adjudication sample ────────────────────
+# 42 of the 75 adjudications of the two R1.3 benches were on keys the author and all three solvers agreed on with high
+# confidence (bc_adj_deferrable); the only trigger was an assumption a solver marked "changes the answer" that the item
+# does not print; all 42 confirmed the key. With C_ADJ_SAMPLE an ELIGIBLE key (bc_adj_deferrable, ladder mode, not a
+# stimulus-group member, not a restored version, the paper's sample not killed) is adjudicated when
+# int(sha256(content_sha + paper_id)[:8], 16) % ADJ_SAMPLE_MOD == 0 (the same choice on resume and replay); otherwise it
+# is certified 'unanimous' (three solver answers equal to the key are on record) with 'adj_sample': 'skipped' and the
+# solver assumption texts as 'assumptions_unadjudicated'. KILL-SWITCH: a sampled adjudication of an eligible key that
+# returns anything but author_correct turns the sample off for the rest of the paper (batch_state['od3']['killed']);
+# skipped keys of an undelivered batch are then adjudicated, those of a delivered batch get the AMBER line
+# OD3_AMBER_LINE. LAW-ORG-7 amended. MCQ only (bc_adj_deferrable). C_ADJ_SAMPLE False = release 2026.12.18.
+C_ADJ_SAMPLE = True
+ADJ_SAMPLE_MOD = 3
+OD3_AMBER_LINE = ("Q{q}: key not adjudicated under the OD-3 sample; a sampled adjudication in this paper found a "
+                  "defect")
+# ── R1.4 G-02 (GAP-2026-12-09-R1.4 rev 2): a certain rewrite never waits a round for an agreed-key adjudication ──────
+# When the key is eligible (bc_adj_deferrable; under OD-3: a SAMPLED one) and the text's other open problems already force
+# a rewrite whatever the verdict (a level miss, a finding named by 2+ reviewers, or a computed finding), the rewrite is
+# asked NOW and the old text is marked 'adj_pending_parallel': the next round holds the new text's review jobs AND the
+# old text's adjudicator job. author_correct: recorded on the old version (it stays a B-2 candidate). question_defective
+# / another key / a confirmed claim: the old version is never delivered or restored (confirmed False — bc_version_clean,
+# R5b), and the verdict goes into the NEXT rewrite brief, which does not use up a rung (climb_brief 'rung_free':
+# 'adj_parallel'), so the ladder is never shorter. A B-2 / R5b decision that involves a pending version waits for its
+# verdict (action 'hold'). Never for a stimulus-group member or a restored version. C_ADJ_DEFER_TO_DELIVERED stays False.
+# C_ADJ_PARALLEL False = release 2026.12.18.
+C_ADJ_PARALLEL = True
+BC_PARALLEL_ASKS = 2               # asks of an old text's adjudicator (a no_result re-ask); then the version is unconfirmed
+
+
+def bc_od3_sampled(content_sha, paper_id):
+    """G-04 — True when the OD-3 sample adjudicates this text: int(sha256(content_sha + paper_id)[:8], 16) %
+    ADJ_SAMPLE_MOD == 0. Deterministic (resume, replay). Pure."""
+    import hashlib as _h4
+    try:
+        return int(_h4.sha256((str(content_sha or '') + str(paper_id or '')).encode('utf-8')).hexdigest()[:8], 16) \
+            % int(ADJ_SAMPLE_MOD) == 0
+    except (TypeError, ValueError):
+        return True
+
+
+def bc_od3_amber_lines(concept_map, od3):
+    """G-04 — [line]: with the paper's sample killed, one OD3_AMBER_LINE per question whose delivered key is still an
+    OD-3 skipped key (bv.key.adj_sample 'skipped'). [] otherwise. Pure; never raises."""
+    try:
+        if not (isinstance(od3, dict) and od3.get('killed')):
+            return []
+        out = []
+        for q in sorted((concept_map or {}), key=lambda x: int(x) if str(x).isdigit() else 0):
+            e = concept_map[q] if isinstance(concept_map[q], dict) else {}
+            kd = ((e.get('bv') or {}).get('key') or {}) if isinstance(e.get('bv'), dict) else {}
+            if isinstance(kd, dict) and kd.get('adj_sample') == 'skipped':
+                out.append(OD3_AMBER_LINE.format(q=q))
+        return out
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def bc_od3_outcome(bvs):
+    """G-04 — the OD-3 record of one question's CURRENT text: None (no OD-3 decision), 'skipped', 'pending' (sampled,
+    no verdict yet), 'confirmed' or 'rejected' (a sampled adjudication: anything but a clean author_correct). Pure."""
+    b = bvs if isinstance(bvs, dict) else {}
+    o = b.get('od3') if isinstance(b.get('od3'), dict) else None
+    if not o or o.get('sha') != b.get('content_sha'):
+        return None
+    if not o.get('sampled'):
+        return 'skipped'
+    a = b.get('adj') if isinstance(b.get('adj'), dict) else None
+    if a is None:
+        return 'pending'
+    ok = (a.get('verdict') == 'author_correct' and not str(a.get('single_answer') or '').lower().startswith('no')
+          and not any(isinstance(c, dict) and c.get('confirmed') for c in (a.get('claims') or [])))
+    return 'confirmed' if ok else 'rejected'
+
+
+def _bc_od3_log(bvs, sha, sampled, verdict=None):
+    """G-04 — keep one od3_log record per text of a question ({'sha', 'sampled', 'verdict'}); a verdict updates it.
+    Changes bvs in place."""
+    lg = bvs.setdefault('od3_log', [])
+    r = next((x for x in lg if isinstance(x, dict) and x.get('sha') == sha), None)
+    if r is None:
+        r = {'sha': sha, 'sampled': bool(sampled), 'verdict': None}
+        lg.append(r)
+    if verdict is not None:
+        r['verdict'] = verdict
+    return r
+
+
+def bc_od3_note_verdicts(bvs):
+    """G-04 — record the verdict of the CURRENT text's sampled adjudication in od3_log (bc_od3_outcome). Returns the
+    verdict newly recorded ('confirmed' / 'rejected') or None. Changes bvs in place; never raises."""
+    try:
+        o = bc_od3_outcome(bvs)
+        if o in ('confirmed', 'rejected'):
+            r = _bc_od3_log(bvs, bvs['od3']['sha'], True)
+            if r.get('verdict') is None:
+                r['verdict'] = o
+                return o
+    except Exception:                                   # noqa: BLE001
+        pass
+    return None
+
+
+def bc_od3_stats(items_list):
+    """G-04 / OD-5 — {'eligible', 'adjudicated', 'rejected'} over question records (bv items of every batch): one count
+    per distinct (question, text) in od3_log. Pure."""
+    seen, el, ad, rj = set(), 0, 0, 0
+    for items in items_list or []:
+        for q, b in ((items or {}).items() if isinstance(items, dict) else []):
+            for o in ((b or {}).get('od3_log') or []) if isinstance(b, dict) else []:
+                if not isinstance(o, dict) or not o.get('sha') or (str(q), o['sha']) in seen:
+                    continue
+                seen.add((str(q), o['sha']))
+                el += 1
+                if o.get('sampled') and o.get('verdict'):
+                    ad += 1
+                    rj += 1 if o.get('verdict') != 'confirmed' else 0
+    return {'eligible': el, 'adjudicated': ad, 'rejected': rj}
+
+
+def bc_od3_rejected(items_list):
+    """G-04 — True when any sampled adjudication in these question records returned anything but a clean
+    author_correct (the kill-switch condition). Pure."""
+    return any(isinstance(o, dict) and o.get('sampled') and o.get('verdict') == 'rejected'
+               for items in (items_list or []) for b in ((items or {}).values() if isinstance(items, dict) else [])
+               for o in ((b or {}).get('od3_log') or []) if isinstance(b, dict))
+
+
+def _bc_parallel_pending(bvs, sha):
+    """G-02 — True when an EARLIER text of this question still waits for its parallel adjudication. Pure."""
+    vs = bvs.get('versions') if isinstance(bvs, dict) else None
+    return any(isinstance(v, dict) and v.get('adj_pending_parallel') and v.get('content_sha') != sha
+               for v in (vs if isinstance(vs, list) else []))
+
+
+def bc_parallel_pending_shas(bvs):
+    """G-02 — [content_sha] of the versions of one question whose parallel adjudication is still to come. Pure."""
+    vs = bvs.get('versions') if isinstance(bvs, dict) else None
+    return [v.get('content_sha') for v in (vs if isinstance(vs, list) else [])
+            if isinstance(v, dict) and v.get('adj_pending_parallel')]
+
+
+def bc_parallel_verdict(bvs, version_sha, result):
+    """G-02 — apply an old text's adjudication (its result.json) to that version of the question record bvs (changed in
+    place). Returns 'none' (no such pending version), 'no_result' (unusable result), 'confirmed' or 'defect'. A defect
+    (question_defective, another key, a two-answer call, a confirmed claim) makes the version unconfirmed — never
+    delivered or restored — and queues the verdict for the next rewrite brief, which is rung-free. Never raises."""
+    try:
+        v = next((x for x in ((bvs or {}).get('versions') or []) if isinstance(x, dict)
+                  and x.get('content_sha') == version_sha and x.get('adj_pending_parallel')), None)
+        if v is None:
+            return 'none'
+        a = bc_read_adjudication(result)
+        if a is None:
+            v['adj_parallel_asks'] = _qf_int(v.get('adj_parallel_asks'), 0) + 1
+            if v['adj_parallel_asks'] >= BC_PARALLEL_ASKS:
+                bc_parallel_giveup(bvs, version_sha)
+            return 'no_result'
+        v.pop('adj_pending_parallel', None)
+        v['adjudication'] = a
+        ok = (a['verdict'] == 'author_correct' and not str(a.get('single_answer') or '').lower().startswith('no')
+              and not any(c.get('confirmed') for c in a.get('claims') or []))
+        if any(isinstance(x, dict) and x.get('sha') == version_sha and x.get('sampled') for x in bvs.get('od3_log') or []):
+            _bc_od3_log(bvs, version_sha, True, 'confirmed' if ok else 'rejected')       # G-04 kill-switch input
+        if ok:
+            v['certified_by'] = 'adjudicated'
+            v['adj_parallel'] = 'confirmed'
+            return 'confirmed'
+        v.update({'confirmed': False, 'confirmed_key': None, 'support': 0, 'adj_parallel': 'defect'})
+        bvs.setdefault('parallel_notes', []).append({'content_sha': version_sha, 'verdict': a['verdict'],
+                                                      'missing_condition': a.get('missing_condition') or '',
+                                                      'reason': a.get('reason') or ''})
+        bvs['rung_free_next'] = 'adj_parallel'
+        return 'defect'
+    except Exception:                                   # noqa: BLE001
+        return 'none'
+
+
+def bc_parallel_giveup(bvs, version_sha, why='no adjudicator result'):
+    """G-02 — a pending old text whose adjudicator returned nothing BC_PARALLEL_ASKS times, or whose question settled
+    (moot): never delivered or restored (unconfirmed), never a wait. Never raises."""
+    for v in ((bvs or {}).get('versions') or []):
+        if isinstance(v, dict) and v.get('content_sha') == version_sha and v.get('adj_pending_parallel'):
+            v.pop('adj_pending_parallel', None)
+            v.update({'confirmed': False, 'confirmed_key': None, 'support': 0, 'adj_parallel': f'unrun: {why}'})
 
 
 def bc_findings_from_checklist(solvers):
@@ -33241,8 +33996,10 @@ def bc_r5b_pick(versions, prefer_figure=False, slot=None, labels=None):
 def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', tolerance=None, results=None,
              findings=None, vision_compare=None, figure_proof=None, asked=None, allow_recount=True,
              max_asks=BC_ROLE_ASKS, rounds_left=None, figure_intrinsic=False, family_engine=False,
-             terminal=None, figure_texts=None):
+             terminal=None, figure_texts=None, od3=None):
     """ONE step of the BATCH-COMPLETE decision of ONE question — see _bc_apply_core for the whole contract.
+    R1.4: od3 {'paper_id', 'killed'} arms the OD-3 agreed-key sample (G-04, C_ADJ_SAMPLE; None = no sample, as before);
+    C_ADJ_PARALLEL (G-02) asks a certain rewrite at once with the old text's adjudication in the next round.
     R1.3 T1 (C_ADJ_DEFER_TO_DELIVERED — SHIPPED False: one _bc_apply_core call, exactly release 2026.12.14). When
     True, the step is first decided with a bc_adj_deferrable key taken as agreed; that
     decision is kept ONLY when it rewrites the text (the adjudication would be spent on a text that is replaced — the
@@ -33251,7 +34008,26 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
     kw = dict(results=results, findings=findings, vision_compare=vision_compare, figure_proof=figure_proof,
               asked=asked, allow_recount=allow_recount, max_asks=max_asks, rounds_left=rounds_left,
               figure_intrinsic=figure_intrinsic, family_engine=family_engine, terminal=terminal,
-              figure_texts=figure_texts)
+              figure_texts=figure_texts, od3=od3)
+    if C_ADJ_PARALLEL and not C_ADJ_DEFER_TO_DELIVERED:
+        # R1.4 G-02: decide first with the eligible key taken as agreed; kept ONLY when the step rewrites the text and
+        # that rewrite is certain whatever the verdict — the old text's adjudicator then runs beside the new text's review
+        tr = {}
+        r1 = _bc_apply_core(entry, target, labels, ruler, author_key, qtype, tolerance, _defer=True, _trace=tr, **kw)
+        if not tr.get('deferred'):
+            return r1
+        e0 = entry if isinstance(entry, dict) else {}
+        if isinstance(r1, dict) and r1.get('action') == 'rewrite' and tr.get('certain') \
+                and e0.get('stimulus_group_id') in (None, '') and not ((e0.get('bv') or {}).get('restored')):
+            _b1 = (r1.get('entry') or {}).get('bv') or {}
+            for _v in _b1.get('versions') or []:
+                if isinstance(_v, dict) and _v.get('content_sha') == tr.get('sha'):
+                    _v.pop('adj_deferred', None)
+                    _v.update({'adj_pending_parallel': True, 'adj_parallel_asks': 0})
+            if isinstance(_b1.get('climb_brief'), dict):
+                _b1['climb_brief'].pop('claims_pending', None)
+            return dict(r1, adj_parallel=True)
+        return _bc_apply_core(entry, target, labels, ruler, author_key, qtype, tolerance, **kw)
     if not C_ADJ_DEFER_TO_DELIVERED:
         return _bc_apply_core(entry, target, labels, ruler, author_key, qtype, tolerance, **kw)
     tr = {}
@@ -33266,7 +34042,7 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
 def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mcq', tolerance=None, results=None,
                    findings=None, vision_compare=None, figure_proof=None, asked=None, allow_recount=True,
                    max_asks=BC_ROLE_ASKS, rounds_left=None, figure_intrinsic=False, family_engine=False,
-                   terminal=None, _defer=False, _trace=None, figure_texts=None):
+                   terminal=None, _defer=False, _trace=None, figure_texts=None, od3=None):
     """ONE step of the BATCH-COMPLETE decision of ONE question (S4-7 STEP A2; GAP §6.4). Same inputs as bv_apply
     plus rounds_left (job rounds the batch may still issue), figure_intrinsic / family_engine (R10, injected by the
     I/O shell) and terminal (BC_TERMINAL). entry['bv'] keeps {'rule': 'BC1', 'rung', 'attempt' (= rung + 1, for the
@@ -33618,12 +34394,34 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
         kd = bc_key_decision(author_key, solvers, (bvs.get('adj') if isinstance(bvs.get('adj'), dict) else None), qt,
                              tolerance, asks_exhausted=solve_exhausted,
                              item_text=bc_assumption_item_text(e, figure_texts))              # R1.2 F-T1
+        if kd['state'] == 'need_adjudicator' and C_ADJ_SAMPLE and isinstance(od3, dict) and _kd_hold is None \
+                and bvs.get('adj') is None and r3_entry_mode(e) == R3_MODE_LADDER \
+                and e.get('stimulus_group_id') in (None, '') \
+                and not (bvs.get('restored') and (bvs.get('restore') or {}).get('content_sha') == sha) \
+                and not r3_claims(solvers) \
+                and bc_adj_deferrable(author_key, solvers, qt, tolerance, item_text=bc_assumption_item_text(e, figure_texts)):
+            # R1.4 G-04 (OD-3): an eligible agreed key — adjudicated on the sample, else certified unanimous with its
+            # unstated assumptions recorded. The kill-switch (od3['killed']) turns the sample off for the paper.
+            if od3.get('killed'):
+                pass
+            elif bc_od3_sampled(sha, od3.get('paper_id')):
+                bvs['od3'] = {'sha': sha, 'sampled': True}
+                _bc_od3_log(bvs, sha, True)
+            else:
+                bvs['od3'] = {'sha': sha, 'sampled': False}
+                _bc_od3_log(bvs, sha, False)
+                _asm4 = solver_assumption_check(solvers, bc_assumption_item_text(e, figure_texts)).get('decisive') or []
+                kd = {'state': 'settled', 'certified_by': 'unanimous', 'decided_key': author_key, 'two_reviewers': False,
+                      'adj_sample': 'skipped', 'assumptions_unadjudicated': [str(x)[:300] for x in _asm4][:6],
+                      'why': 'OD-3: author and three solvers agree (high confidence, single answer); the only trigger is '
+                             'an unstated assumption — not drawn by the 1-in-3 adjudication sample'}
         if kd['state'] == 'need_adjudicator' and _defer and _kd_hold is None and bvs.get('adj') is None \
                 and not (r3_claims(solvers) if r3_entry_mode(e) != R3_MODE_LEGACY else []) \
                 and bc_adj_deferrable(author_key, solvers, qt, tolerance, item_text=bc_assumption_item_text(e, figure_texts)):
             # R1.3 T1: kept only when this step rewrites the text (bc_apply); otherwise decided again without it
             if isinstance(_trace, dict):
                 _trace['deferred'] = True
+                _trace['sha'] = sha
             kd = {'state': 'settled', 'certified_by': 'unanimous', 'decided_key': author_key, 'two_reviewers': False,
                   'adj_deferred_now': True,
                   'why': 'author and three solvers agree; adjudication deferred to the delivered text (R1.3 T1): '
@@ -33729,6 +34527,11 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
                                f"below the {tgt} line (it needs {ld_pool_need(_plv['n'])}) — measured {m}, slot {tgt}")
         else:
             brief_parts.append(f'LEVEL: majority {m} != slot {tgt}' if m != tgt else 'LEVEL: band recipe check did not pass at the slot band')
+    if isinstance(_trace, dict):
+        # R1.4 G-02: a rewrite is CERTAIN whatever the verdict when the text also misses its level or carries a finding
+        # named by 2+ reviewers or computed (the deferred key itself is no problem here)
+        _trace['problems'] = list(problems)
+        _trace['certain'] = bool({'level', 'finding'} & set(problems))
     # the version this text represents (R5b candidates)
     _vrec = bc_version_record(rung, sha, e, author_key, kd if not key_open else None, solvers,
                               bvs.get('adj'), not fig_bad, qt, tolerance, g, bvs['packets'], bvs['meta'],
@@ -33787,6 +34590,10 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
     if problems and set(problems) <= {'level', 'repeat'} and tgt is not None and m in labs \
             and e.get('stimulus_group_id') in (None, ''):
         _st2 = bc_next_rung(rung, problems, left, figure_intrinsic, family_engine, settle_rung=_sr1)
+        if _st2.get('next') is None and not _st2.get('terminal') and _st2.get('settle_level') \
+                and _bc_parallel_pending(bvs, sha):
+            return _bc_hold(e, bvs, 'R1.4 G-02: the best-version (B-2) choice waits for an earlier text\'s adjudication '
+                                    '(running in this round)')
         if _st2.get('next') is None and not _st2.get('terminal') and _st2.get('settle_level'):
             _vers2 = [v for v in (bvs.get('versions') or []) if isinstance(v, dict)]
             _pf2 = any(v.get('has_figure') or (v.get('entry') or {}).get('figure_files')
@@ -33825,8 +34632,26 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
     if hard or (problems and not (set(problems) <= {'level', 'repeat'} and rung >= _sr1)):
         step = bc_next_rung(rung, problems, left, figure_intrinsic, family_engine, settle_rung=_sr1)
         if step['next'] is not None:
-            return _bc_climb(e, bvs, rung, problems, brief_parts, kd, step, qt, tgt, left, figure_intrinsic,
-                             family_engine, sha, author_key, tolerance, term, labs, ruler)
+            _rf = bvs.get('rung_free_next') if C_ADJ_PARALLEL else None
+            if C_ADJ_PARALLEL and bvs.get('parallel_notes'):
+                # R1.4 G-02: an earlier text's parallel adjudication found it defective — its verdict reaches this brief
+                brief_parts = list(brief_parts) + [
+                    f"ADJUDICATOR (earlier text): {x.get('verdict')} — {str(x.get('reason') or '')[:300]}"
+                    + (f"; missing condition: {x['missing_condition']}" if x.get('missing_condition') else '')
+                    for x in bvs['parallel_notes'] if isinstance(x, dict)]
+            _cl = _bc_climb(e, bvs, rung, problems, brief_parts, kd, step, qt, tgt, left, figure_intrinsic,
+                            family_engine, sha, author_key, tolerance, term, labs, ruler)
+            if _rf and isinstance(_cl, dict) and _cl.get('action') == 'rewrite':
+                bvs['rung'], bvs['attempt'] = rung, rung + 1          # R1.4 G-02: this rewrite uses up no rung
+                if isinstance(bvs.get('climb_brief'), dict):
+                    bvs['climb_brief']['rung_free'] = _rf
+                bvs.pop('rung_free_next', None)
+                bvs.pop('parallel_notes', None)
+                e['bv'] = bvs
+                _cl['entry'] = e
+            elif isinstance(_cl, dict) and _cl.get('action') == 'rewrite':
+                bvs.pop('parallel_notes', None)
+            return _cl
         if step['terminal']:
             if 'R10' in str(step.get('why')):
                 bvs['r10_skip'] = True
@@ -34074,8 +34899,21 @@ def _bc_key_votes(bvs, author_key, decided, sha):
             'why': str(kd.get('why') or '')[:300]}
 
 
+def _bc_hold(e, bvs, why):
+    """R1.4 G-02 — this text's decision waits for an earlier text's parallel adjudication of the SAME round: the
+    results ingested now are kept (state 'hold', not a decided state), no role is asked for this text, the next step
+    decides it again. Bounded: the earlier text gets a verdict or is made unconfirmed (bc_parallel_verdict /
+    bc_parallel_giveup). Pure."""
+    bvs['state'] = 'hold'
+    e['bv'] = bvs
+    return {'entry': e, 'action': 'hold', 'roles': [], 'band': None, 'why': why}
+
+
 def _bc_terminal(e, bvs, sha, author_key, qt, tolerance, term, labs, ruler, tgt, why, fig_bad):
-    """R5b, then BC_TERMINAL (R9): the batch always ends."""
+    """R5b, then BC_TERMINAL (R9): the batch always ends. R1.4 G-02: an R5b choice waits (action 'hold') while an
+    earlier text's parallel adjudication is still to come."""
+    if C_ADJ_PARALLEL and _bc_parallel_pending(bvs, sha):
+        return _bc_hold(e, bvs, f"R1.4 G-02: R5b waits for an earlier text's adjudication (running in this round) — {why}")
     _vers = [v for v in (bvs.get('versions') or []) if isinstance(v, dict)]
     _pf = any(v.get('has_figure') or (v.get('entry') or {}).get('figure_files') or (v.get('entry') or {}).get('figure_dicts')
               for v in _vers)                        # F2: a figure slot prefers a qualifying figure version
@@ -34229,6 +35067,9 @@ def bc_review_record(entry, item_hash, round_no=None):
            'solvers': [s.get('answer') for s in sv],
            'adjudicator': {'verdict': adj.get('verdict'), 'confidence': adj.get('confidence')} if adj else None,
            'amber': list(bvs.get('amber') or []), 'content_sha': bvs.get('content_sha')}
+    if kd.get('adj_sample') == 'skipped':                # R1.4 G-04 (OD-3): the skipped key says so in its record
+        rec['adj_sample'] = 'skipped'
+        rec['assumptions_unadjudicated'] = list(kd.get('assumptions_unadjudicated') or [])
     if kd.get('certified_by') in ('adjudicated', 'rekey', 'disclosed'):
         # the adjudicator decided the key: a solver's 'low' or 'contested' on the disputed text is the dispute itself
         # release 2026.12.08: kept only on an R5b / terminal ('disclosed') key — an adjudicated / re-keyed key that is
@@ -39243,14 +40084,78 @@ def _rpar_label_pos(core):
     return out
 
 
+# ── R1.4 G-10 (GAP-2026-12-09-R1.4 rev 2): render parity and text options printed several to a line ───────────────
+# R1.3.3 sent text-option questions back 14 times (P3 on Q2, Q4, Q8, Q12, Q14) though every leftover token was an option
+# label or option text of the record. The stored send-backs show the trigger: the options were printed two to a line
+# ('1. 2-(trifluoroacetyl)azulene <tab> 2. 4-(trifluoroacetyl)azulene'), and rpar_segments reads one option per
+# paragraph, so no option run was found and the option text fell into the stem as 'unreviewed'. With C_RPAR_TEXTOPT:
+# (1) a paragraph that STARTS with an option label and holds further labels of the same family is read as one option
+# per label (opt_start stays the index of the ORIGINAL paragraph, so a caller that edits paragraphs is unchanged);
+# (2) when no option run is found all the same, the record's option labels and option tokens are subtracted from the
+# stem leftovers before counting (one occurrence per record token) — a leftover that then remains is P3 as before; when
+# the leftovers fell within the limit only because of (2), the INFO code P5 is reported ('options not segmented;
+# matched from record'), which never blocks. A missing option still fails P1. C_RPAR_TEXTOPT False = release 2026.12.18.
+C_RPAR_TEXTOPT = True
+_RPAR_INLINE_LABEL_RE = re.compile(r'(?:(?<=\s)|^)\(?\s*([0-9]{1,2}|[A-Za-z]|[ivxIVX]{1,4})\s*\)?\s*[.)](?=\s)')
+RPAR_P5_INFO = "G-RENDER-PARITY P5 (INFO): options not segmented; matched from record"
+
+
+def _rpar_split_inline(ps):
+    """G-10 — ([(text, original index)], changed): every paragraph that starts with an option label and carries more
+    labels of the SAME family that continue the count (1. x 2. y / (a) x (b) y) split at those labels. Pure."""
+    out, changed = [], False
+    for i, t in enumerate(ps):
+        if not i or not t or not A3_OPT_RE.match(t):
+            out.append((t, i))
+            continue
+        ms = list(_RPAR_INLINE_LABEL_RE.finditer(t))
+        cuts = [ms[0]] if ms and ms[0].start() == len(t) - len(t.lstrip()) else []
+        if cuts:
+            fam = next((f for f in ('digit', 'letter', 'roman') if _rpar_label_pos(cuts[0].group(1)).get(f)), None)
+            nxt = (_rpar_label_pos(cuts[0].group(1)).get(fam) or 0) + 1 if fam else None
+            for m in ms[1:]:
+                if fam and _rpar_label_pos(m.group(1)).get(fam) == nxt:
+                    cuts.append(m)
+                    nxt += 1
+        if len(cuts) < 2:
+            out.append((t, i))
+            continue
+        changed = True
+        for a, b in zip(cuts, cuts[1:] + [None]):
+            out.append((t[a.start():(b.start() if b else len(t))].strip(), i))
+    return out, changed
+
+
 def rpar_segments(paras, n_options=None, drawn=False):
     """{'stem': [readings], 'options': [readings], 'opt_start': int|None} of ONE block's paragraph readings (document
     order, 'Q.n' label removed from the first). The options are the LAST run of paragraphs whose labels count 1..n in
     ONE family (digits, letters or roman), blank paragraphs between them ignored — so a correctly printed statement line
     '(A) …' is never read as an option (CD-2). n_options None + drawn: the trailing label-only paragraphs. n_options 0:
-    no options (NAT). Pure."""
+    no options (NAT). R1.4 G-10 (C_RPAR_TEXTOPT): when no run is found and some paragraph prints several labelled
+    options on one line, those options are read one per label (_rpar_split_inline); opt_start is then the index of the
+    original paragraph that holds the first option. Pure."""
+    r = _rpar_segments_core(paras, n_options, drawn)
+    if r['opt_start'] is not None or not C_RPAR_TEXTOPT or drawn or not (isinstance(n_options, int) and n_options > 0):
+        return r
+    try:
+        ps = [a3_canon(x) if isinstance(x, str) else '' for x in (paras or [])] if isinstance(paras, (list, tuple)) else []
+        if ps:
+            ps[0] = A3_QLABEL_RE.sub('', ps[0], count=1)
+        sp, changed = _rpar_split_inline(ps)
+        if not changed:
+            return r
+        r2 = _rpar_segments_core([t for t, _ in sp], n_options, drawn, label_removed=True)
+        if r2['opt_start'] is None:
+            return r
+        return dict(r2, opt_start=sp[r2['opt_start']][1], split=True)
+    except Exception:                                   # noqa: BLE001 — the 2026.12.18 reading stands
+        return r
+
+
+def _rpar_segments_core(paras, n_options=None, drawn=False, label_removed=False):
+    """rpar_segments of release 2026.12.18 (label_removed: the first reading's 'Q.n' label is already removed). Pure."""
     ps = [a3_canon(x) if isinstance(x, str) else '' for x in (paras or [])] if isinstance(paras, (list, tuple)) else []
-    if ps:
+    if ps and not label_removed:
         ps[0] = A3_QLABEL_RE.sub('', ps[0], count=1)
     idx = [(i, A3_OPT_RE.match(t)) for i, t in enumerate(ps) if i and t]
     lab = [(i, m) for i, m in idx if m]
@@ -39498,6 +40403,17 @@ def render_parity_detail(entry, reading, reader=None, figure_labels=None, labels
             if isinstance(pl, list):
                 extra = extra - _C(a3_tokens(' '.join(str(x) for x in pl)))
             n_extra = sum(extra.values())
+            if C_RPAR_TEXTOPT and seg['opt_start'] is None and u['options'] and n_extra > RPAR_EXTRA_TOKENS_MAX:
+                # R1.4 G-10 step 2: no option run was found — the record's option labels and option tokens are taken
+                # off the stem leftovers (one occurrence per record token) before counting
+                _ot = _C(a3_tokens(' '.join(str(x) for x in u['options'])))
+                for _j in range(1, len(u['options']) + 1):
+                    _ot.update(a3_tokens(f'({_j})') + a3_tokens(f'{_j}.'))
+                extra2 = extra - _ot
+                if sum(extra2.values()) <= RPAR_EXTRA_TOKENS_MAX:
+                    out.setdefault('info', []).append(RPAR_P5_INFO)
+                    out.setdefault('info_codes', []).append('P5')
+                    n_extra = sum(extra2.values())
             if n_extra > RPAR_EXTRA_TOKENS_MAX:
                 ex = ' '.join(t for t in stem_tok + cell_tok if extra.get(t))
                 _f('P3', f"the printed block carries text no reviewer saw: '{ex[:60]}'")
@@ -40452,16 +41368,81 @@ def r1b_solver_doubt(s):
     return out
 
 
+# R1.4 G-11 (GAP-2026-12-09-R1.4 rev 2): the R1.3.3 footer printed "UNCODED" for open findings that came from the
+# author-side pre-check ('PRECHECK (top band): …', bv_precheck) and never showed a blocking code that ONE reviewer raised
+# and that was then resolved. With C_FOOTER_CODES: a pre-check finding carries the code PRECHECK and a full-check one
+# CHECK; every blocking code one reviewer alone raised on the delivered text, not left open, is named in ONE paper-level
+# INFO line ('INFO single-reviewer codes resolved: Qn CODE (resolution); …'). C_FOOTER_CODES False = release 2026.12.18.
+C_FOOTER_CODES = True
+SRC_INFO_PREFIX = 'INFO single-reviewer codes resolved: '
+
+
 def bc_open_findings(bvs):
     """K3 — [{'code', 'text'}] for every bv['finding_open'] string: code = its leading D-/G- code, else 'UNCODED'.
-    [] when there is none. Pure."""
+    R1.4 G-11 (C_FOOTER_CODES): a text starting 'PRECHECK' -> 'PRECHECK', 'CHECK' -> 'CHECK'. [] when there is none.
+    Pure."""
     b = bvs if isinstance(bvs, dict) else {}
     out = []
     for x in (b.get('finding_open') or []) if isinstance(b.get('finding_open'), list) else []:
         t = str(x)[:200]
         m = _r3_re.match(r'^([DG]-[A-Z0-9][A-Z0-9-]*)', t)
-        out.append({'code': m.group(1) if m else 'UNCODED', 'text': t})
+        if m:
+            c = m.group(1)
+        elif C_FOOTER_CODES and _r3_re.match(r'^PRECHECK\b', t):
+            c = 'PRECHECK'
+        elif C_FOOTER_CODES and _r3_re.match(r'^CHECK\b', t):
+            c = 'CHECK'
+        else:
+            c = 'UNCODED'
+        out.append({'code': c, 'text': t})
     return out
+
+
+def bc_single_reviewer_codes(bvs):
+    """G-11 — [[code, resolution]] for the delivered text of one question: every BLOCKING reviewer defect code (the
+    reviewer's severity, else R3_DEFECT_CODES) that exactly ONE reviewer named and that is not among the open findings;
+    resolution 'adjudicator: not confirmed' (a rejected claim), 'adjudicator: confirmed, rewritten' cannot occur on a
+    delivered text, else 'one reviewer only, quorum 2'. [] when off or none. Pure; never raises."""
+    try:
+        if not C_FOOTER_CODES:
+            return []
+        b = bvs if isinstance(bvs, dict) else {}
+        sv = b.get('solvers') if isinstance(b.get('solvers'), dict) else {}
+        by = {}
+        for role, rec in sv.items():
+            for d in (rec.get('defects') or []) if isinstance(rec, dict) and isinstance(rec.get('defects'), list) else []:
+                if not isinstance(d, dict):
+                    continue
+                c = str(d.get('code') or '').strip().upper()
+                sev = str(d.get('severity') or R3_DEFECT_CODES.get(c) or '').strip().lower()
+                if c and sev == 'blocking':
+                    by.setdefault(c, set()).add(str(role))
+        openc = {f['code'] for f in bc_open_findings(b)}
+        cl = b.get('claims') if isinstance(b.get('claims'), dict) else {}
+        rej = {str(x.get('code') if isinstance(x, dict) else x).strip().upper() for x in (cl.get('rejected') or [])}
+        out = []
+        for c in sorted(by):
+            if len(by[c]) != 1 or c in openc:
+                continue
+            out.append([c, 'adjudicator: not confirmed' if c in rej else 'one reviewer only, quorum 2'])
+        return out
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def bc_single_reviewer_line(src_footer):
+    """G-11 — THE one INFO line over every question's bc_single_reviewer_codes ({q: [[code, resolution]]}), or None.
+    Pure."""
+    try:
+        if not C_FOOTER_CODES or not isinstance(src_footer, dict):
+            return None
+        parts = []
+        for q in sorted(src_footer, key=lambda x: int(x) if str(x).isdigit() else 0):
+            for c, r in (src_footer.get(q) or []):
+                parts.append(f"Q{q} {c} ({r})")
+        return SRC_INFO_PREFIX + '; '.join(parts) if parts else None
+    except Exception:                                   # noqa: BLE001
+        return None
 
 
 def r1b_finding_codes(open_findings):
