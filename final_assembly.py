@@ -18,6 +18,13 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.40.0 — release 2026.12.20 R1.5a (GAP-2026-12-10 R1.5 rev 2, stage R1.5a). G-04: NEW C_PARITY_UNMEASURED — paper_parity_gate
+      counts an organic item with no decisions_author (absent / empty) as unmeasured (chain_status / chain_measured /
+      chain_unmeasured); fewer than half measured -> chain share UNMEASURED, never a FAIL. G-07: NEW C_STRETCH_REPORT,
+      difficulty_stretch, difficulty_stretch_footer — disclosure of the applied top band against the exam's measured
+      and harder mix (no schedule change). v1.39.0 skipped (withdrawn release 2026.12.19). No new stop; no decision
+      changes.
+
     v1.38.0 — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2). T-2: NEW C_COUNT_RULES_IF_COUNTED,
       bv_trim_counting_rules — a reviewer packet carries counting_rules only when one of its items has task 'count'. T-3
       (OD-10): the rank text table (bc.C_RANK_TEXT_TABLE) is ON. T-8 (measurement only): NEW C_FIG_READ_LOG,
@@ -1503,6 +1510,11 @@ def outputs_to_clear(staged, *, docx_name, reg_name):
 # ══════════════════════════════════════════════════════════════════════════
 # S13-7 — predelivery_checklist()
 # ══════════════════════════════════════════════════════════════════════════
+# R1.5 G-04 (GAP-2026-12-10 R1.5 rev 2): an absent or empty decisions_author is UNMEASURED, never "0 decisions".
+# False = release 2026.12.18 (absence counted as zero; a paper with no tags FAILs the chain-share floor).
+C_PARITY_UNMEASURED = True
+
+
 def paper_parity_gate(concept_map, format_floors=None, convention_floors=None, chain_share_floor=None):
     """v1.16 — LAW-ORG-11 PARITY-FLOORS at assembly (G-04 / G-05 / G-06): {'status': 'PASS'|'FAIL', 'formats',
     'conventions', 'chain_share', 'short': [...]} over the paper's ORGANIC items: every ask-format floor and
@@ -1512,14 +1524,38 @@ def paper_parity_gate(concept_map, format_floors=None, convention_floors=None, c
     org = [i for i in items if i.get('organic') is True]
     fm = bc.parity_floor_check(org, format_floors or {}, key='ask_format')
     cv = bc.parity_floor_check(org, convention_floors or {}, key='representations')
-    n2 = sum(1 for i in org if len([d for d in (i.get('decisions_author') or []) if d in bc.DECISION_TAGS]) >= 2)
-    share = (n2 / len(org)) if org else 1.0
     short = [f'ask format {k}: {v} short' for k, v in fm['short'].items()] + \
             [f'convention {k}: {v} short' for k, v in cv['short'].items()]
-    if isinstance(chain_share_floor, (int, float)) and share + 1e-9 < chain_share_floor:
-        short.append(f'items with >= 2 decisions {share:.0%} < past share {chain_share_floor:.0%}')
+    if not C_PARITY_UNMEASURED:
+        n2 = sum(1 for i in org if len([d for d in (i.get('decisions_author') or []) if d in bc.DECISION_TAGS]) >= 2)
+        share = (n2 / len(org)) if org else 1.0
+        if isinstance(chain_share_floor, (int, float)) and share + 1e-9 < chain_share_floor:
+            short.append(f'items with >= 2 decisions {share:.0%} < past share {chain_share_floor:.0%}')
+        return {'status': 'FAIL' if short else 'PASS', 'formats': fm, 'conventions': cv,
+                'chain_share': round(share, 4), 'short': short}
+    # R1.5 G-04 (C_PARITY_UNMEASURED): an item whose decisions_author is ABSENT (missing, not a list, or an empty list)
+    # is UNMEASURED, never "0 decisions". An item that carries tags is MEASURED exactly as 2026.12.18 counts it (only
+    # DECISION_TAGS values count; tags outside that set count as no decision). The share is taken over measured items;
+    # with fewer than half of the organic items measured the chain-share floor is not judged (chain_status UNMEASURED,
+    # AMBER) — missing data never FAILs. Every item tagged -> identical to 2026.12.18.
+    def _given(i):
+        v = i.get('decisions_author')
+        return isinstance(v, list) and len(v) > 0
+    meas = [i for i in org if _given(i)]
+    unmeasured = len(org) - len(meas)
+    n2 = sum(1 for i in meas if len([d for d in i['decisions_author'] if d in bc.DECISION_TAGS]) >= 2)
+    share = (n2 / len(meas)) if meas else 1.0
+    chain_status = 'MEASURED'
+    if org and len(meas) * 2 < len(org):
+        chain_status = 'UNMEASURED'
+    elif isinstance(chain_share_floor, (int, float)) and share + 1e-9 < chain_share_floor:
+        # every item measured -> the 2026.12.18 wording, byte for byte; some unmeasured -> the counts are named
+        short.append(f'items with >= 2 decisions {share:.0%} < past share {chain_share_floor:.0%}' if not unmeasured
+                     else f'items with >= 2 decisions {share:.0%} of {len(meas)} measured ({unmeasured} unmeasured) '
+                          f'< past share {chain_share_floor:.0%}')
     return {'status': 'FAIL' if short else 'PASS', 'formats': fm, 'conventions': cv,
-            'chain_share': round(share, 4), 'short': short}
+            'chain_share': round(share, 4), 'short': short, 'chain_status': chain_status,
+            'chain_measured': len(meas), 'chain_unmeasured': unmeasured}
 
 
 def bc_reprove_stored_figures(concept_map, vision_compare=None):
@@ -2055,6 +2091,76 @@ def fa_release():
         return v if re.fullmatch(r'\d{4}\.\d{2}\.\d{2}(\.\d+)?', v) else bc.OP_RELEASE
     except Exception:                                   # noqa: BLE001
         return bc.OP_RELEASE
+
+
+# R1.5 G-07 (GAP-2026-12-10 R1.5 rev 2): disclose, at S3 and in the footer, how far the applied schedule's top band
+# exceeds the exam's own measured mix. Disclosure only: no schedule, slot or climb changes. False = 2026.12.18 (silent).
+C_STRETCH_REPORT = True
+
+
+def difficulty_stretch(blueprint):
+    """R1.5 G-07 — the paper's difficulty stretch, read from the blueprint's difficulty_source (written by Blueprint /
+    ScopedBlueprint): {'status': 'measured', 'top': <top label>, 'sections': {sec: {'applied', 'measured', 'harder'}},
+    'hard_supply': {...} | None, 'lines': [AMBER line per section whose applied top-band % exceeds its harder view]};
+    {'status': 'unmeasured'} without a usable difficulty_source; None with C_STRETCH_REPORT off. Pure; never raises."""
+    if not C_STRETCH_REPORT:
+        return None
+    try:
+        bp = blueprint if isinstance(blueprint, dict) else {}
+        ds = bp.get('difficulty_source')
+        if not isinstance(ds, dict):
+            return {'status': 'unmeasured'}
+        labels = [str(x) for x in (bp.get('difficulty_labels') or ds.get('labels') or []) if x] or ['Easy', 'Medium', 'Hard']
+        top = labels[-1]
+
+        def _pct(d, sec, single):
+            v = d.get(sec) if isinstance(d, dict) else None
+            if not isinstance(v, dict) and single:
+                v = single
+            v = v.get(top) if isinstance(v, dict) else None
+            return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+        chosen = ds.get('chosen_by_section') if isinstance(ds.get('chosen_by_section'), dict) else {}
+        if not chosen and isinstance(ds.get('applied_pct'), dict):
+            chosen = {'paper': ds['applied_pct']}
+        one = len(chosen) == 1
+        meas_1 = ds.get('measured_pct') if one and isinstance(ds.get('measured_pct'), dict) else None
+        secs, lines = {}, []
+        hs = bp.get('hard_supply') if isinstance(bp.get('hard_supply'), dict) else None
+        for sec in sorted(chosen):
+            a = _pct(chosen, sec, None)
+            m = _pct(ds.get('recommended_by_section'), sec, meas_1)
+            h = _pct(ds.get('harder_by_section'), sec, None)
+            if a is None or m is None:
+                continue
+            secs[sec] = {'applied': a, 'measured': m, 'harder': h}
+            if a > (h if h is not None else m):
+                sup = ''
+                if hs and isinstance(hs.get('n_hard_content_full'), int):
+                    sup = (f", {hs['n_hard_content_full']} content-full {top} past questions in scope"
+                           + (f" (pool {hs['n_pool']})" if isinstance(hs.get('n_pool'), int) else ''))
+                lines.append(f"STRETCH {sec}: {top} requested {a:g} % vs exam {m:g} %"
+                             + (f" (harder view {h:g} %)" if h is not None else '') + sup
+                             + f" — expect level climbs and a {top} shortfall")
+        if not secs:
+            return {'status': 'unmeasured'}
+        return {'status': 'measured', 'top': top, 'sections': secs, 'hard_supply': hs, 'lines': lines}
+    except Exception:                                   # noqa: BLE001 — disclosure only, never a stop
+        return {'status': 'unmeasured'}
+
+
+def difficulty_stretch_footer(stretch):
+    """R1.5 G-07 — the footer INFO lines of a frozen batch_state['difficulty_stretch'] (one per measured section).
+    [] when unmeasured / absent. Pure; never raises."""
+    try:
+        st = stretch if isinstance(stretch, dict) else {}
+        if st.get('status') != 'measured':
+            return []
+        top = st.get('top') or 'Hard'
+        return [f"Difficulty stretch {sec}: {top} requested {v['applied']:g} % vs exam {v['measured']:g} %"
+                + (f" (harder view {v['harder']:g} %)" if isinstance(v.get('harder'), (int, float)) else '')
+                for sec, v in sorted((st.get('sections') or {}).items()) if isinstance(v, dict)]
+    except Exception:                                   # noqa: BLE001
+        return []
 
 
 def bv_difficulty_mode(batch_state, ladder=None):
@@ -7039,6 +7145,60 @@ def self_test():
     check('v116_parity_gate_names_shortfalls', _pg['status'] == 'FAIL' and _pg['chain_share'] == 0.5
           and any('statement_combination' in x for x in _pg['short']) and any('decisions' in x for x in _pg['short'])
           and paper_parity_gate(_cmp, {'two_part': 1}, {'chair_conformation': 1}, 0.5)['status'] == 'PASS')
+    # R1.5 G-04: missing tags are UNMEASURED (no FAIL); a measured shortfall still FAILs; switch off = 2026.12.18
+    global C_PARITY_UNMEASURED
+    _cm_nt = {str(k): {'organic': True, 'ask_format': 'two_part'} for k in range(1, 11)}
+    _cm_half = {str(k): dict({'organic': True, 'ask_format': 'two_part'},
+                             **({'decisions_author': ['regioselectivity']} if k <= 6 else {})) for k in range(1, 11)}
+    _pu = paper_parity_gate(_cm_nt, {}, {}, 0.48)
+    _ph = paper_parity_gate(_cm_half, {}, {}, 0.48)
+    C_PARITY_UNMEASURED = False
+    try:
+        _po = paper_parity_gate(_cm_nt, {}, {}, 0.48)
+    finally:
+        C_PARITY_UNMEASURED = True
+    check('r15_g04_missing_tags_unmeasured_not_fail',
+          _pu['status'] == 'PASS' and _pu['chain_status'] == 'UNMEASURED' and _pu['chain_unmeasured'] == 10
+          and _ph['status'] == 'FAIL' and _ph['chain_status'] == 'MEASURED' and _ph['chain_measured'] == 6
+          and '6 measured (4 unmeasured)' in _ph['short'][0]
+          and _po['status'] == 'FAIL' and 'chain_status' not in _po)
+    # R1.5 G-04: tags outside DECISION_TAGS are MEASURED as no decision (2026.12.18 rule); every item tagged ->
+    # byte-identical to switch off
+    _cm_junk = {str(k): {'organic': True, 'decisions_author': (['concept_chain'] if k <= 5 else
+                                                               ['regioselectivity', 'chemoselectivity'])} for k in range(1, 11)}
+    _pj = paper_parity_gate(_cm_junk, {}, {}, 0.66)
+    C_PARITY_UNMEASURED = False
+    try:
+        _pj_off = paper_parity_gate(_cm_junk, {}, {}, 0.66)
+    finally:
+        C_PARITY_UNMEASURED = True
+    check('r15_g04_tagged_items_counted_as_before',
+          _pj['chain_status'] == 'MEASURED' and _pj['chain_measured'] == 10 and _pj['chain_share'] == 0.5
+          and _pj['status'] == 'FAIL' and {k: _pj[k] for k in _pj_off} == _pj_off)
+    # R1.5 G-07: the R-A blueprint discloses the stretch; no difficulty_source -> unmeasured; switch off -> None
+    global C_STRETCH_REPORT
+    _bp_ra = {'difficulty_labels': ['Easy', 'Medium', 'Hard'], 'hard_supply': {'n_hard_content_full': 15, 'n_pool': 58},
+              'difficulty_source': {'chosen_by_section': {'Organic Chemistry': {'Easy': 0, 'Medium': 20, 'Hard': 80}},
+                                    'recommended_by_section': {'Organic Chemistry': {'Easy': 3, 'Medium': 70, 'Hard': 27}},
+                                    'harder_by_section': {'Organic Chemistry': {'Easy': 2, 'Medium': 50, 'Hard': 48}}}}
+    _st_ra = difficulty_stretch(_bp_ra)
+    _bp_ok = {'difficulty_source': {'chosen_by_section': {'Q': {'Easy': 30, 'Medium': 50, 'Hard': 20}},
+                                    'recommended_by_section': {'Q': {'Easy': 30, 'Medium': 50, 'Hard': 20}},
+                                    'harder_by_section': {'Q': {'Easy': 20, 'Medium': 50, 'Hard': 30}}}}
+    C_STRETCH_REPORT = False
+    try:
+        _st_off = difficulty_stretch(_bp_ra)
+    finally:
+        C_STRETCH_REPORT = True
+    check('r15_g07_stretch_disclosed_only_above_harder_view',
+          _st_ra['status'] == 'measured' and _st_ra['lines'] == [
+              'STRETCH Organic Chemistry: Hard requested 80 % vs exam 27 % (harder view 48 %), 15 content-full Hard '
+              'past questions in scope (pool 58) — expect level climbs and a Hard shortfall']
+          and difficulty_stretch(_bp_ok)['lines'] == [] and difficulty_stretch({}) == {'status': 'unmeasured'}
+          and difficulty_stretch(None) == {'status': 'unmeasured'} and _st_off is None
+          and difficulty_stretch_footer(_st_ra) == ['Difficulty stretch Organic Chemistry: Hard requested 80 % vs exam '
+                                                    '27 % (harder view 48 %)']
+          and difficulty_stretch_footer({'status': 'unmeasured'}) == [] and difficulty_stretch_footer(None) == [])
     _fp = paper_figure_proof_gate(_cmp)
     check('v116_figure_proof_gate', _fp['status'] == 'FAIL' and _fp['missing'] == {'2': ['vision_ok']}
           and paper_figure_proof_gate({})['status'] == 'PASS')

@@ -37,10 +37,10 @@
     },
     "Framework_MockTestCreate.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
-      "lines": 15883,
-      "sha256": "e84b613b450515f195c3f2834371524c4ca870083b6c7fdf547a09103ff87989",
-      "size_bytes": 1124206,
-      "version_header": "# Framework_MockTestCreate v8.22"
+      "lines": 15896,
+      "sha256": "8a62b121102d8e7387c5dd8aaa88f57c9558177ad14f1dc7a548fcd034a921b7",
+      "size_bytes": 1125315,
+      "version_header": "# Framework_MockTestCreate v8.24"
     },
     "Framework_MockTestExplain.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
@@ -50,11 +50,11 @@
       "version_header": "# Framework_MockTestExplain v1.57.1"
     },
     "Framework_MockTestOrchestrate.md": {
-      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.22.0",
-      "lines": 665,
-      "sha256": "e23c7e48b6a8a72e40d313322b20133af40849cc56be148f46acb5f79e2625bf",
-      "size_bytes": 58290,
-      "version_header": "# Framework_MockTestOrchestrate v1.22.0"
+      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.24.0",
+      "lines": 667,
+      "sha256": "86ee919f4179fdfd6c05da3c2c357b3c2adcb1775e9568eac837c07651877045",
+      "size_bytes": 58630,
+      "version_header": "# Framework_MockTestOrchestrate v1.24.0"
     },
     "Framework_NotesAudit.md": {
       "end_sentinel": "# END OF Framework_NotesAudit v3.9.0",
@@ -317,9 +317,9 @@
     },
     "final_assembly.py": {
       "end_sentinel": "    print(\"final_assembly.py — Step 7 Final Assembly engine. Run with --self-test.\")",
-      "lines": 8236,
-      "sha256": "3e34775c4b2b9a443e47b4150152a1e01ad922b7daf11ab463c9020e9506e0c7",
-      "size_bytes": 572108,
+      "lines": 8396,
+      "sha256": "21e224cbade1f32ddd95ae6b6aafaaa9a5ab49c42bee978d04b5c20b8c1367df",
+      "size_bytes": 582663,
       "version_header": "\"\"\""
     },
     "frequency_xlsx.py": {

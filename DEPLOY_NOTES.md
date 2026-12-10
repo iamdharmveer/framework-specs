@@ -1,49 +1,42 @@
-# DEPLOY NOTES — release 2026.12.18 (R1.3.3), over release 2026.12.17
-Deploy ONLY over release 2026.12.17 (`cat VERSION` -> 2026.12.17). Upload EVERY file below in ONE commit, flat (the
-workflow file goes to .github/workflows/); push main, then main:production. A partial upload fails bootstrap for every
-exam. VERSION becomes 2026.12.18.
+# DEPLOY NOTES — release 2026.12.20 (R1.5a), over release 2026.12.18
+Deploy ONLY over release 2026.12.18 (`cat VERSION` -> 2026.12.18, commit cf575af). Upload EVERY file below in ONE
+commit, flat; push main, then main:production. A partial upload fails bootstrap for every exam. VERSION becomes
+2026.12.20.
 
-Scope: fewer tokens per Step 7 run with the same questions. No new deliverable, hard stop, unbounded loop, review round
-or job type; no change to a gate's rule, the key rule, quorum, BV_MAX_ROUNDS, the rewrite ladder, difficulty
-measurement, rendering, LEAN_AGENT_DEFS (no plugin rebuild) or STEP_CONTRACTS.json. Every engine change sits behind a
-named C_* constant; False restores 2026.12.17. A paper in progress resumes unchanged.
+Scope: stage 1 of GAP-2026-12-10 R1.5 rev 2 — the fixes that change no question decision. No new deliverable, hard
+stop, unbounded loop, review round or job type; no change to a gate's rule, the key rule, quorum, BV_MAX_ROUNDS, the
+rewrite ladder, difficulty measurement, rendering, LEAN_AGENT_DEFS (no plugin rebuild) or STEP_CONTRACTS.json. Every
+engine change sits behind a named C_* constant; False restores 2026.12.18. A paper in progress resumes unchanged.
 
 WHAT IT DOES (every exam):
-- A fresh worker is refused when the room line said REUSE / STANDBY (the R1.3.1 05:15 extra worker).
-- Reviewer packets: counting rules only where something is counted; repeated ranking texts sent once (lossless).
-- The worker's read leaves out reference text it can print on demand (gate checklist list, gate catalogue, glossary)
-  and, on a resume, the session-start sections the engine already ran. Every writing rule is still served.
-- The auditor writes the 65-item Layer-1 gate checklist itself (--layer1-report); the worker adds two judgment lines.
-- Two history passages moved to SPEC_HISTORY.md, proven by the new rule ledger (0 rules lost).
-- Figure re-reads are counted (measurement only — nothing is reused).
+- Start of run: one AMBER STRETCH line per section when the requested Hard share is above the exam's harder view
+  (for example CSIR Organic Chemistry 01: 80 % vs 27 %, harder 48 %). The footer repeats it. Nothing else changes.
+- Organic parity: a missing author decision tag is counted as unmeasured, not as zero — no false parity FAIL.
+- Review waves: when a round needs two waves, reviewers always go first; adjudicators never push a reviewer back.
 
-SKILL: unchanged.
+SKILL: unchanged (no re-upload).
 
-UPLOAD LIST (21 files):
-.github/workflows/validate.yml     (rule-ledger step)
-CHANGELOG.md                       (2026.12.18 entry)
-CLAUDE.md                          (FRAMEWORK COUNTS: SPEC_MANIFEST entries 64)
+UPLOAD LIST (11 files):
+CHANGELOG.md                       (2026.12.20 entry)
 DEPLOY_NOTES.md                    (this file)
-Framework_MockTestCreate.md        (v8.22)
-Framework_MockTestOrchestrate.md   (v1.22.0)
+Framework_MockTestCreate.md        (v8.24)
+Framework_MockTestOrchestrate.md   (v1.24.0)
 MANIFEST.json                      (regenerated)
-RULE_LEDGER.json                   (new)
-SESSION_BUDGET.json                (MockCreate / TestCreate read baseline lowered to 709,907)
 SHA256SUMS.txt                     (this bundle)
-SPEC_HISTORY.md                    (Appendix B, v1.0-v3.9 summary, Create v8.21, Orchestrate v1.21.0 entries)
+SPEC_HISTORY.md                    (Create v8.22, Orchestrate v1.22.0 entries)
 SPEC_MANIFEST.json                 (regenerated)
 SPEC_SECTIONS.json                 (regenerated)
-VERSION                            (2026.12.18)
-audit_canonical.py                 (v2.53)
-audit_rule_ledger.py               (new)
-audit_specs_ext.py                 (SPEC-READ-GROWTH counts on-demand text)
-blueprint_core.py                  (v2.24)
-bootstrap.py                       (T-1 guard, read scope, --show-section text, wave merge, figure-read line)
-final_assembly.py                  (v1.38.0)
-spec_sections.py                   (on-demand and resume cuts)
+VERSION                            (2026.12.20)
+final_assembly.py                  (v1.40.0)
 
-ROLLBACK: redeploy the 2026.12.17 commit.
+ROLLBACK: redeploy commit cf575af (release 2026.12.18).
 
-AFTER DEPLOY: reply "deployed"; Claude re-clones production and verifies byte-identity. Then run one TestCreate on the
-R1.3.1 bench request (CSIR NET Chemical Sciences, Organic Chemistry 01, same band request, `--wide-waves` on the trigger)
-with full token logs; the acceptance table of the plan (§6) decides.
+AFTER DEPLOY: reply "deployed"; Claude re-clones production and verifies byte-identity. Then run one TestCreate on
+the R-A request (CSIR NET Chemical Sciences, Organic Chemistry 01, `TestCreate P1 --auto-continue`) on a bench copy
+of the project and attach the run zip (batch_state, fw_run_timing.json, worker report, job folders). Expected: the
+STRETCH line at start, the same questions behaviour as 2026.12.18, no parity FAIL from missing tags.
+
+NEXT STAGES (separate releases, each measured on a production run before the next):
+- R1.5b: G-05 EARLY-WRITE (batch 2 written during batch 1 review, -9 to -12 min) and G-06 ADJ-EARLY.
+- R1.5c: G-08 ruler probe, then G-09 PRE-RANK with two independent rankers (a draft goes back only when both
+  place it below its band).

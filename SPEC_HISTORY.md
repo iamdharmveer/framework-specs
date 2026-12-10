@@ -2380,6 +2380,14 @@ History moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN
 #              stem_format. No new gate/rule — pure closure.
 ```
 
+Entry v8.22 moved at framework release 2026.12.20 R1.5a (GAP-2026-12-10 R1.5 rev 2, stage R1.5a; v8.24 supersedes).
+
+```
+# v8.22 — 2026-12-08 — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2): S4-11 written by the auditor
+#   (--layer1-report; two worker lines), the S4-11 list / §12 catalogue / §18 glossary on demand (--show-section), the
+#   resume scope (bootstrap), history moved to SPEC_HISTORY.md (T-5, audit_rule_ledger). Entry v8.21 moved to SPEC_HISTORY.md.
+```
+
 Entry v8.21 moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2; v8.22 supersedes).
 
 ```
@@ -8503,6 +8511,14 @@ text. Two controls follow: (1) READ-RETENTION — every read is proved
 present at fixed points (O3-3); (2) WORKER MODE — the paper is written by worker sub-agents whose size
 the orchestrator sees and replaces before compaction; the user's chat stays small for any paper size
 and the run finishes in the chat where it started (owner requirement R-ONE, OD-2026-11-06).
+```
+
+Entry v1.22.0 moved at framework release 2026.12.20 R1.5a (GAP-2026-12-10 R1.5 rev 2, stage R1.5a; v1.24.0 supersedes).
+
+```
+# v1.22.0 — 2026-12-08 — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2): worker=<W> on every jobs_start
+#   with a known total, late totals with their duration (@<ms>), FRESH WORKER REFUSED (T-1). Entry v1.21.0 moved to
+#   SPEC_HISTORY.md.
 ```
 
 Entry v1.21.0 moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2; v1.22.0 supersedes).

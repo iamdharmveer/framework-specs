@@ -1,7 +1,7 @@
-# Framework_MockTestCreate v8.22
-# v8.22 — 2026-12-08 — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2): S4-11 written by the auditor
-#   (--layer1-report; two worker lines), the S4-11 list / §12 catalogue / §18 glossary on demand (--show-section), the
-#   resume scope (bootstrap), history moved to SPEC_HISTORY.md (T-5, audit_rule_ledger). Entry v8.21 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.24
+# v8.24 — 2026-12-10 — release 2026.12.20 R1.5a (GAP-2026-12-10 R1.5 rev 2, stage R1.5a): S3-16 freezes difficulty_stretch and prints the STRETCH
+#   line (G-07, disclosure only); the footer carries it; S13-2P counts a missing decisions_author as UNMEASURED, never
+#   a FAIL (G-04). v8.23 skipped (withdrawn release 2026.12.19). Entry v8.22 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -4267,6 +4267,12 @@ action: the same paper, the same two files, the same "continue".
       _R131_FC = bool(getattr(__import__('bootstrap'), 'C_FEATURE_CUTS_R131', False))
   except Exception:
       _R131_FC = False
+  try:                                      # R1.5 G-07 (C_STRETCH_REPORT): disclosure only, frozen below
+      DIFF_STRETCH = __import__('final_assembly').difficulty_stretch(globals().get('bp'))
+  except Exception:
+      DIFF_STRETCH = None
+  for _sl in ((DIFF_STRETCH or {}).get('lines') or []):
+      print(f'AMBER {_sl}')
   batch_state = {
       'exam_code': EXAM,
       'mock_n': N,
@@ -4329,6 +4335,7 @@ action: the same paper, the same two files, the same "continue".
       'ladder_fingerprint': __import__('blueprint_core').ld_fingerprint(globals().get('LADDER')),
       'blueprint_difficulty_mode': (globals().get('bp') or {}).get('difficulty_mode')
                                    if isinstance(globals().get('bp'), dict) else None,
+      **({'difficulty_stretch': DIFF_STRETCH} if DIFF_STRETCH is not None else {}),   # R1.5 G-07 (footer reads it)
       # v5.94 (GAP-2026-11-07): the TARGET plan S13-2L counts the paper against (v6.0: frozen,
       # never changed) and each organic slot's pattern source (S3-15L).
       'difficulty_plan_target': (dict(DIFFICULTY_PLAN_TARGET) if globals().get('DIFFICULTY_PLAN_TARGET') else None),
@@ -13406,9 +13413,13 @@ if AUDIT_AVAILABLE:
   FIGPROOF = fa.paper_figure_proof_gate(_cmp, json.load(open(_fmp, encoding='utf-8')) if os.path.exists(_fmp) else None)
   print(f"S13-2P: parity {PARITY['status']} (chain share {PARITY['chain_share']}; short {PARITY['short']}); "
         f"figure proofs {FIGPROOF['status']} {FIGPROOF['missing'] or ''}")
+  if PARITY.get('chain_status') == 'UNMEASURED':   # R1.5 G-04: missing decision tags are never a FAIL and open no S13-2L chain
+      print(f"S13-2P AMBER: decisions_author missing on {PARITY['chain_unmeasured']} of "
+            f"{PARITY['chain_measured'] + PARITY['chain_unmeasured']} organic items — chain share UNMEASURED")
   _bs2p_p = f'/home/claude/{EXAM}_M{N}_batch_state.json'
   _bs2p = json.load(open(_bs2p_p, encoding='utf-8'))
-  _bs2p.setdefault('difficulty_state', {})['parity'] = {k: PARITY.get(k) for k in ('status', 'chain_share', 'short')}
+  _bs2p.setdefault('difficulty_state', {})['parity'] = {k: PARITY.get(k) for k in ('status', 'chain_share', 'short',
+                                                                                   'chain_status')}
   if FIGPROOF['status'] == 'FAIL':
       # v7.3 (GAP-2026-11-15-RUN-ANALYSIS D1) — what this section promises: an engine defect, AMBER-ESCALATED with a P0
       # record (the batch proof uses the same rule since v7.3, so this should never fire), never a repair
@@ -13518,6 +13529,7 @@ if AUDIT_AVAILABLE:
   _info_g += [f'Schedule as applied: {_n}' for _n in (_sa_g.get('notes') or [])]
   if _bs_g.get('op_overrides'):
       _info_g.append('Constant overrides: ' + ', '.join(_bs_g['op_overrides']))
+  _info_g += __import__('final_assembly').difficulty_stretch_footer(_bs_g.get('difficulty_stretch'))   # R1.5 G-07
   _pa_g = _ds_g.get('parity') if isinstance(_ds_g.get('parity'), dict) else None
   if _pa_g and _pa_g.get('status'):
       _info_g.append(f"Organic parity: {_pa_g['status']} — items with >= 2 decisions {float(_pa_g.get('chain_share') or 0):.0%}"
@@ -13961,6 +13973,7 @@ if AUDIT_AVAILABLE:
   _op_info += [f'Schedule as applied: {_n}' for _n in (_sa_l.get('notes') or [])]
   if _bs_l.get('op_overrides'):
       _op_info.append('Constant overrides: ' + ', '.join(_bs_l['op_overrides']))
+  _op_info += __import__('final_assembly').difficulty_stretch_footer(_bs_l.get('difficulty_stretch'))   # R1.5 G-07
   _pa_l = _ds_l.get('parity') if isinstance(_ds_l.get('parity'), dict) else None
   if _pa_l and _pa_l.get('status'):
       _op_info.append(f"Organic parity: {_pa_l['status']} — items with >= 2 decisions {float(_pa_l.get('chain_share') or 0):.0%}"
@@ -15826,7 +15839,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.22
+# END OF Framework_MockTestCreate v8.24
 # The v1.0 → v3.9 version summary that stood here: SPEC_HISTORY.md, section "Framework_MockTestCreate.md"
 #   (moved verbatim at release 2026.12.18 R1.3.3, T-5).
 # Total guard gates: 81 (see the §12 catalogue + §17 DoD, current through v5.70; the

@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026.12.20 — GAP-2026-12-10 R1.5 rev 2, stage R1.5a: safe fixes first — every exam
+
+(over release 2026.12.18. Owner decisions 2026-12-10: OD-1 No (no candidate branch: each stage ships to production
+on its own and is measured on a production run before the next); OD-2/3 Yes (three reviewers, ladder unchanged);
+OD-4..7 Yes (built in later stages R1.5b / R1.5c); OD-9 Yes (production mocks use `--difficulty harder`); OD-11 No.
+final_assembly v1.40.0; Framework_MockTestCreate v8.24; Framework_MockTestOrchestrate v1.24.0 (v8.23 / v1.39.0 /
+v1.23.0 skipped: withdrawn release 2026.12.19). No new hard stop, loop, job type or review round; no change to a
+gate's rule, the key rule, quorum, BV_MAX_ROUNDS, the ladder, difficulty measurement, rendering or LEAN_AGENT_DEFS.
+Every engine change behind a named C_* constant; off = 2026.12.18. A paper in progress resumes unchanged.)
+
+**Shipped.**
+- G-04 (C_PARITY_UNMEASURED): an organic item whose decisions_author is absent or empty is UNMEASURED, not "0
+  decisions"; an item that carries tags is counted exactly as before (a paper with every item tagged: identical).
+  The chain share is taken over measured items; fewer than half measured -> S13-2P AMBER "chain share UNMEASURED",
+  never a FAIL and never an S13-2L chain (R1.4 reported a false Organic parity FAIL from 20 of 20 missing tags).
+  Self-test r15_g04_missing_tags_unmeasured_not_fail.
+- G-07 (C_STRETCH_REPORT): S3-16 freezes batch_state['difficulty_stretch'] from the blueprint's difficulty_source and
+  prints `AMBER STRETCH <section>: Hard requested a % vs exam m % (harder view h %), n content-full Hard past
+  questions in scope (pool p)` when the applied top band exceeds the harder view; the footer repeats it as INFO.
+  Disclosure only. On the CSIR Organic Chemistry 01 blueprint: 80 % vs 27 % (harder 48 %), 15 of 58.
+  Self-test r15_g07_stretch_disclosed_only_above_harder_view.
+- G-02 (Orchestrate v1.24.0 REVIEWERS-FIRST): when a round needs more than one wave, reviewer folders are placed
+  before any `_adj` folder. Production's per-reviewer cap (bv_round_job_caps) and R1.3.2 wide waves are unchanged.
+
+**Not shipped in this stage (and why).** G-10 dropped: the first worker cannot know its batch plan before S3 (S1-0
+law, unknown -> FINAL); saving 15 k tokens (0.6 %) is not worth a short read. G-05 EARLY-WRITE -> R1.5b; G-06
+ADJ-EARLY -> R1.5b (0 min on R1.3.3, -8.8 min on R1.3.1; it re-runs the worker's decision outside the worker);
+G-08 ruler probe + G-09 PRE-RANK -> R1.5c. G-09 rule, calibrated on 213 recorded versions (R1.2-R1.3.3): two
+independent rankers, a draft goes back only when BOTH place it below its band — 0 of 14 at-band versions sent back,
+189 of 199 below-band versions caught (one ranker: 10 of 14 at-band versions wrongly sent back).
+G-01 / G-03 promotion gate not built (OD-1 No).
+
 ## 2026.12.18 — GAP-2026-12-08-R1.3.3-PLAN rev 2 (R1.3.3): fewer tokens per run, same questions — every exam
 
 (over release 2026.12.17. Owner go-ahead 2026-12-08: one release; OD-8 Layer-1 checklist as engine code; OD-9 history

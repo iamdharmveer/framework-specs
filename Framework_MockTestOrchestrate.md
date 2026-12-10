@@ -1,7 +1,7 @@
-# Framework_MockTestOrchestrate v1.22.0
-# v1.22.0 — 2026-12-08 — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2): worker=<W> on every jobs_start
-#   with a known total, late totals with their duration (@<ms>), FRESH WORKER REFUSED (T-1). Entry v1.21.0 moved to
-#   SPEC_HISTORY.md.
+# Framework_MockTestOrchestrate v1.24.0
+# v1.24.0 — 2026-12-10 — release 2026.12.20 R1.5a (GAP-2026-12-10 R1.5 rev 2, stage R1.5a): REVIEWERS-FIRST — when a request needs more than
+#   one wave, reviewer folders fill the waves before any _adj folder (G-02). v1.23.0 skipped (withdrawn release
+#   2026.12.19). Entry v1.22.0 moved to SPEC_HISTORY.md.
 
 ## O0-1 — Why this spec exists
 
@@ -155,7 +155,9 @@ is an earlier turn's and is handled as a turn that ended without that line (belo
   always. The drop lasts for this run only (O2-1 records the lean types afresh at the next run).
   Start them in waves of at most SESSION_BUDGET.json `parallel_jobs_max` (each wave in ONE message: one sub-agent
   call per job, every call in the same message) so they run at the same time, and wait for all; only when the tool
-  cannot run them together, one after another. v1.19.0: STEP A2 reads `jobs_start` to tell an unstarted round from
+  cannot run them together, one after another. v1.24.0 (R1.5 G-02 REVIEWERS-FIRST): when a request's folders need more
+  than one wave, every reviewer folder is placed in a wave before any `_adj` folder; `_adj` folders fill the slots left
+  over and then the next wave. An adjudicator never pushes a reviewer job to a later wave. v1.19.0: STEP A2 reads `jobs_start` to tell an unstarted round from
   an unreturned one — a STEP A2 "NOT started" line names the SAME folders: start them. Run `python3 bootstrap.py
   --timing-log jobs_start --jobs <n> --agent-tokens "worker=<W>"` before the first wave (n = the job folders this
   request starts; v1.21.0: `worker=<W>` on the next event whenever a result or notification reported a total, never
@@ -662,4 +664,4 @@ defect: the paper continues on the PREVIOUS verified production release (Step 0 
 framework incident naming the stop site is recorded in difficulty_state['incidents']. A worker report that is
 missing, stale or for the wrong part is answered with a fresh worker that resumes the saved state.
 
-# END OF Framework_MockTestOrchestrate v1.22.0
+# END OF Framework_MockTestOrchestrate v1.24.0
