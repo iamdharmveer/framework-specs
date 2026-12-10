@@ -148,10 +148,6 @@ FEATURE_SECTIONS = {
         'stimulus': ('## S7-STIMGROUP', '## S8-2', '## S8-3', '## S8-4', '## S8-5', '## SC-2', '## SC-3', '## SC-4',
                      '## SC-5', '## SC-6', '## S10-LINKED'),
         'nat': ('## S7-NEW-C',),
-        # release 2026.12.19 R1.4 G-08: the multi-part stem layout contract when the plan has none (bootstrap
-        # C_READ_SCOPE_R14); 'math' names the maths-typesetting sections the OD-4 rewrite (G-05) tags with the feature.
-        'multipart': ('## S10-2b',),
-        'math': (),
     },
 }
 # P2c — TRIGGER-SCOPED TEXT. In a shared spec, blocks that belong to OTHER steps: a read for one of `triggers` drops

@@ -417,8 +417,8 @@
   },
   "LAW-ORG-7 UNANIMOUS-KEY": {
    "gap": "GAP-2026-11-10-ORGANIC-QUESTION-PARITY",
-   "stated_in": "bc.key_unanimous, bc.solver_assumption_check, audit_canonical A-REVIEW v2.40; Framework_MockTestCreate.md v6.0 S0-OP; Framework_MockTestCreate.md v8.23 S0-BC LAW-BC-4; blueprint_core v2.25 (C_ADJ_SAMPLE)",
-   "requires": "A key is valid only when the author and C_SOLVERS fresh blind solvers give the same answer (same set for MSQ, same value within tolerance for NAT); a decisive solver assumption fails the item; no majority. AMENDED 2026.11.16 (OD-2026-11-14, GAP-2026-11-14-BATCH-COMPLETE): the author and THREE fresh blind solvers agree, or a fresh adjudicator decides (LAW-BC-4: 'adjudicated' / 'rekey'); a decisive assumption sends the question to adjudication; a key disclosed under R5b / BC_TERMINAL is AMBER (A-REVIEW v2.42). R1.4 (OD-3, G-04): a decisive assumption sends the question to adjudication, except an ELIGIBLE agreed key (bc.bc_adj_deferrable; ladder mode; not a stimulus-group member, not a restored version), which is adjudicated on a 1-in-3 sample (bc.bc_od3_sampled) and otherwise certified unanimous with its unadjudicated assumptions recorded; a sampled adjudication that finds a defect turns the sample off for the paper (kill-switch).",
+   "stated_in": "bc.key_unanimous, bc.solver_assumption_check, audit_canonical A-REVIEW v2.40; Framework_MockTestCreate.md v6.0 S0-OP",
+   "requires": "A key is valid only when the author and C_SOLVERS fresh blind solvers give the same answer (same set for MSQ, same value within tolerance for NAT); a decisive solver assumption fails the item; no majority. AMENDED 2026.11.16 (OD-2026-11-14, GAP-2026-11-14-BATCH-COMPLETE): the author and THREE fresh blind solvers agree, or a fresh adjudicator decides (LAW-BC-4: 'adjudicated' / 'rekey'); a decisive assumption sends the question to adjudication; a key disclosed under R5b / BC_TERMINAL is AMBER (A-REVIEW v2.42).",
    "detect": "organic_parity_rule",
    "detect_note": "A spec PERFORMS this operation when its live text calls an S0-OP engine entry point: bc.dl_set_label_basis_strict(, bc.clone_guard(, bc.stem_stereo_gate(, bc.schedule_normalize(, bc.schedule_place(, bc.build_difficulty_ruler(, bc.pyq_record_complete(, bc.organic_flag( or fa.paper_parity_gate(.",
    "governs": [
@@ -428,12 +428,10 @@
    "verified_by": [
     "blueprint_core.py --self-test (_op_self_test)",
     "audit_canonical.py --self-test (v240 strict A-QINDEX / A-REVIEW)",
-    "handshake_audit.py --self-test (H-LB v2.0, H-DL v6.0, H5 LB2)",
-    "blueprint_core.py --self-test (_r14_self_test r14_g04_*)"
+    "handshake_audit.py --self-test (H-LB v2.0, H-DL v6.0, H5 LB2)"
    ],
    "preconditions": [
-    "OWNER DECISIONS 2026-11-10: D-1 (a), C_REFILL_SESSIONS 5, difficulty integrity for every item of every exam, one release.",
-    "OWNER 2026-12-09 (GAP-2026-12-09-R1.4 rev 2): OD-1 two batches side by side; OD-2 waves of up to 8 after a probe; OD-3 1-in-3 sample of agreed-key adjudications with a kill-switch; OD-4 spec rules only; OD-5 skipping every agreed-key adjudication deferred to R1.5; OD-6 --auto-continue runs only; difficulty and correctness never lowered."
+    "OWNER DECISIONS 2026-11-10: D-1 (a), C_REFILL_SESSIONS 5, difficulty integrity for every item of every exam, one release."
    ]
   },
   "LAW-ORG-8 DIAGRAM-PROOF": {
@@ -924,8 +922,8 @@
   },
   "LAW-BV-9": {
    "gap": "GAP-2026-11-12-RULER-ANCHORS + GAP-2026-11-12-HANDOVER-CHECKPOINT + GAP-2026-11-12-BATCH-SPEED",
-   "stated_in": "Framework_MockTestCreate.md v6.2 S0-BV BV-7..9; Framework_MockTestOrchestrate.md v1.4.0 O2-3 / O2-9 / O3-3 / O3-9; blueprint_core v2.2; final_assembly v1.18; bootstrap --checkpoint; Framework_MockTestOrchestrate.md v1.23.0 O2-3; final_assembly v1.39.0 bv_wave_plan; bootstrap wave_plan_lines",
-   "requires": "One round of at most 3 fresh reviewers per batch (blueprint_core.bv_reviewer_jobs: each solves, grades and reads the figures of every question; three graders from the start, no tiebreak round), started together in one message (Orchestrate O2-3); a second round only for rewritten questions; the orchestrator never asks the user a framework question during a run (O2-9). R1.4 (OD-2, G-03): a round's jobs keep their size — reviewer jobs of SESSION_BUDGET review_qs_per_job (5; fallback 10), adjudicator groups of at most bc.BC_ADJ_PER_JOB (4); they are started in waves of at most parallel_jobs_max (8), adjudicators first, then the reviewer jobs of the batch with more rounds left (final_assembly.bv_wave_plan); jobs beyond a wave form the next wave of the same round; a refused wave steps down by one, never below parallel_jobs_floor (6).",
+   "stated_in": "Framework_MockTestCreate.md v6.2 S0-BV BV-7..9; Framework_MockTestOrchestrate.md v1.4.0 O2-3 / O2-9 / O3-3 / O3-9; blueprint_core v2.2; final_assembly v1.18; bootstrap --checkpoint",
+   "requires": "One round of at most 3 fresh reviewers per batch (blueprint_core.bv_reviewer_jobs: each solves, grades and reads the figures of every question; three graders from the start, no tiebreak round), started together in one message (Orchestrate O2-3); a second round only for rewritten questions; the orchestrator never asks the user a framework question during a run (O2-9).",
    "detect": "batch_verification_rule",
    "detect_note": "A spec PERFORMS this operation when its live text calls a Cluster BV entry point (bc. / blueprint_core. prefix): bv_apply, bv_set_label, bv_jobs, bv_decide, bv_batch_status, bv_anchors or bv_author_packet; or final_assembly.bv_batch_step (fa. prefix), the I/O shell of S4-7 STEP A2.",
    "governs": [
@@ -935,13 +933,10 @@
     "blueprint_core.py --self-test (_bv_self_test)",
     "final_assembly.py --self-test (bv_batch_step)",
     "bootstrap.py --self-test (checkpoint)",
-    "handshake_audit.py --self-test (H-BV)",
-    "final_assembly.py --self-test (_r14_fa_self_test r14_g03_*)",
-    "bootstrap.py --self-test (r14 G-03)"
+    "handshake_audit.py --self-test (H-BV)"
    ],
    "preconditions": [
-    "OWNER 2026-11-12 (go-ahead): difficulty anchors with content; handover keeps the work; fewer, faster reviewer jobs; no framework question to the user mid-run.",
-    "OWNER 2026-12-09 (GAP-2026-12-09-R1.4 rev 2): OD-1 two batches side by side; OD-2 waves of up to 8 after a probe; OD-3 1-in-3 sample of agreed-key adjudications with a kill-switch; OD-4 spec rules only; OD-5 skipping every agreed-key adjudication deferred to R1.5; OD-6 --auto-continue runs only; difficulty and correctness never lowered."
+    "OWNER 2026-11-12 (go-ahead): difficulty anchors with content; handover keeps the work; fewer, faster reviewer jobs; no framework question to the user mid-run."
    ]
   },
   "LAW-BV-10": {
@@ -1095,8 +1090,8 @@
   },
   "LAW-RESUME-AUTO": {
    "gap": "GAP-2026-11-13-STEP7-SPEED",
-   "stated_in": "Framework_MockTestCreate.md v6.5 S1-0R, S3-13, S3-16; bootstrap.py ns_session_start; final_assembly v1.21 paper_in_progress; Framework_MockTestOrchestrate.md v1.7.0 O3-7; Framework_MockTestCreate.md v8.23 S3-13",
-   "requires": "A session start on a paper in progress (batch_state with a plan, not DELIVERED) runs in RESUME mode by itself and keeps the saved batch state and answer budget byte for byte; a delivered paper or a malformed file starts fresh. R1.4: a paper resumes with the switches and answer budget recorded in its checkpoint; G-09 (bc.build_answer_budget_r14) runs only for a paper with no budget yet and never rebuilds a stored one.",
+   "stated_in": "Framework_MockTestCreate.md v6.5 S1-0R, S3-13, S3-16; bootstrap.py ns_session_start; final_assembly v1.21 paper_in_progress; Framework_MockTestOrchestrate.md v1.7.0 O3-7",
+   "requires": "A session start on a paper in progress (batch_state with a plan, not DELIVERED) runs in RESUME mode by itself and keeps the saved batch state and answer budget byte for byte; a delivered paper or a malformed file starts fresh.",
    "detect": "batch_verification_rule",
    "detect_note": "A spec PERFORMS this operation when its live text calls a Cluster BV entry point (bc. / blueprint_core. prefix): bv_apply, bv_set_label, bv_jobs, bv_decide, bv_batch_status, bv_anchors or bv_author_packet; or final_assembly.bv_batch_step (fa. prefix), the I/O shell of S4-7 STEP A2.",
    "governs": [
@@ -1104,12 +1099,10 @@
    ],
    "verified_by": [
     "bootstrap.py --self-test (NS t_resume_autodetect)",
-    "final_assembly.py --self-test (t_paper_in_progress)",
-    "blueprint_core.py --self-test (_r14_self_test r14_g09_same_seed_same_budget)"
+    "final_assembly.py --self-test (t_paper_in_progress)"
    ],
    "preconditions": [
-    "OWNER 2026-11-13: each TestCreate/MockCreate batch and Final Assembly at most ~10 min without quality loss; questions verified to their difficulty inside each batch; never a hard stop; one release, uploaded manually (GAP-2026-11-13-STEP7-SPEED).",
-    "OWNER 2026-12-09 (GAP-2026-12-09-R1.4 rev 2): OD-1 two batches side by side; OD-2 waves of up to 8 after a probe; OD-3 1-in-3 sample of agreed-key adjudications with a kill-switch; OD-4 spec rules only; OD-5 skipping every agreed-key adjudication deferred to R1.5; OD-6 --auto-continue runs only; difficulty and correctness never lowered."
+    "OWNER 2026-11-13: each TestCreate/MockCreate batch and Final Assembly at most ~10 min without quality loss; questions verified to their difficulty inside each batch; never a hard stop; one release, uploaded manually (GAP-2026-11-13-STEP7-SPEED)."
    ]
   },
   "LAW-BC-1 SETTLED-IN-BATCH": {
@@ -1132,23 +1125,21 @@
   },
   "LAW-BC-2 THE-LADDER": {
    "gap": "GAP-2026-11-14-BATCH-COMPLETE",
-   "stated_in": "Framework_MockTestCreate.md v7.0 S0-BC / S4-7 / S13-1; Framework_MockTestOrchestrate.md v1.8.0 O2-3 / O3-9; blueprint_core v2.6 Cluster BC; final_assembly v1.22; Framework_MockTestCreate.md v8.23 S0-BC LAW-BC-4",
+   "stated_in": "Framework_MockTestCreate.md v7.0 S0-BC / S4-7 / S13-1; Framework_MockTestOrchestrate.md v1.8.0 O2-3 / O3-9; blueprint_core v2.6 Cluster BC; final_assembly v1.22",
    "detect": "batch_verification_rule",
    "detect_note": "A spec PERFORMS this operation when its live text calls final_assembly.bv_batch_step (fa. prefix) — the I/O shell over blueprint_core.bc_apply — or a Cluster BV / BC entry point.",
    "governs": [
     "Framework_MockTestCreate.md"
    ],
    "preconditions": [
-    "OWNER RULINGS OD-2026-11-14 R1–R13 (2026-11-14): adjudication and re-key in the batch; three solvers; proven structure text; the merged ladder; fallback then disclosure; Final Assembly deterministic; gates before reviewers; R5b for figure questions after rung 3; BC_TERMINAL adjudicated_disclosed; figure-intrinsic families without an answer engine go from rung 2 to R5b; a rung starts only when its rounds fit; a re-key that cannot keep its key position is disclosed; a figure-reasoning exam joins the release gate.",
-    "OWNER 2026-12-09 (GAP-2026-12-09-R1.4 rev 2): OD-1 two batches side by side; OD-2 waves of up to 8 after a probe; OD-3 1-in-3 sample of agreed-key adjudications with a kill-switch; OD-4 spec rules only; OD-5 skipping every agreed-key adjudication deferred to R1.5; OD-6 --auto-continue runs only; difficulty and correctness never lowered."
+    "OWNER RULINGS OD-2026-11-14 R1–R13 (2026-11-14): adjudication and re-key in the batch; three solvers; proven structure text; the merged ladder; fallback then disclosure; Final Assembly deterministic; gates before reviewers; R5b for figure questions after rung 3; BC_TERMINAL adjudicated_disclosed; figure-intrinsic families without an answer engine go from rung 2 to R5b; a rung starts only when its rounds fit; a re-key that cannot keep its key position is disclosed; a figure-reasoning exam joins the release gate."
    ],
-   "requires": "Every unsettled question climbs ONE ladder inside its batch: rung 0 first write -> rung 1 FIX -> rung 2 REPLACE -> rung 3 FALLBACK (key / figure problems only) -> R5b -> BC_TERMINAL; a level miss settles at its measured band after rung 2; R10 figure-intrinsic families without an answer engine go from rung 2 to R5b; R11 a rung starts only when bc.bc_rounds_needed fits in the rounds left (bc.bc_next_rung). AMENDED 2026.11.17 (GAP-2026-11-14-SPEED-AND-FIDELITY C2/C3): the rung-3 FALLBACK is a TEXT question by rule — the figural-slot ban does not apply to it, its figure record is removed (fa.bc_fallback_clear_figure at REWRITE; kept and put back by fa.bc_fallback_restore_figure when R5b restores an earlier figure version; an R10 family-engine item keeps its figure) and STEP A3 refuses a fallback that carries a picture. C4: a step that asks for text work (rewrite, permutation, restore, self-count fix) writes no job; the next step issues the whole round together. AMENDED 2026.11.19 (GAP-2026-11-15-RUN-ANALYSIS D1): a figure settles only on its WHOLE proof — identity and gates as well as the read-back (bc_apply; the 2-D layout computed by fa.bc_figure_with_layout), the rule S13-2P applies, so S13-2P never finds an unproven figure in a settled question; a pre-review fix (C4) also writes no job. AMENDED 2026.11.25 (GAP-2026-11-19-FIGURE-LOSS F1-F3, F6): rung 3 follows the defect's location (bc.bc_rung3_kind: text_rebuild keeps the figure, fig_rebuild redraws it, the TEXT fallback only after two failed figure proofs or for a non-figure question); R5b prefers a qualifying figure version on a figure slot; a wording ambiguity with a unanimous key is capped at rung 2; the fallback marker is written when the fallback is chosen. AMENDED 2026.11.26 (GAP-2026-11-20-RUNG3-BIND-DEADLOCK, owner decision OD-2026-11-20): 'the rung-3 TEXT fallback' has ONE definition, bc.bc_is_text_fallback (rung 3, kind 'fallback', not an R5b delivery, not kept with its figure) — a text / figure rebuild and an R5b figure version keep their figure. A decided fallback that still carries a figure (bc.bc_fallback_figure_open) is repaired by STEP A2 (bc.bc_apply): at most bc.BC_FALLBACK_FIGURE_ORDERS rewrite orders per question, then R5b restores a qualifying figure version once (restored_shas), else it is kept with its figure, 'disclosed', AMBER 'fallback_figure_kept'. A pending rewrite is re-issued at most bc.BC_REWRITE_REISSUE_MAX times per order. Always bounded; never a stop. R1.4: rung choice is unchanged by G-01 / G-02 — each batch climbs its own ladder; a rung-free rewrite (climb_brief rung_free 'adj_parallel') never shortens the ladder and no rung is skipped.",
+   "requires": "Every unsettled question climbs ONE ladder inside its batch: rung 0 first write -> rung 1 FIX -> rung 2 REPLACE -> rung 3 FALLBACK (key / figure problems only) -> R5b -> BC_TERMINAL; a level miss settles at its measured band after rung 2; R10 figure-intrinsic families without an answer engine go from rung 2 to R5b; R11 a rung starts only when bc.bc_rounds_needed fits in the rounds left (bc.bc_next_rung). AMENDED 2026.11.17 (GAP-2026-11-14-SPEED-AND-FIDELITY C2/C3): the rung-3 FALLBACK is a TEXT question by rule — the figural-slot ban does not apply to it, its figure record is removed (fa.bc_fallback_clear_figure at REWRITE; kept and put back by fa.bc_fallback_restore_figure when R5b restores an earlier figure version; an R10 family-engine item keeps its figure) and STEP A3 refuses a fallback that carries a picture. C4: a step that asks for text work (rewrite, permutation, restore, self-count fix) writes no job; the next step issues the whole round together. AMENDED 2026.11.19 (GAP-2026-11-15-RUN-ANALYSIS D1): a figure settles only on its WHOLE proof — identity and gates as well as the read-back (bc_apply; the 2-D layout computed by fa.bc_figure_with_layout), the rule S13-2P applies, so S13-2P never finds an unproven figure in a settled question; a pre-review fix (C4) also writes no job. AMENDED 2026.11.25 (GAP-2026-11-19-FIGURE-LOSS F1-F3, F6): rung 3 follows the defect's location (bc.bc_rung3_kind: text_rebuild keeps the figure, fig_rebuild redraws it, the TEXT fallback only after two failed figure proofs or for a non-figure question); R5b prefers a qualifying figure version on a figure slot; a wording ambiguity with a unanimous key is capped at rung 2; the fallback marker is written when the fallback is chosen. AMENDED 2026.11.26 (GAP-2026-11-20-RUNG3-BIND-DEADLOCK, owner decision OD-2026-11-20): 'the rung-3 TEXT fallback' has ONE definition, bc.bc_is_text_fallback (rung 3, kind 'fallback', not an R5b delivery, not kept with its figure) — a text / figure rebuild and an R5b figure version keep their figure. A decided fallback that still carries a figure (bc.bc_fallback_figure_open) is repaired by STEP A2 (bc.bc_apply): at most bc.BC_FALLBACK_FIGURE_ORDERS rewrite orders per question, then R5b restores a qualifying figure version once (restored_shas), else it is kept with its figure, 'disclosed', AMBER 'fallback_figure_kept'. A pending rewrite is re-issued at most bc.BC_REWRITE_REISSUE_MAX times per order. Always bounded; never a stop.",
    "verified_by": [
     "blueprint_core.py --self-test (_bc_self_test: bc_K13*, bc_K14*, bc_K15*, bc_L3*, bc_R10*, bc_R11*)",
     "handshake_audit.py --self-test (H-BC)",
     "blueprint_core.py --self-test (gap1120_*)",
-    "final_assembly.py --self-test (gap1120_*)",
-    "blueprint_core.py --self-test (_r14_self_test r14_g02_next_rewrite_rung_free_with_verdict)"
+    "final_assembly.py --self-test (gap1120_*)"
    ]
   },
   "LAW-BC-3 THREE-SOLVERS": {
@@ -1170,23 +1161,20 @@
   },
   "LAW-BC-4 ADJUDICATION": {
    "gap": "GAP-2026-11-14-BATCH-COMPLETE",
-   "stated_in": "Framework_MockTestCreate.md v7.0 S0-BC / S4-7 / S13-1; Framework_MockTestOrchestrate.md v1.8.0 O2-3 / O3-9; blueprint_core v2.6 Cluster BC; final_assembly v1.22; Framework_MockTestCreate.md v8.23 S0-BC LAW-BC-4; final_assembly v1.39.0",
+   "stated_in": "Framework_MockTestCreate.md v7.0 S0-BC / S4-7 / S13-1; Framework_MockTestOrchestrate.md v1.8.0 O2-3 / O3-9; blueprint_core v2.6 Cluster BC; final_assembly v1.22",
    "detect": "batch_verification_rule",
    "detect_note": "A spec PERFORMS this operation when its live text calls final_assembly.bv_batch_step (fa. prefix) — the I/O shell over blueprint_core.bc_apply — or a Cluster BV / BC entry point.",
    "governs": [
     "Framework_MockTestCreate.md"
    ],
    "preconditions": [
-    "OWNER RULINGS OD-2026-11-14 R1–R13 (2026-11-14): adjudication and re-key in the batch; three solvers; proven structure text; the merged ladder; fallback then disclosure; Final Assembly deterministic; gates before reviewers; R5b for figure questions after rung 3; BC_TERMINAL adjudicated_disclosed; figure-intrinsic families without an answer engine go from rung 2 to R5b; a rung starts only when its rounds fit; a re-key that cannot keep its key position is disclosed; a figure-reasoning exam joins the release gate.",
-    "OWNER 2026-12-09 (GAP-2026-12-09-R1.4 rev 2): OD-1 two batches side by side; OD-2 waves of up to 8 after a probe; OD-3 1-in-3 sample of agreed-key adjudications with a kill-switch; OD-4 spec rules only; OD-5 skipping every agreed-key adjudication deferred to R1.5; OD-6 --auto-continue runs only; difficulty and correctness never lowered."
+    "OWNER RULINGS OD-2026-11-14 R1–R13 (2026-11-14): adjudication and re-key in the batch; three solvers; proven structure text; the merged ladder; fallback then disclosure; Final Assembly deterministic; gates before reviewers; R5b for figure questions after rung 3; BC_TERMINAL adjudicated_disclosed; figure-intrinsic families without an answer engine go from rung 2 to R5b; a rung starts only when its rounds fit; a re-key that cannot keep its key position is disclosed; a figure-reasoning exam joins the release gate."
    ],
-   "requires": "Any disagreement about the answer goes to ONE fresh adjudicator before any rewrite (bc.bc_key_decision): author_correct -> 'adjudicated'; solver_correct supported by >= 2 of 3 solvers -> re-key ('rekey', the question kept; R12 option swap or a disclosed K-BAL deviation); anything else -> one rung up with the adjudicator's reason, missing condition and the solvers' moves. R1.4: an OD-3 skipped key counts as 'unanimous' with assumptions_unadjudicated and adj_sample 'skipped' in its review record and registry entry; the kill-switch adjudicates the skipped keys of an undelivered batch and discloses those of a delivered batch (bc.OD3_AMBER_LINE). G-02: a disagreement about the answer is settled before any rewrite; an eligible agreed key whose text must be rewritten whatever the verdict is rewritten at once and its old text adjudicated in the next round (C_ADJ_PARALLEL); a defective verdict makes the old version undeliverable and the next rewrite rung-free.",
+   "requires": "Any disagreement about the answer goes to ONE fresh adjudicator before any rewrite (bc.bc_key_decision): author_correct -> 'adjudicated'; solver_correct supported by >= 2 of 3 solvers -> re-key ('rekey', the question kept; R12 option swap or a disclosed K-BAL deviation); anything else -> one rung up with the adjudicator's reason, missing condition and the solvers' moves.",
    "verified_by": [
     "blueprint_core.py --self-test (bc_K2*, bc_K3*, bc_K4*, bc_K6*, bc_K7_K9, bc_R12_kbal_kept)",
     "audit_canonical.py --self-test (v242-bc-*)",
-    "handshake_audit.py --self-test (H-BC)",
-    "blueprint_core.py --self-test (_r14_self_test r14_g02_* / r14_g04_*)",
-    "final_assembly.py --self-test (_r14_fa_self_test r14_g02_*)"
+    "handshake_audit.py --self-test (H-BC)"
    ]
   },
   "LAW-BC-5 PROVEN-STRUCTURE-TEXT": {

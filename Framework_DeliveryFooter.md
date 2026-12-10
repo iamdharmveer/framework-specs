@@ -1,6 +1,4 @@
-# Framework_DeliveryFooter v1.61.0 — Universal Delivery Footer (F1/F2) Contract
-# v1.61.0 — 2026-12-09 — release 2026.12.19 R1.4 (GAP-2026-12-09-R1.4 rev 2): PRECHECK / CHECK codes and the
-#   single-reviewer INFO line (G-11); the OD-3 skipped-key AMBER line (G-04).
+# Framework_DeliveryFooter v1.60.0 — Universal Delivery Footer (F1/F2) Contract
 # v1.60.0 — 2026-12-02 — release 2026.12.11 R0.5c: §LADDER-BC R5b line from the key record; B-2 line listed. Entry
 #   v1.59.0 moved to SPEC_HISTORY.md.
 ---
@@ -1271,14 +1269,7 @@ verbatim by Create S13-6 / S13-9A and MockDeliver — never composed by this con
   ⚠️ Q<n>: planned as a figure question (blueprint figure target), delivered as text — <reason>   FG-3 (v1.53.0)
   ⚠️ Q<n>: 2 of 3 reviewers available                                                         minimum results (LAW-BC-4)
   ⚠️ Q<n>: reviewer finding still open after rung 2 (<codes>) — question kept, not replaced by text   R3_FINDING_MAX_RUNG
-     (<codes>: the open findings' codes, UNCODED last; registry question_index open_findings — v1.59.0; v1.61.0:
-     an author-side pre-check finding is PRECHECK, a full-check finding CHECK — never UNCODED)
-  ℹ️ INFO single-reviewer codes resolved: Q<n> <CODE> (<resolution>); …   ONE line for the paper (v1.61.0, R1.4 G-11):
-     every blocking code ONE reviewer named on the delivered text and that is not open — resolution 'adjudicator: not
-     confirmed' or 'one reviewer only, quorum 2'
-  ⚠️ Q<n>: key not adjudicated under the OD-3 sample; a sampled adjudication in this paper found a defect
-                                                                                             OD-3 kill-switch (v1.61.0,
-                                                                                             R1.4 G-04)
+     (<codes>: the open findings' codes, UNCODED last; registry question_index open_findings — v1.59.0)
   ⚠️ Q<n>: deciding-rule check still open (G-DECIDING-RULE | G-RULE-LEAK) — reviewed and delivered as it stands  (v1.59.0)
   ⚠️ Q<n>: within-paper repeat / key leak disclosed after rung 2                              LAW-BC-2
   ⚠️ Q<n>: figure family without an answer engine — went from rung 2 to R5b (R10)             R10

@@ -526,7 +526,6 @@ FEATURE_TRIGGERS = ("MockCreate", "TestCreate")
 
 
 C_FEATURE_CUTS_R131 = True     # release 2026.12.16 R1.3.1 C1: 'stimulus' and 'nat' join 'figures' (False = 2026.12.15)
-C_READ_SCOPE_R14 = True        # release 2026.12.19 R1.4 G-08: 'multipart' and 'math' join them (False = 2026.12.18)
 
 
 def _absent_features(trigger, progress_path):
@@ -569,22 +568,6 @@ def _absent_features(trigger, progress_path):
                                          or str(e.get("answer_type") or "option").lower() != "option")
                 for e in (cm or {}).values()):
             out.append("nat")
-    if C_READ_SCOPE_R14:
-        # R1.4 G-08: multi-part stem layout (S10-2b) and maths typesetting text — an explicit False recorded by Create
-        # S3-16 AND the same answer re-derived from the saved state (bc.r14_features_possible); no written question with
-        # stem_lines. Anything unknown is served.
-        fp = bs.get("features_possible") if isinstance(bs.get("features_possible"), dict) else {}
-        try:
-            import blueprint_core as _bc_rs
-            dv = _bc_rs.r14_features_possible(bs)
-        except Exception:                               # noqa: BLE001
-            dv = {"multipart": True, "math": True}
-        if fp.get("multipart") is False and dv.get("multipart") is False and not any(
-                isinstance(e, dict) and len([x for x in (e.get("stem_lines") or []) if str(x).strip()]) >= 2
-                for e in (cm or {}).values()):
-            out.append("multipart")
-        if fp.get("math") is False and dv.get("math") is False:
-            out.append("math")
     return tuple(out)
 
 
@@ -1498,10 +1481,8 @@ def worker_report_show(a):
         print(f"REVIEW PARTS: {', '.join(rep['review_parts'])}")
     if rep["state"] == "GRADE_REQUEST":
         print(f"GRADE JOBS: {', '.join(rep['review_parts'])}")
-        for _wl in wave_plan_lines(rep["review_parts"], rep.get("exam"), rep.get("paper")):   # R1.4 G-03
-            print(_wl)
-        _ww = None if _wave8_on() else _wide_wave_size()   # R1.3.2 R2-2 (only after --wide-waves on in this run)
-        if _ww and len(rep["review_parts"]) > _parallel_max():
+        _ww = _wide_wave_size()                         # R1.3.2 R2-2 (only after --wide-waves on in this run)
+        if _ww and len(rep["review_parts"]) > int(_session_budget().get("parallel_jobs_max", 6) or 6):
             print(f"WAVE: start these {len(rep['review_parts'])} jobs in waves of up to {_ww} (R1.3.2 R2-2)")
     if rep["state"] == "ROTATE":
         print(f"PROGRESS: {rep.get('progress_sha', 'none')}")
@@ -1735,14 +1716,6 @@ def timing_log(args):
     with open(p, "w", encoding="utf-8") as fh:
         json.dump(log, fh, indent=1)
     print(f"TIMING logged: {ev['event']} {ev['t']}")
-    if ev["event"] == "run_start":                      # R1.4 G-13: the switches in force, at the start of the run
-        try:
-            for _sl in switches_lines():
-                print(_sl)
-            for _pl in project_cap_lines():             # R1.4 G-15
-                print(_pl)
-        except Exception:                               # noqa: BLE001
-            pass
     try:                                                # R1.3 T6 / T5 — report lines only; never a stop
         if ev["event"] == "jobs_return":
             for _ln in jobs_tokens_check(log.get("events") or []):
@@ -1839,23 +1812,19 @@ def standby_hint(events, out=print):
 # them when its sub-agent tool lists them, the general-purpose type otherwise (Orchestrate O2-3) — never a stop.
 LEAN_AGENT_DEFS = {
     "mtc-reviewer": ("A fresh, blind reviewer of exam questions for the mock-test framework (Step 7 STEP A2 job "
-                     "folders). Use only for a JOB_BRIEF.txt the orchestrator names. (mtc-agents 2026.12.19)",
+                     "folders). Use only for a JOB_BRIEF.txt the orchestrator names.",
                      "You are a FRESH, INDEPENDENT reviewer. Your prompt names one JOB_BRIEF.txt. Read it, then read "
                      "every file it names inside its own job folder (packet.json and the figure images), and do exactly "
                      "what it says. Never open any other folder, never guess a value you were not given, and write only "
                      "the result.json the brief asks for. Reply with the brief's ONE result line and nothing else."),
     "mtc-adjudicator": ("A fresh adjudicator of one disputed exam question for the mock-test framework (Step 7 "
-                        "STEP A2 '_adj' job folders). Use only for a JOB_BRIEF.txt the orchestrator names. "
-                        "(mtc-agents 2026.12.19)",
+                        "STEP A2 '_adj' job folders). Use only for a JOB_BRIEF.txt the orchestrator names.",
                         "You are a FRESH, INDEPENDENT adjudicator. Your prompt names one JOB_BRIEF.txt. Read it, then read "
                         "every file it names inside its own job folder, and decide exactly as it says, from the question "
                         "as a candidate sees it and the solutions given. Never open any other folder and write only the "
                         "result.json the brief asks for. Reply with the brief's ONE result line and nothing else."),
 }
 LEAN_AGENTS_FILE = "fw_lean_agents.json"
-LEAN_AGENTS_VERSION = "2026.12.19"   # R1.4: the mtc-agents plugin version this release expects (= the release that last
-#                                     changed LEAN_AGENT_DEFS; the plugin's agent descriptions end "(mtc-agents <it>)")
-C_AGENTS_VERSION_CHECK = True   # R1.4 release package rule 3 (False = 2026.12.18: any listed lean type is used)
 
 
 def install_agents(target_dir=None, out=print):
@@ -1874,27 +1843,16 @@ def install_agents(target_dir=None, out=print):
     return 0
 
 
-def lean_agents_record(value, out=print, agents_version=None):
+def lean_agents_record(value, out=print):
     """--lean-agents yes|no: what this run's orchestrator found (Orchestrate O2-3). The engine reads it to size reviewer
-    jobs (final_assembly.bv_review_qs_per_job). Returns 0 / 2 on a bad value. R1.4 (release package rule 3): with yes,
-    --agents-version <v> (the version the mtc-agents description shows) must equal LEAN_AGENTS_VERSION: missing or
-    different -> the AMBER line 'MTC-AGENTS: missing / version <v>, expected <release>' and the record says NOT
-    available (general-purpose jobs of review_qs_per_job_fallback). Never a stop."""
+    jobs (final_assembly.bv_review_qs_per_job). Returns 0 / 2 on a bad value."""
     v = str(value or "").strip().lower()
     if v not in ("yes", "no"):
         out("AGENTS: --lean-agents takes yes or no.")
         return 2
-    rel = LEAN_AGENTS_VERSION
-    av = str(agents_version or "").strip()
-    if v == "yes" and C_AGENTS_VERSION_CHECK and rel and av != rel:
-        out(f"MTC-AGENTS (AMBER): {'missing version' if not av else 'version ' + av}, expected {rel} — install or update "
-            f"the mtc-agents plugin to {rel}; this run uses the general-purpose jobs (never a stop).")
-        v = "no"
     with open(os.path.join(home_dir(), LEAN_AGENTS_FILE), "w", encoding="utf-8") as fh:
-        json.dump({"available": v == "yes", "agents_version": av or None, "expected": rel or None,
-                   "t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, fh)
-    out(f"AGENTS: lean sub-agents {'available' if v == 'yes' else 'NOT available'}"
-        + (f" (MTC-AGENTS: version {av})" if v == "yes" and av else "") + " — recorded.")
+        json.dump({"available": v == "yes", "t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, fh)
+    out(f"AGENTS: lean sub-agents {'available' if v == 'yes' else 'NOT available'} — recorded.")
     return 0
 
 
@@ -1904,7 +1862,6 @@ def lean_agents_record(value, out=print, agents_version=None):
 # the record says available false (the engine then writes jobs of review_qs_per_job_fallback, as for --lean-agents no)
 # and every later job starts as the general-purpose type — what ran before release 2026.11.19. Never a stop.
 LEAN_FAILURE_LIMIT = 2
-
 
 
 def _timing_append(ev):
@@ -1960,7 +1917,7 @@ def timing_summary(events, budget):
         except (KeyError, ValueError, TypeError):
             return None
     out, start, label, open_ph, ph = [], None, None, {}, {}
-    for e in timing_events_clean(events):              # R1.4 G-13: a 0-job jobs_start opens no review phase
+    for e in events or []:
         t, ev = _t(e), str(e.get("event") or "")
         if t is None:
             continue
@@ -2819,9 +2776,8 @@ def run_report(exam, paper, home=None, out=print):
         t5 = run_report_t5(bs, kd)                      # R0.5a T5 (measurement only)
         lines.extend(run_report_t5_lines(t5))
     log = _load_json(_timing_path()) or {"events": []}
-    evs = timing_events_clean(list(log.get("events") or []))      # R1.4 G-13: a 0-job jobs_start is not a wave
+    evs = list(log.get("events") or [])
     last = max([i for i, e in enumerate(evs) if e.get("event") == "run_start"], default=0)
-    lines[:0] = switches_lines()                       # R1.4 G-13: every switch in force, first
     u = usage_summary(evs[last:])
     lines.extend(u or ["USAGE: nothing logged for this run."])
     lines.extend(worker_totals_by_event(evs[last:]))
@@ -2832,12 +2788,6 @@ def run_report(exam, paper, home=None, out=print):
     lines.extend(adj_deferred_report(bs))                  # R1.3 T1
     lines.extend(wave_report(evs[last:]))                  # R1.3.2 R2-4
     lines.extend(fig_read_report(bs))                      # R1.3.3 T-8 (measure only)
-    lines.extend(od3_report(bs))                           # R1.4 G-04 (OD-3 measurement for R1.5)
-    lines.extend(worker_turn_report(evs[last:]))           # R1.4 G-13 / G-07 P-0
-    lines.extend([x for x in (evs[last:] and [f"ROUND {e.get('batch')}: {e.get('round')} jobs {e.get('jobs')} waves "
-                                              f"{e.get('waves')} {e.get('minutes')} min {e.get('tokens')} tok"
-                                              for e in evs[last:] if e.get('event') == 'round_close'])])   # R1.4 G-13
-    lines.extend(project_cap_lines())                      # R1.4 G-15
     for x in lines:
         out(x)
     try:
@@ -2847,190 +2797,6 @@ def run_report(exam, paper, home=None, out=print):
     except OSError:
         pass
     return 0
-
-
-# ── R1.4 G-13 (GAP-2026-12-09-R1.4 rev 2): complete run data — logging only, no switch ───────────────────────────────
-# (1) the orchestrator logs the worker's total after EVERY worker turn (`--timing-log worker_turn --reason <STATE>
-# --agent-tokens "worker=<W>"`, Orchestrate O2-11) — worker_turn_report attributes the growth by turn type (G-07 P-0);
-# (2) ONE engine call closes each round (`--round-close --exam E --paper N`): batch, round, jobs, wave sizes, minutes,
-# tokens; (3) the run report prints every C_* switch in force (switches_lines); (4) the readers drop a jobs_start that
-# started 0 jobs and count each returned job once (timing_events_clean / returned_lines).
-R14_SWITCH_MODULES = ('bootstrap', 'final_assembly', 'blueprint_core', 'spec_sections', 'audit_canonical')
-
-
-def timing_events_clean(events):
-    """G-13 — the timing events without a jobs_start that started 0 jobs (a repeated log line). Pure."""
-    return [e for e in (events or []) if isinstance(e, dict)
-            and not (e.get("event") == "jobs_start" and _jobs_count(e.get("jobs")) == 0)]
-
-
-def returned_lines(path):
-    """G-13 — {job_dir: reply line} from a returned.txt, each job once (the last line written for it). Never raises."""
-    out = {}
-    try:
-        with open(path, encoding="utf-8") as fh:
-            for ln in fh:
-                pp = ln.strip().split(" ", 1)
-                if len(pp) == 2:
-                    out[pp[0]] = pp[1]
-    except OSError:
-        pass
-    return out
-
-
-def switches_state():
-    """G-13 — {module.C_NAME: value} for every C_* switch of the engines in force (a module that cannot be imported is
-    left out). Never raises."""
-    out = {}
-    for m in R14_SWITCH_MODULES:
-        try:
-            mod = sys.modules[__name__] if m == "bootstrap" and __name__ == "bootstrap" else __import__(m)
-            for k in sorted(dir(mod)):
-                if k.startswith("C_") and k[2:3].isupper():
-                    v = getattr(mod, k)
-                    if isinstance(v, (bool, int, float, str)):
-                        out[f"{m}.{k}"] = v
-        except Exception:                               # noqa: BLE001
-            continue
-    return out
-
-
-def switches_lines(state=None):
-    """G-13 — [line]: every switch and its value, grouped — 'SWITCHES: n in force; OFF: a, b; other: c=v'. Pure."""
-    st = state if isinstance(state, dict) else switches_state()
-    if not st:
-        return ["SWITCHES: not readable."]
-    on = sorted(k for k, v in st.items() if v is True)
-    off = sorted(k for k, v in st.items() if v is False)
-    oth = sorted(f"{k}={v}" for k, v in st.items() if not isinstance(v, bool))
-    return [f"SWITCHES: {len(st)} in force — ON {len(on)}: {', '.join(on)}",
-            f"SWITCHES OFF {len(off)}: {', '.join(off) or 'none'}"] + ([f"SWITCHES other: {', '.join(oth)}"] if oth else [])
-
-
-def worker_turn_report(events):
-    """G-13 / G-07 P-0 — [line]: the worker's context growth by turn type from `worker_turn` events (reason = the
-    worker report STATE; agents worker=<W>): per type the turns and the median growth over the previous logged total of
-    the same worker life. [] when none is logged. Pure; never raises."""
-    try:
-        prev, by = None, {}
-        for e in events or []:
-            if not isinstance(e, dict):
-                continue
-            if e.get("event") == "worker_start":
-                prev = None
-                continue
-            if e.get("event") != "worker_turn":
-                continue
-            w = _room_worker_total(e)
-            if w is None:
-                continue
-            if prev is not None and w >= prev:
-                by.setdefault(str(e.get("reason") or "?"), []).append(w - prev)
-            prev = w
-        if not by:
-            return []
-        parts = []
-        for k, v in sorted(by.items()):
-            sv = sorted(v)
-            parts.append(f"{k} {len(v)} turn(s), median +{sv[len(sv) // 2]:,}")
-        return ["WORKER GROWTH by turn: " + "; ".join(parts) + " (G-13 / G-07 P-0 measurement)"]
-    except Exception:                                   # noqa: BLE001
-        return []
-
-
-def round_close(exam, paper, batch=None, out=print, home=None):
-    """G-13 — `--round-close --exam E --paper N [--batch B]`: one `round_close` line per round, appended to the timing log
-    and printed: batch(es) and round(s) from the batch state, the job folders this round wrote (returned.txt, each job
-    once), the wave sizes and minutes since the previous round_close (or run_start), and the job tokens logged in that
-    span. Always returns 0 (logging only)."""
-    home = home or home_dir()
-    try:
-        n = int(str(paper).lstrip("Mm"))
-    except (TypeError, ValueError):
-        out("ROUND CLOSE: needs --exam <E> --paper <N>.")
-        return 0
-    from datetime import datetime as _dt
-    bs = _load_json(os.path.join(home, f"{exam}_M{n}_batch_state.json")) or {}
-    rounds = {}
-    for b, st in ((bs.get("bv_by_batch") or {}).items() if isinstance(bs.get("bv_by_batch"), dict) else
-                  [(str((bs.get("bv") or {}).get("batch") or bs.get("current_batch") or "?"), bs.get("bv") or {})]):
-        if batch is None or str(b) == str(batch):
-            rounds[str(b)] = int((st or {}).get("round") or 0)
-    ret = returned_lines(os.path.join(home, f"{exam}_M{n}_bv", "returned.txt"))
-    jobs = {b: sum(1 for d in ret if f"/b{b}/r{r}/" in d) for b, r in rounds.items()}
-    p = _timing_path()
-    log = _load_json(p) or {"events": []}
-    evs = [e for e in log.get("events") or [] if isinstance(e, dict)]
-    last = max([i for i, e in enumerate(evs) if e.get("event") in ("run_start", "round_close")], default=-1)
-    span = timing_events_clean(evs[last + 1:])
-    waves = [_jobs_count(e.get("jobs")) for e in span if e.get("event") == "jobs_start" and _jobs_count(e.get("jobs"))]
-    tok = sum(int(v) for e in span if e.get("event") in ("jobs_return", "jobs_tokens")
-              for k, v in (e.get("agents") or []) if k in ("reviewer", "adjudicator", "switch") and str(v).isdigit())
-    ts = [e.get("t") for e in span if e.get("event") in ("jobs_start", "jobs_return", "jobs_tokens") and e.get("t")]
-    try:
-        mins = round((_dt.strptime(max(ts), "%Y-%m-%dT%H:%M:%SZ") - _dt.strptime(min(ts), "%Y-%m-%dT%H:%M:%SZ"))
-                     .total_seconds() / 60.0, 1) if ts else 0.0
-    except ValueError:
-        mins = 0.0
-    ev = {"t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "event": "round_close",
-          "batch": "+".join(sorted(rounds)) or "?", "round": rounds, "jobs": jobs, "waves": waves, "minutes": mins,
-          "tokens": tok}
-    log.setdefault("events", []).append(ev)
-    try:
-        with open(p, "w", encoding="utf-8") as fh:
-            json.dump(log, fh, indent=1)
-    except OSError:
-        pass
-    out(f"ROUND CLOSE: batch {ev['batch']} round {', '.join(f'{b}:{r}' for b, r in rounds.items()) or '?'} — jobs "
-        f"{', '.join(f'{b}:{j}' for b, j in jobs.items()) or 0}, waves {waves or '[]'}, {mins} min, {tok:,} job tokens")
-    return 0
-
-
-def od3_report(bs):
-    """R1.4 G-04 — [line] 'ADJ SAMPLE: eligible n, adjudicated k, rejected r' over every batch's question records
-    (bc.bc_od3_stats), plus the kill-switch when it fired. [] when no OD-3 decision was made. Never raises."""
-    try:
-        import blueprint_core as _bc4
-        b = bs if isinstance(bs, dict) else {}
-        its = [h.get("items") for h in (b.get("bv_history") or {}).values() if isinstance(h, dict)]
-        its += [st.get("items") for st in ((b.get("bv_by_batch") or {}).values() if isinstance(b.get("bv_by_batch"), dict)
-                                           else [b.get("bv") or {}]) if isinstance(st, dict)]
-        st4 = _bc4.bc_od3_stats(its)
-        if not st4["eligible"]:
-            return []
-        k = (b.get("od3") or {}) if isinstance(b.get("od3"), dict) else {}
-        return [f"ADJ SAMPLE: eligible {st4['eligible']}, adjudicated {st4['adjudicated']}, rejected {st4['rejected']}"
-                + (f" — KILL-SWITCH fired in batch {k.get('killed_batch')} (sample off for the rest of the paper)"
-                   if k.get("killed") else "")]
-    except Exception:                                   # noqa: BLE001
-        return []
-
-
-PROJECT_CAP_WARN_SHARE = 0.90
-
-
-def project_cap_lines(project_dir="/mnt/project", cap_bytes=None):
-    """R1.4 G-15 (C_PROJECT_CAP_WARN) — [line]: a warning when the project knowledge the registry hand-off goes to holds
-    more than PROJECT_CAP_WARN_SHARE of its limit (SESSION_BUDGET project_cap_bytes; the size is known only when the
-    project folder is readable). [] otherwise. Never raises."""
-    try:
-        if not C_PROJECT_CAP_WARN or not os.path.isdir(project_dir):
-            return []
-        cap = int(cap_bytes or _session_budget().get("project_cap_bytes") or 0)
-        if cap <= 0:
-            return []
-        used = sum(os.path.getsize(os.path.join(project_dir, f)) for f in os.listdir(project_dir)
-                   if os.path.isfile(os.path.join(project_dir, f)))
-        if used <= PROJECT_CAP_WARN_SHARE * cap:
-            return []
-        return [f"PROJECT CAP (AMBER): the project knowledge holds {used / 1e6:.2f} of {cap / 1e6:.2f} MB "
-                f"({100.0 * used / cap:.0f}%) — the updated registry may not fit: attach the registry in the chat "
-                f"instead, and remove an old bench file from the project (bench zips belong in the chat). R1.4 G-15"]
-    except Exception:                                   # noqa: BLE001
-        return []
-
-
-C_PROJECT_CAP_WARN = True    # release 2026.12.19 R1.4 G-15 (False = 2026.12.18: no warning)
 
 
 # release 2026.12.18 R1.3.3 T-9: a wave's late job totals (`jobs_tokens ... @<ms>`, Orchestrate O2-3) join the wave's
@@ -3111,57 +2877,9 @@ def wave_report(events):
 WAVE_FILE = "fw_wave.json"
 
 
-def _parallel_max():
-    """R1.4 G-03 — the wave cap in force (final_assembly.bv_parallel_max: parallel_jobs_max with C_WAVE8, else 6)."""
-    try:
-        import final_assembly as _fa
-        return int(_fa.bv_parallel_max())
-    except Exception:                                   # noqa: BLE001
-        return min(6, int(_session_budget().get("parallel_jobs_max", 6) or 6))
-
-
-def _wave8_on():
-    """R1.4 G-03 — final_assembly.C_WAVE8 (False when the engine cannot be imported). Never raises."""
-    try:
-        import final_assembly as _fa
-        return bool(getattr(_fa, "C_WAVE8", False))
-    except Exception:                                   # noqa: BLE001
-        return False
-
-
-def wave_plan_lines(parts, exam=None, paper=None):
-    """R1.4 G-03 — [line]: the WAVE PLAN of one GRADE_REQUEST (final_assembly.bv_wave_plan at this run's wave size,
-    each batch's rounds left read from its batch state when given). [] when C_WAVE8 is off. Never raises."""
-    try:
-        if not _wave8_on():
-            return []
-        import final_assembly as _fa
-        w = _fa.bv_wave_size(home_dir())
-        rl = {}
-        try:
-            bs = _load_json(os.path.join(home_dir(), f"{exam}_M{int(str(paper))}_batch_state.json")) or {}
-            import blueprint_core as _bc
-            for b, st in (bs.get("bv_by_batch") or {"": bs.get("bv") or {}}).items():
-                if isinstance(st, dict):
-                    rl[str(st.get("batch") or b)] = max(0, int(_bc.BV_MAX_ROUNDS) - int(st.get("round") or 0))
-        except Exception:                               # noqa: BLE001
-            rl = {}
-        plan = _fa.bv_wave_plan(parts, w, rl)
-        out = [f"WAVE PLAN: {len(parts)} job(s) in {len(plan)} wave(s) of up to {w} (R1.4 G-03) — start each wave in ONE "
-               f"message, the next wave when the previous one has returned:"]
-        out += [f"  WAVE {i}: {', '.join(x)}" for i, x in enumerate(plan, 1)]
-        return out
-    except Exception:                                   # noqa: BLE001
-        return []
-
-
 def wide_waves(on, out=print):
-    if _wave8_on():                                     # R1.4 G-03: waves of up to parallel_jobs_max by default
-        out(f"WAVE: --wide-waves is no longer needed — waves of up to "
-            f"{_parallel_max()} are on by default (R1.4 G-03); ignored.")
-        return 0
     b = _session_budget()
-    pmax = _parallel_max()
+    pmax = int(b.get("parallel_jobs_max", 6) or 6)
     tr = int(b.get("parallel_jobs_try", pmax) or pmax)
     rec = {"enabled": bool(on), "size": tr, "t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     try:
@@ -3178,28 +2896,7 @@ def wide_waves(on, out=print):
 
 def wave_refused(n, out=print):
     b = _session_budget()
-    pmax = _parallel_max()
-    if _wave8_on():                                     # R1.4 G-03: step down by one, never below parallel_jobs_floor
-        floor = int(b.get("parallel_jobs_floor", 6) or 6)
-        try:
-            n = int(str(n))
-        except ValueError:
-            out("WAVE: --wave-refused needs the number of jobs the tool refused to start together.")
-            return 0
-        if n <= floor:
-            out(f"WAVE: {n} <= parallel_jobs_floor {floor} — Orchestrate O2-3 G-15 applies (halve the wave for this run).")
-            return 0
-        size = max(floor, min(pmax, n - 1))
-        try:
-            os.makedirs(home_dir(), exist_ok=True)
-            with open(os.path.join(home_dir(), WAVE_FILE), "w", encoding="utf-8") as fh:
-                json.dump({"refused": True, "size": size,
-                           "t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, fh)
-        except OSError as e:
-            out(f"WAVE: not recorded ({e}) — start the same jobs in waves of {size}; never a stop.")
-            return 0
-        out(f"WAVE: the tool refused {n} at once — start the same jobs again in waves of {size} (R1.4 G-03).")
-        return 0
+    pmax = int(b.get("parallel_jobs_max", 6) or 6)
     try:
         n = int(str(n))
     except ValueError:
@@ -3227,7 +2924,7 @@ def _wide_wave_size():
             return None                                 # cheap path: no wide waves this run (no engine import)
         import final_assembly as _fa
         w = _fa.bv_wave_size(home_dir())
-        pmax = _parallel_max()
+        pmax = int(_session_budget().get("parallel_jobs_max", 6) or 6)
         return w if w > pmax else None
     except Exception:                                   # noqa: BLE001
         return None
@@ -3754,20 +3451,11 @@ def ns_session_start(exam, paper, level=None, subject=None, topic=None, resume=F
     if not blocks:
         out(f'FW-NS: {spec_path} has no ENGINE-RUN block — nothing to run (read the spec as before).')
         return 2, ns
-    _qpath = os.path.join(home_dir(), f"{exam}_M{paper}_setup_b0_r0.log") if C_SETUP_QUIET else None
     for line, src in blocks:
         src = src.replace('"[ExamCode]"', repr(exam)).replace("'[ExamCode]'", repr(exam))
         if 'RESUME = False' in src and resume:
             src = src.replace('RESUME = False', 'RESUME = True', 1)
-        if _qpath:                                      # R1.4 G-07: the block's output to the setup log, action lines here
-            import io as _io_q
-            import contextlib as _cl_q
-            _buf_q = _io_q.StringIO()
-            with _cl_q.redirect_stdout(_buf_q):
-                res = _ns_exec_block(src, f'<{os.path.basename(spec_path)}:{line}>', ns, meta)
-            setup_quiet_emit(_buf_q.getvalue(), _qpath, f"{os.path.basename(spec_path)}:{line}", out=out)
-        else:
-            res = _ns_exec_block(src, f'<{os.path.basename(spec_path)}:{line}>', ns, meta)
+        res = _ns_exec_block(src, f'<{os.path.basename(spec_path)}:{line}>', ns, meta)
         if res is not None:
             lost = ns_save(ns, meta, exam, paper)
             if res[0] == 'exit':
@@ -3783,31 +3471,6 @@ def ns_session_start(exam, paper, level=None, subject=None, topic=None, resume=F
     out(f'FW-NS SESSION READY {exam} M{paper}: {len(blocks)} engine blocks run'
         + (f'; not saved: {sorted(lost)}' if lost else '') + '.')
     return 0, ns
-
-
-C_SETUP_QUIET = False   # release 2026.12.19 R1.4 G-07 (shipped OFF until the P-0 per-turn log measures it; False = 2026.12.18)
-
-
-def setup_quiet_emit(text, path, where, out=print):
-    """R1.4 G-07 — write one session-start block's output to the setup log and print the lines a worker acts on
-    (final_assembly.bv_quiet_keep: everything but PASS lines and data dumps) plus one count line. Never raises."""
-    lines = str(text or '').splitlines()
-    try:
-        with open(path, 'a', encoding='utf-8') as fh:
-            fh.write(f"== {where}\n" + str(text or '') + ('' if str(text or '').endswith('\n') else '\n'))
-    except OSError:
-        for ln in lines:
-            out(ln)
-        return
-    try:
-        import final_assembly as _fa_q
-        keep = [ln for ln in lines if _fa_q.bv_quiet_keep(ln)]
-    except Exception:                                   # noqa: BLE001
-        keep = lines
-    for ln in keep:
-        out(ln)
-    if len(keep) < len(lines):
-        out(f"SETUP ({where}): {len(lines)} line(s), {len(keep)} shown — full output in {path} (R1.4 G-07)")
 
 
 def ns_run_file(path, exam, paper, out=print):
@@ -3956,8 +3619,6 @@ def main():
     ap.add_argument("--standby-status", action="store_true")
     ap.add_argument("--install-agents", action="store_true")
     ap.add_argument("--lean-agents", default=None, metavar="yes|no")
-    ap.add_argument("--agents-version", default=None, metavar="V",
-                    help="R1.4: with --lean-agents yes, the version the mtc-agents description shows")
     ap.add_argument("--lean-failure", default=None, metavar='"<error text>"',
                     help="a lean-type job failed for a non-limit reason (Orchestrate O2-3 v1.16.0, Phase 1C)")
     # 2026.11.19: the trigger's optional --auto-continue (Create S2-1) is the ORCHESTRATOR's flag; a worker that passes
@@ -3976,7 +3637,6 @@ def main():
     ap.add_argument("--agent-tokens", default=None, metavar='"worker=N reviewer=N ..."',
                     help="with --timing-log: token totals the sub-agent tool reported (Phase 1A)")
     ap.add_argument("--run-report", action="store_true", help="quality + usage report of a paper (Phase 1A)")
-    ap.add_argument("--round-close", action="store_true", help="R1.4 G-13: close one review round in the timing log")
     ap.add_argument("--worker-room", default=None, metavar="MESSAGE",
                     help="R1-9: the O2-5 / O2-10 room decision for continue | last-continue | user-message | "
                          "final-assembly | review-returned | grade-returned | standby")
@@ -4121,15 +3781,13 @@ def main():
     if args.install_agents:
         sys.exit(install_agents())
     if args.lean_agents is not None:
-        sys.exit(lean_agents_record(args.lean_agents, agents_version=args.agents_version))
+        sys.exit(lean_agents_record(args.lean_agents))
     if args.lean_failure is not None:
         sys.exit(lean_failure(args.lean_failure))
     if args.promote_standby:
         sys.exit(promote_standby(args))
     if args.run_report:
         sys.exit(run_report(args.exam, args.paper))
-    if args.round_close:
-        sys.exit(round_close(args.exam, args.paper, args.batch))
     if args.wide_waves is not None:
         sys.exit(wide_waves(args.wide_waves == "on"))
     if args.wave_refused is not None:
@@ -4292,135 +3950,6 @@ def main():
     notice = orchestrated_notice(args.trigger) if args.trigger else None
     if notice:
         print("\n" + notice)
-
-
-def _r14_self_test(check, fx, tmp, env, run):
-    """R1.4 (GAP-2026-12-09-R1.4 rev 2): G-13 round close, switches, clean readers, worker growth; G-03 wave plan / --wide-waves
-    ignored / step-down floor; G-04 the ADJ SAMPLE line; G-08 multipart / math cuts; G-07 setup quiet; G-15 project cap."""
-    global C_READ_SCOPE_R14, C_PROJECT_CAP_WARN
-    td = os.path.join(tmp, "r14")
-    os.makedirs(td, exist_ok=True)
-    old_home = os.environ.get("FW_HOME")
-    try:
-        os.environ["FW_HOME"] = td
-        # G-13 readers
-        ev = [{"event": "run_start", "t": "2026-12-19T05:00:00Z"},
-              {"event": "jobs_start", "t": "2026-12-19T05:01:00Z", "jobs": 0},
-              {"event": "jobs_start", "t": "2026-12-19T05:01:02Z", "jobs": 8},
-              {"event": "jobs_return", "t": "2026-12-19T05:04:00Z", "agents": [["reviewer", 1000], ["adjudicator", 500]]},
-              {"event": "jobs_start", "t": "2026-12-19T05:04:10Z", "jobs": 4},
-              {"event": "jobs_tokens", "t": "2026-12-19T05:06:00Z", "agents": [["reviewer", 700], ["worker", 99]]}]
-        check("r14 G-13: a 0-job jobs_start is dropped by every reader", len(timing_events_clean(ev)) == 5
-              and all(e.get("jobs") != 0 for e in timing_events_clean(ev)))
-        with open(os.path.join(td, TIMING_FILE), "w", encoding="utf-8") as fh:
-            json.dump({"events": ev}, fh)
-        os.makedirs(os.path.join(td, "EX_M1_bv"), exist_ok=True)
-        with open(os.path.join(td, "EX_M1_bv", "returned.txt"), "w", encoding="utf-8") as fh:
-            fh.write("/h/EX_M1_bv/b1/r2/reviewer_1 REVIEW DONE\n/h/EX_M1_bv/b1/r2/reviewer_1 REVIEW DONE\n"
-                     "/h/EX_M1_bv/b1/r2/q3_adj ADJUDICATE DONE\n/h/EX_M1_bv/b1/r1/reviewer_1 REVIEW DONE\n")
-        with open(os.path.join(td, "EX_M1_batch_state.json"), "w", encoding="utf-8") as fh:
-            json.dump({"current_batch": 1, "bv": {"batch": 1, "round": 2}}, fh)
-        o = []
-        round_close("EX", "1", out=o.append, home=td)
-        rc_ev = (_load_json(os.path.join(td, TIMING_FILE)) or {}).get("events", [])[-1]
-        check("r14 G-13: --round-close writes one line per round (jobs once each, waves, minutes, tokens)",
-              rc_ev.get("event") == "round_close" and rc_ev.get("jobs") == {"1": 2} and rc_ev.get("waves") == [8, 4]
-              and rc_ev.get("tokens") == 2200 and rc_ev.get("minutes") == 5.0 and o and o[0].startswith("ROUND CLOSE"))
-        o2 = []
-        round_close("EX", "1", out=o2.append, home=td)
-        rc2 = (_load_json(os.path.join(td, TIMING_FILE)) or {}).get("events", [])[-1]
-        check("r14 G-13: the next round counts only what came after the last round_close",
-              rc2.get("waves") == [] and rc2.get("tokens") == 0 and returned_lines("/nonexistent") == {})
-        sl = switches_lines({"a.C_X": True, "b.C_Y": False, "c.C_Z": 3})
-        st = switches_state()
-        check("r14 G-13: every switch and its value is printed", sl[0].startswith("SWITCHES: 3 in force — ON 1: a.C_X")
-              and "b.C_Y" in sl[1] and "c.C_Z=3" in sl[2] and st.get("final_assembly.C_WAVE8") is True
-              and st.get("blueprint_core.C_ADJ_SAMPLE") is True and "bootstrap.C_READ_SCOPE_R14" in st)
-        wt = [{"event": "worker_start"}, {"event": "worker_turn", "reason": "SETUP", "agents": [["worker", 344937]]},
-              {"event": "worker_turn", "reason": "GRADE_REQUEST", "agents": [["worker", 360000]]},
-              {"event": "worker_turn", "reason": "GRADE_REQUEST", "agents": [["worker", 380000]]},
-              {"event": "worker_turn", "reason": "BATCH_DELIVERED", "agents": [["worker", 390000]]}]
-        wr = worker_turn_report(wt)
-        check("r14 G-13 / G-07 P-0: worker growth by turn type", wr and "GRADE_REQUEST 2 turn(s), median +20,000" in wr[0]
-              and "BATCH_DELIVERED 1 turn(s), median +10,000" in wr[0] and worker_turn_report([]) == [])
-        # G-04 run report line
-        bs4 = {"bv": {"items": {"1": {"od3_log": [{"sha": "a", "sampled": False, "verdict": None},
-                                                  {"sha": "b", "sampled": True, "verdict": "confirmed"}]},
-                                "2": {"od3_log": [{"sha": "c", "sampled": True, "verdict": "rejected"}]}}},
-               "od3": {"killed": True, "killed_batch": "1"}}
-        check("r14 G-04: ADJ SAMPLE line", od3_report(bs4) == ["ADJ SAMPLE: eligible 3, adjudicated 2, rejected 1 — "
-                                                              "KILL-SWITCH fired in batch 1 (sample off for the rest of "
-                                                              "the paper)"] and od3_report({}) == [])
-        # G-03: wave plan printed with GRADE JOBS, --wide-waves ignored, step-down floor
-        wpl = wave_plan_lines(["/h/b1/r1/reviewer_1", "/h/b1/r1/q2_adj"], "EX", "1")
-        ow = []
-        wide_waves(True, out=ow.append)
-        orf = []
-        wave_refused(8, out=orf.append)
-        r1 = _load_json(os.path.join(td, WAVE_FILE)) or {}
-        wave_refused(7, out=orf.append)
-        r2 = _load_json(os.path.join(td, WAVE_FILE)) or {}
-        wave_refused(6, out=orf.append)
-        check("r14 G-03: wave plan, --wide-waves ignored, a refused wave steps down by one never below 6",
-              wpl and wpl[0].startswith("WAVE PLAN: 2 job(s) in 1 wave(s) of up to 8") and "q2_adj, /h/b1/r1/reviewer_1" in wpl[1]
-              and "no longer needed" in ow[0] and r1.get("size") == 7 and r1.get("refused") is True
-              and r2.get("size") == 6 and "halve" in orf[-1])
-        # G-08: multipart / math cuts need the recorded False AND the state-derived False
-        bsp = os.path.join(td, "EX_M1_batch_state.json")
-        base8 = {"batch_plan": [{"batch_id": 1}], "figural_qs": {}, "l2_sources": {},
-                 "features_possible": {"nat": True, "stimulus": True, "multipart": False, "math": False},
-                 "shape_plan": {"1": "identify_product"}, "subtopic_by_qnum": {"1": "oc.a"},
-                 "math_typeset": {"subjects": {"Org": {"mode": "off"}}, "subject_of": {"oc.a": "Org"}},
-                 "stem_form": {"statement_forms": {}}}
-        with open(bsp, "w", encoding="utf-8") as fh:
-            json.dump(base8, fh)
-        a1 = _absent_features("TestCreate", bsp)
-        with open(bsp, "w", encoding="utf-8") as fh:
-            json.dump(dict(base8, shape_plan={"1": "statements"},
-                           math_typeset={"subjects": {"Org": {"mode": "strict"}}, "subject_of": {"oc.a": "Org"}}), fh)
-        a2 = _absent_features("TestCreate", bsp)
-        with open(bsp, "w", encoding="utf-8") as fh:
-            json.dump(dict(base8, features_possible={"nat": True, "stimulus": True}), fh)
-        a3 = _absent_features("TestCreate", bsp)
-        with open(bsp, "w", encoding="utf-8") as fh:
-            json.dump(base8, fh)
-        C_READ_SCOPE_R14 = False
-        try:
-            a4 = _absent_features("TestCreate", bsp)
-        finally:
-            C_READ_SCOPE_R14 = True
-        check("r14 G-08: multipart / math cut only on a recorded AND derived False; switch off = 2026.12.18",
-              "multipart" in a1 and "math" in a1 and "multipart" not in a2 and "math" not in a2
-              and "multipart" not in a3 and "math" not in a3 and "multipart" not in a4 and "math" not in a4)
-        # G-07: the setup quiet filter keeps every action line and logs everything
-        qp = os.path.join(td, "setup.log")
-        oq = []
-        setup_quiet_emit("[  ok ] A fine\nS3-13: KEY_BUDGET_FALLBACK — x\nHARD STOP [HS:INFRA] y\nplain info\n", qp, "S:1",
-                         out=oq.append)
-        check("r14 G-07: setup output to the log, action lines kept", oq[:3] == ["S3-13: KEY_BUDGET_FALLBACK — x",
-                                                                            "HARD STOP [HS:INFRA] y", "plain info"]
-              and "4 line(s), 3 shown" in oq[3] and "[  ok ] A fine" in open(qp, encoding="utf-8").read()
-              and C_SETUP_QUIET is False)
-        # G-15: project cap
-        pd = os.path.join(td, "proj")
-        os.makedirs(pd, exist_ok=True)
-        with open(os.path.join(pd, "big.bin"), "wb") as fh:
-            fh.write(b"x" * 950)
-        p1 = project_cap_lines(pd, cap_bytes=1000)
-        p2 = project_cap_lines(pd, cap_bytes=2000)
-        C_PROJECT_CAP_WARN = False
-        try:
-            p3 = project_cap_lines(pd, cap_bytes=1000)
-        finally:
-            C_PROJECT_CAP_WARN = True
-        check("r14 G-15: warn above 90% of the project limit with the attach-in-chat instruction",
-              p1 and "PROJECT CAP (AMBER)" in p1[0] and "attach the registry in the chat" in p1[0] and p2 == [] and p3 == []
-              and project_cap_lines("/nonexistent-dir") == [])
-    finally:
-        if old_home is None:
-            os.environ.pop("FW_HOME", None)
-        else:
-            os.environ["FW_HOME"] = old_home
 
 
 def _r133_self_test(check, fx, tmp, env, run):
@@ -5485,22 +5014,9 @@ def self_test():
         _rec = json.load(open(os.path.join(tmp, LEAN_AGENTS_FILE), encoding="utf-8"))
         check("lean-agents: yes|no recorded, anything else refused",
               rc_bad == 2 and rc_no == 0 and _rec.get("available") is False)
-        _av = []
-        lean_agents_record("yes", out=_av.append, agents_version="2026.12.02")
-        _ra1 = json.load(open(os.path.join(tmp, LEAN_AGENTS_FILE), encoding="utf-8"))
-        lean_agents_record("yes", out=_av.append)
-        _ra2 = json.load(open(os.path.join(tmp, LEAN_AGENTS_FILE), encoding="utf-8"))
-        lean_agents_record("yes", out=_av.append, agents_version=LEAN_AGENTS_VERSION)
-        _ra3 = json.load(open(os.path.join(tmp, LEAN_AGENTS_FILE), encoding="utf-8"))
-        check("R1.4 release package: an mtc-agents version other than this release (or none) is AMBER and falls back to "
-              "the general-purpose jobs; the matching version is recorded and used",
-              _ra1.get("available") is False and "version 2026.12.02, expected" in _av[0]
-              and _ra2.get("available") is False and "missing version" in _av[2]
-              and _ra3.get("available") is True and _ra3.get("agents_version") == LEAN_AGENTS_VERSION
-              and f"MTC-AGENTS: version {LEAN_AGENTS_VERSION}" in _av[-1])
         # 2026.12.03 (Phase 1C): two lean-type failures drop the lean types for the run; --lean-agents yes resets
         _lf = []
-        lean_agents_record("yes", out=_lf.append, agents_version=LEAN_AGENTS_VERSION)
+        lean_agents_record("yes", out=_lf.append)
         _tlp = os.path.join(tmp, TIMING_FILE)
         if os.path.exists(_tlp):
             os.remove(_tlp)
@@ -5513,7 +5029,7 @@ def self_test():
         _r3 = json.load(open(os.path.join(tmp, LEAN_AGENTS_FILE), encoding="utf-8"))
         _evs = (json.load(open(_tlp, encoding="utf-8")).get("events") or [])
         _usl = usage_summary(_evs)
-        lean_agents_record("yes", out=_lf.append, agents_version=LEAN_AGENTS_VERSION)
+        lean_agents_record("yes", out=_lf.append)
         _r4 = json.load(open(os.path.join(tmp, LEAN_AGENTS_FILE), encoding="utf-8"))
         check("lean failure: 1 of 2 keeps the lean types; 2 drops them (available false, one lean_fallback event, USAGE "
               "line); a 3rd changes nothing; --lean-agents yes starts a new run clean",
@@ -5916,9 +5432,6 @@ def self_test():
     _h22 = os.path.join(tmp, "home22")
     os.makedirs(_h22, exist_ok=True)
     os.environ["FW_HOME"] = _h22
-    import final_assembly as _fa22                      # R1.4 G-03: the R1.3.2 rule is tested with C_WAVE8 off
-    _w8_22 = _fa22.C_WAVE8
-    _fa22.C_WAVE8 = False
     try:
         _o22 = []
         wide_waves(True, out=_o22.append)
@@ -5941,12 +5454,10 @@ def self_test():
         _r4 = _load_json(os.path.join(_h22, WAVE_FILE))
         check("review: a bare --wide-waves is ON; copied onto another command it is ignored (one line, that command runs, "
               "no argument error)",
-              _p1.returncode == 0 and ("wide waves ON" in _p1.stdout or "--wide-waves is no longer needed" in _p1.stdout)
-              and _p2.returncode == 0
+              _p1.returncode == 0 and "wide waves ON" in _p1.stdout and _p2.returncode == 0
               and "ignored in this command" in _p2.stdout and "TIMING logged: probe22" in _p2.stdout
               and _r4.get("enabled") is True)
     finally:
-        _fa22.C_WAVE8 = _w8_22
         if _old_h22 is None:
             os.environ.pop("FW_HOME", None)
         else:
@@ -5954,7 +5465,6 @@ def self_test():
     # ── R1.3.1 Part A (GAP-2026-12-07-R1.3.1-PLAN rev 2), on the fixture corpus before it is removed ──
     _r131_self_test(check, fx, tmp, env, run)
     _r133_self_test(check, fx, tmp, env, run)
-    _r14_self_test(check, fx, tmp, env, run)          # R1.4 (GAP-2026-12-09-R1.4 rev 2)
     shutil.rmtree(tmp, ignore_errors=True)
     # 2026.11.13 — the python session (--session-start / --run-block)
     _ns_ok, _ns_bad = ns_self_test()

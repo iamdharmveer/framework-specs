@@ -15,11 +15,6 @@
 # section_rules.md / subtopic_manifest.json / registry.json. The SAME script
 # audits any exam with valid Step 0/1/2 outputs.
 #
-# v2.54 — 2026-12-09 — GAP-2026-12-09-R1.4 rev 2 (release 2026.12.19 R1.4): G-09 — NEW A-KPAT-STRUCT (gate_kpat_struct,
-#   KPAT_STRUCT_FROM_RELEASE): the single-answer MCQ key must not be readable off its structure (aligned block
-#   permutation share, period repeats — bc.key_struct_findings); the block share FAILS on a paper of release
-#   2026.12.19+ (WARN before); a period repeat alone is WARN (advisory: a review re-key moves keys after the budget).
-#   src['producer_release'] read from the key file.
 # v2.53 — 2026-12-08 — GAP-2026-12-08-R1.3.3-PLAN rev 2 (release 2026.12.18 R1.3.3): T-9 — A-DUP on the first paper of
 #   a series (no earlier paper in papers_completed, this paper's own id aside) is OK "no earlier paper in this series",
 #   not the "stem_texts empty" WARN (R1.3.1 bench). Switch C_ADUP_FIRST_PAPER (False = v2.52). T-6 (owner OD-8): NEW
@@ -1146,7 +1141,6 @@ def load_sources(args):
         src['concept_map'] = _key_data.get('concept_map', {})
         src['rpar_from_key'] = True                    # v2.48: A-RENDER-PARITY reads the sidecar record (N-12)
         src['answers'] = _key_data.get('answers', {})
-        src['producer_release'] = str(_key_data.get('producer_release') or '')    # v2.54 A-KPAT-STRUCT severity
         src['nf_disclosed'] = _key_data.get('nf_disclosed', {}) if isinstance(_key_data.get('nf_disclosed'), dict) else {}  # v2.41
         # GAP-2026-11-04 B5/B6: the paper's S3-2e quality_readiness record reaches the
         # PER-BATCH audit too (no registry entry exists before S13-4) — from the sidecar if
@@ -6956,67 +6950,6 @@ def gate_intradup(src, blocks):
         _ok('A-INTRADUP', 'no two items share a template or a key structure.')
 
 
-# v2.54 (release 2026.12.19 R1.4 G-09, GAP-2026-12-09-R1.4 rev 2): A-KPAT-STRUCT — the answer key must not be readable
-# off its own structure. Over the single-answer MCQ keys of each section in paper order (bc.key_struct_findings): FAIL
-# when more than half of the aligned option-count blocks hold every option once (at least 3 blocks) — only a budget
-# makes that. A run of keys that repeats with period p (2 <= p <= n//2) over 2p keys ALONE is WARN (advisory): the
-# budget never holds one, but a review re-key / permute / R5b key decision after S3-13 can make one (about 1 paper in
-# 4 per re-key), so it never costs a sweep. Fewer than 8 such keys: skipped. A paper produced before release 2026.12.19
-# (the key file's producer_release) gets the block finding as WARN (AMBER) — its budget was built by the least-used
-# builder and is never rebuilt (LAW-RESUME-AUTO).
-KPAT_STRUCT_FROM_RELEASE = '2026.12.19'
-
-
-def gate_kpat_struct(src, blocks):
-    try:
-        import blueprint_core as _bcr
-    except Exception:                                   # noqa: BLE001
-        _warn('A-KPAT-STRUCT', 'blueprint_core not importable — key structure not checked (dormant).')
-        return
-    ans = src.get('answers') or {}
-    if not ans:
-        _ok('A-KPAT-STRUCT', 'answer key not supplied (--key) — dormant.')
-        return
-    cm = src.get('concept_map') or {}
-    secs = src.get('sections') or []
-    qn = sorted(int(b.qnum) for b in blocks if b.qnum is not None)
-
-    def _sec(q):
-        for i, s in enumerate(secs):
-            r = s.get('q_range') if isinstance(s, dict) else None
-            if r and int(r[0]) <= q <= int(r[1]):
-                return i
-        return 0
-    by = {}
-    for q in qn:
-        e = cm.get(str(q)) if isinstance(cm.get(str(q)), dict) else {}
-        v = ans.get(str(q))
-        if str(e.get('qtype') or 'mcq').lower() != 'mcq' or isinstance(v, (list, dict)) or not str(v).isdigit():
-            continue
-        by.setdefault(_sec(q), []).append(int(v))
-    oc = max([len(e.get('option_texts') or []) for e in cm.values() if isinstance(e, dict)] + [0]) or 4
-    keys = [by[k] for k in sorted(by)]
-    if sum(len(x) for x in keys) < _bcr.KEY_STRUCT_MIN_FREE:
-        _ok('A-KPAT-STRUCT', f'{sum(len(x) for x in keys)} single-answer MCQ key(s) — fewer than '
-                             f'{_bcr.KEY_STRUCT_MIN_FREE}: K-BAL only (skipped).')
-        return
-    f = _bcr.key_struct_findings(keys, oc if oc in (4, 5) else 4)
-    if not f:
-        _ok('A-KPAT-STRUCT', 'the key is not predictable from its structure (block share and period repeats).')
-        return
-    rel = str(src.get('producer_release') or '')
-    blk = [x for x in f if not x.startswith('section ')]     # the aligned-block share: only a budget makes it
-    if blk and rel >= KPAT_STRUCT_FROM_RELEASE:
-        _fail('A-KPAT-STRUCT', '; '.join(f) + ' — the answer budget broke the structure rule (KEY_BUDGET_FALLBACK?)')
-    elif blk:
-        _warn('A-KPAT-STRUCT', '; '.join(f) + ' — the budget is rebuilt only for a new paper (LAW-RESUME-AUTO)')
-    else:
-        # a period repeat alone: a re-key / permute / R5b key decision in review changes keys after S3-13 (one re-key
-        # makes one in about 1 paper of 4) — advisory, never a sweep (the budget itself never holds one)
-        _warn('A-KPAT-STRUCT', '; '.join(f) + ' — a period repeat only (review re-keys move keys after the budget; '
-                                              'advisory)')
-
-
 def gate_keyleak(src, blocks):
     """A-KEYLEAK (F-07) — an item's key value printed as given data in another item's stem or options. The
     later item's dataset is changed. Trivial values and the exam's common PYQ constants are exempt."""
@@ -7460,7 +7393,6 @@ def run_audit(args):
     _safe_gate('A-OPTPART', gate_optpart, src, blocks)        # F-05 MIP = 1 share
     _safe_gate('A-INTRADUP', gate_intradup, src, blocks)      # F-07 within-paper template repeats
     _safe_gate('A-KEYLEAK', gate_keyleak, src, blocks)        # F-07 cross-item answer leak
-    _safe_gate('A-KPAT-STRUCT', gate_kpat_struct, src, blocks)   # v2.54 R1.4 G-09: key structure
     _safe_gate('A-CLASSMIX', gate_classmix, src)              # F-10 question-class mix
     _safe_gate('A-SUBJBAND', gate_subjband, src)              # F-11 band mix per subject
     _safe_gate('A-STEMFIG', gate_stemfig, src)                # F-09 stem-figure + drawing convention
@@ -7869,7 +7801,7 @@ def gate_cert(src, args):
 # cert_contract before writing). Readers: gate_cert / gate_cert_late (S13-4c). A new quality_status prefix MUST be
 # added to QUALITY_STATUS_PREFIXES and CERT_OUTCOME in the same release, with a writer->reader round-trip self-test
 # naming it (CI gate CERT-CONTRACT, mock_sync_audit MS-CERT).
-AUDITOR_ID = 'audit_canonical v2.54'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
+AUDITOR_ID = 'audit_canonical v2.53'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
 CERT_SCHEMAS = (2, 3)                              # 2: v2.35-v2.43 writers (still read); 3: v2.44+
 QUALITY_STATUS_PREFIXES = ('CERTIFIED', 'UNRESOLVED', 'DISCLOSED', 'ESCALATED')
 # The certificate outcome of each stamp prefix: 'none' (no accepted finding), 'uncertified' (uncertified_items ->
@@ -9604,7 +9536,7 @@ def layer1_checklist(blocks, src, results=None, doc=None):
 def layer1_report_text(rows, results=None, title=''):
     """The gate report file: the checklist lines, the count line, then the auditor's own lines (Layer 2)."""
     res = list(RESULTS if results is None else results)
-    lines = [f'LAYER 1 GATE CHECKLIST{(" — " + title) if title else ""} (engine: {AUDITOR_ID}, S4-11)']
+    lines = [f'LAYER 1 GATE CHECKLIST{(" — " + title) if title else ""} (engine: audit_canonical v2.53, S4-11)']
     lines += [f'[{st:<7s}] {g:<20s} {n}' for st, g, n in rows]
     lines.append(f'{len(rows)} G-* items — FAIL {sum(1 for r in rows if r[0] == "FAIL")}, NOT RUN '
                  f'{sum(1 for r in rows if r[0] == "NOT RUN")}, worker lines {sum(1 for r in rows if r[0] == "WORKER")}')
@@ -16012,55 +15944,6 @@ def self_test():
           and [f['q'] for f in ITEM_FINDINGS if f['gate'] == 'A-KEYLEAK'] == ['96'])
     _reset(); gate_keyleak({'concept_map': _cmD, 'answers': {'41': 1, '96': 1}}, [])
     check('v241-A-KEYLEAK-other-key-clean', [l for l, c, m in RESULTS if c == 'A-KEYLEAK'] == ['OK'])
-    # v2.54 (R1.4 G-09): A-KPAT-STRUCT — the R1.3.3 bench key (5 of 5 permutation blocks, Q1-8 repeated as Q9-16) FAILS
-    # on a paper of this release, is AMBER (WARN) on one produced before it, a sampled key passes, too few keys skip
-    class _BK:
-        def __init__(self, q):
-            self.qnum = q
-    _bk20 = [_BK(q) for q in range(1, 21)]
-    _k133 = [3, 1, 2, 4, 2, 3, 1, 4, 3, 1, 2, 4, 2, 3, 1, 4, 2, 4, 1, 3]
-    _cm20 = {str(q): {'qtype': 'mcq', 'option_texts': ['a', 'b', 'c', 'd']} for q in range(1, 21)}
-    _ans133 = {str(q): _k133[q - 1] for q in range(1, 21)}
-    import blueprint_core as _bc_kp14
-    _ok_b = _bc_kp14.build_answer_budget_r14(20, None, paper_id='EX:MOCK:M01')[0]
-    _reset(); gate_kpat_struct({'answers': _ans133, 'concept_map': _cm20, 'producer_release': '2026.12.19'}, _bk20)
-    _ks_new = [(l, m) for l, c, m in RESULTS if c == 'A-KPAT-STRUCT']
-    _reset(); gate_kpat_struct({'answers': _ans133, 'concept_map': _cm20, 'producer_release': '2026.12.18'}, _bk20)
-    _ks_old = [l for l, c, m in RESULTS if c == 'A-KPAT-STRUCT']
-    _reset(); gate_kpat_struct({'answers': _ok_b, 'concept_map': _cm20, 'producer_release': '2026.12.19'}, _bk20)
-    _ks_ok = [l for l, c, m in RESULTS if c == 'A-KPAT-STRUCT']
-    _reset(); gate_kpat_struct({'answers': {}, 'concept_map': _cm20}, _bk20)
-    _ks_dor = [l for l, c, m in RESULTS if c == 'A-KPAT-STRUCT']
-    _reset(); gate_kpat_struct({'answers': {str(q): _k133[q - 1] for q in range(1, 8)}, 'concept_map': _cm20,
-                                'producer_release': '2026.12.19'}, _bk20[:7])
-    _ks_few = [(l, m) for l, c, m in RESULTS if c == 'A-KPAT-STRUCT']
-    _reset(); gate_kpat_struct({'answers': dict(_ans133, **{str(q): [1, 2] for q in range(1, 15)}),
-                                'concept_map': _cm20, 'producer_release': '2026.12.19'}, _bk20)
-    _ks_msq = [l for l, c, m in RESULTS if c == 'A-KPAT-STRUCT']
-    _reset(); gate_kpat_struct({'answers': _ans133, 'concept_map': _cm20, 'producer_release': '2026.12.19'},
-                               [_bk20[i] for i in (7, 3, 19, 0, 12, 5, 16, 9, 1, 14, 18, 2, 11, 6, 15, 4, 10, 17, 8, 13)])
-    _ks_shuf = [(l, m) for l, c, m in RESULTS if c == 'A-KPAT-STRUCT']
-    _sq20 = [1, 2, 3, 1, 3, 2, 1, 3, 2, 3] + [2, 4, 1, 1, 3, 4, 2, 4, 3, 4]
-    _reset(); gate_kpat_struct({'answers': {str(q): _sq20[q - 1] for q in range(1, 21)}, 'concept_map': _cm20,
-                                'producer_release': '2026.12.19',
-                                'sections': [{'q_range': [11, 20]}, {'q_range': [1, 10]}]}, _bk20)
-    _ks_sec = [(l, m) for l, c, m in RESULTS if c == 'A-KPAT-STRUCT']
-    _reset()
-    check('r14-A-KPAT-STRUCT-reads-paper-order-and-section-order', _ks_shuf == _ks_new
-          and [l for l, m in _ks_sec] == ['WARN'] and _ks_sec[0][1].startswith('section 2: keys 4-9 repeat with period 3')
-          and 'section 1:' not in _ks_sec[0][1] and 'advisory' in _ks_sec[0][1])
-    _reset(); gate_kpat_struct({'answers': {str(q): _sq20[q - 1] for q in range(1, 21)}, 'concept_map': _cm20,
-                                'producer_release': '2026.12.18',
-                                'sections': [{'q_range': [11, 20]}, {'q_range': [1, 10]}]}, _bk20)
-    _ks_sec_old = [(l, m) for l, c, m in RESULTS if c == 'A-KPAT-STRUCT']
-    _reset()
-    check('r14-A-KPAT-STRUCT-period-repeat-alone-is-advisory', [l for l, m in _ks_sec_old] == ['WARN']
-          and 'advisory' in _ks_sec_old[0][1] and 'LAW-RESUME-AUTO' not in _ks_sec_old[0][1]
-          and 'KEY_BUDGET_FALLBACK' in _ks_new[0][1])
-    check('r14-A-KPAT-STRUCT-bench-key-fails-new-paper-amber-old-paper',
-          [l for l, m in _ks_new] == ['FAIL'] and 'period 8' in _ks_new[0][1] and '5 of 5' in _ks_new[0][1]
-          and _ks_old == ['WARN'] and _ks_ok == ['OK'] and _ks_dor == ['OK'] and _ks_msq == ['OK']
-          and [l for l, m in _ks_few] == ['OK'] and 'fewer than' in _ks_few[0][1])
     _cmC = {str(60 + i): {'subtopic_id': 'ic.m.a', 'grades': {'grader_1': 'Easy', 'grader_2': 'Easy', 'recipe': True},
                           'grader_meta': {'grader_1': {'class': 'C-COMPUTATIONAL', 'computation_generic': True},
                                           'grader_2': {'class': 'C-COMPUTATIONAL', 'computation_generic': True}}}
