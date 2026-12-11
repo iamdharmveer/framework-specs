@@ -37,10 +37,10 @@
     },
     "Framework_MockTestCreate.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
-      "lines": 15896,
-      "sha256": "8a62b121102d8e7387c5dd8aaa88f57c9558177ad14f1dc7a548fcd034a921b7",
-      "size_bytes": 1125315,
-      "version_header": "# Framework_MockTestCreate v8.24"
+      "lines": 15904,
+      "sha256": "c2b28efbb293c44f1fc681ea3f6cf3792aa5cee8c16df926f37f781f2b5376f0",
+      "size_bytes": 1126247,
+      "version_header": "# Framework_MockTestCreate v8.25"
     },
     "Framework_MockTestExplain.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
@@ -177,9 +177,9 @@
     },
     "LAW_REGISTRY.json": {
       "end_sentinel": "}",
-      "lines": 1514,
-      "sha256": "929052703ecdaf60c36fbf6b95b060d497df7018744a92eb40f47a82295c3f92",
-      "size_bytes": 140225,
+      "lines": 1533,
+      "sha256": "e27018994e8307c88110c1f9cb1e2a00a73eb283cc97498b842edb77a8d3e407",
+      "size_bytes": 143359,
       "version_header": "{"
     },
     "RULE_LEDGER.json": {
@@ -198,9 +198,9 @@
     },
     "audit_canonical.py": {
       "end_sentinel": "    main()",
-      "lines": 16464,
-      "sha256": "4cd3bed566cbe9cf2823faf9202453572565355a8bc8e5e54082d9c2538162ee",
-      "size_bytes": 1010422,
+      "lines": 16557,
+      "sha256": "7eb30dbe26a26af0b4dc89529b29a270903ebedd90a3268fef9e2b4de64412c8",
+      "size_bytes": 1015480,
       "version_header": "#!/usr/bin/env python3"
     },
     "audit_deep.py": {
@@ -240,9 +240,9 @@
     },
     "audit_sync.py": {
       "end_sentinel": "sys.exit(1 if any(c != 'INFO' for c in ISSUES) else 0)",
-      "lines": 1620,
-      "sha256": "465a9a3892ac0c06485c9a198ed1e3169e28d7bdce9145d270631a5fbd959aa4",
-      "size_bytes": 103091,
+      "lines": 1674,
+      "sha256": "6a04219ff094544e1840c45e81909b3eeaffbec3e614f7aea9d3c2c03bc867d7",
+      "size_bytes": 107480,
       "version_header": "\"\"\"audit_sync.py — CROSS-STEP SYNCHRONISATION AUDIT."
     },
     "blueprint_core.py": {
@@ -317,9 +317,9 @@
     },
     "final_assembly.py": {
       "end_sentinel": "    print(\"final_assembly.py — Step 7 Final Assembly engine. Run with --self-test.\")",
-      "lines": 8396,
-      "sha256": "21e224cbade1f32ddd95ae6b6aafaaa9a5ab49c42bee978d04b5c20b8c1367df",
-      "size_bytes": 582663,
+      "lines": 8716,
+      "sha256": "fd3d0ea1b49b7f8c3e2360ac4a123495b33fad7db0b022a4b2f710e642c2ac78",
+      "size_bytes": 603369,
       "version_header": "\"\"\""
     },
     "frequency_xlsx.py": {

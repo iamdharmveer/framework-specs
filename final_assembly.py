@@ -18,6 +18,14 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.41.0 — release 2026.12.21 (GAP-2026-12-11-RPAR-HASH-IMAGES, LAW-HASH-1 ONE-HASH-PRODUCER). rpar_reread hashes
+      through audit_canonical.block_hash_and_reading (pictures attached) — before, a figure question repaired at STEP
+      A3 was bound to a text-only hash and the paper locked at S13-1.2 (HS:INFRA) or at a later STEP A3 ('edited
+      outside the ladder'). NEW C_BIND_VERIFY (bc_bind_batch checks every in-process binding against
+      audit_canonical.block_item_hashes before saving; P0 on a difference), NEW C_HASH_HEAL, bc_hash_heal,
+      bc_hash_heal_paper, bc_bound_evidence (a record the old code wrote heals once on proof H1-H6, at STEP A3 and
+      S13-1.2; FRAMEWORK NOTE; no re-review); review records carry hash_source. Self-test oracle = the real auditor CLI.
+
     v1.40.0 — release 2026.12.20 R1.5a (GAP-2026-12-10 R1.5 rev 2, stage R1.5a). G-04: NEW C_PARITY_UNMEASURED — paper_parity_gate
       counts an organic item with no decisions_author (absent / empty) as unmeasured (chain_status / chain_measured /
       chain_unmeasured); fewer than half measured -> chain share UNMEASURED, never a FAIL. G-07: NEW C_STRETCH_REPORT,
@@ -4364,6 +4372,7 @@ def bc_bind_batch(exam, n, item_hashes_path, item_texts_path=None, home='/home/c
     _rp_docx = docx_path or (_rp_docx if isinstance(_rp_docx, str) else None)
     _rp_foot = bs.setdefault('rpar_footer', {}) if isinstance(bs.get('rpar_footer', {}), dict) else {}
     _rp_pending = {}
+    _rp_rehashed, _healed = set(), {}                   # v1.41.0 (LAW-HASH-1): BIND-VERIFY set; HASH-HEAL results
     items = (bs.get('bv') or {}).get('items') or {}
     plan = bs.get('batch_plan') or []
     if upto is None:
@@ -4400,6 +4409,7 @@ def bc_bind_batch(exam, n, item_hashes_path, item_texts_path=None, home='/home/c
             _rp = rpar_bind_step(exam, n, q, e, texts[q], _rp_docx, home, memory=_rp_mem, content_sha=_rp_cs)
             if _rp.get('hash') and _rp.get('reading'):
                 h, texts[q] = _rp['hash'], _rp['reading']
+                _rp_rehashed.add(q)                     # v1.41.0 BIND-VERIFY: checked against the canonical hash below
             if _rp.get('lines'):
                 _rp_pending[q] = list(_rp['lines'])
                 _a3_dirty = True
@@ -4445,12 +4455,26 @@ def bc_bind_batch(exam, n, item_hashes_path, item_texts_path=None, home='/home/c
                     and _old.get('content_sha') == bvs.get('content_sha'):
                 # measured on the incident paper: a block's hash does not change when later batches are appended, so a
                 # new hash on an unchanged text means the docx block alone was edited (e.g. a picture swapped) — R2
-                refused[q] = 'its docx block changed after it was bound while its text did not (edited outside the ladder)'
-                continue
+                # v1.41.0 HASH-HEAL (LAW-HASH-1): first offered to the bounded, proven heal for a record the engine itself
+                # bound to a hash WITHOUT its pictures (releases 2026.12.04-2026.12.20); H1-H6 or no change
+                _hh = bc_hash_heal(exam, n, q, e, bvs, _rp_docx, h, home,
+                                   memory=bs.setdefault('hash_heal', {}) if isinstance(bs.get('hash_heal', {}), dict) else {})
+                if not _hh.get('healed'):
+                    refused[q] = ('its docx block changed after it was bound while its text did not (edited outside the '
+                                  f"ladder; HASH-HEAL not applicable: {_hh.get('why')})")
+                    continue
+                _healed[q] = _hh
+                _a3_dirty = True
             rec = bc.bc_review_record(dict(e, bv=bvs), h, rnd)
             if rec is None:
                 refused[q] = 'no review record could be built'
                 continue
+            rec['hash_source'] = ('heal_image_omit' if q in _healed else
+                                  'canonical_inprocess' if q in _rp_rehashed else 'auditor_cli')
+            if q in _healed:
+                rec['hash_heal'] = dict(_healed[q]['record'])
+                e.setdefault('review_history', []).append({'event': 'hash_heal', 'from': _healed[q]['record']['from'],
+                                                           'to': _healed[q]['record']['to']})
         else:
             # M-BIND (GAP §9.1): settled under BV1 — two solvers, unanimous, label verified
             kv = e.get('key_votes') if isinstance(e.get('key_votes'), dict) else {}
@@ -4471,6 +4495,25 @@ def bc_bind_batch(exam, n, item_hashes_path, item_texts_path=None, home='/home/c
         e.setdefault('review_history', []).append(dict(rec))
         cm[q] = e
         bound.append(q)
+    # v1.41.0 BIND-VERIFY (LAW-HASH-1): every binding made from an in-process hash in this call must equal the
+    # canonical hash (audit_canonical.block_item_hashes) BEFORE anything is saved — a second hash producer fails here,
+    # at the batch that creates it, never at Final Assembly
+    _vq = [q for q in bound if q in _rp_rehashed]
+    if _vq and C_BIND_VERIFY:
+        try:
+            import audit_canonical as _acv
+            _canon = _acv.block_item_hashes(_rp_docx, _vq) if _rp_docx else {}
+        except Exception:                               # noqa: BLE001
+            _canon = {}
+        for q in _vq:
+            _bh = (cm[q].get('review') or {}).get('item_hash')
+            if _bh != _canon.get(q):
+                raise SystemExit(f"HARD STOP [HS:INFRA] BIND-VERIFY (STEP A3): Q{q} bound hash {str(_bh)[:12]} != "
+                                 f"canonical {str(_canon.get(q))[:12]} — framework defect (P0, LAW-HASH-1); nothing was "
+                                 f"saved for this batch.")
+    for q in sorted(_healed, key=int):
+        if q in bound:
+            _say(HASH_HEAL_LINE.format(q=q))
     json.dump(kd, open(kp, 'w', encoding='utf-8'), indent=2)
     for _qa, _ln in _a3_pending.items():
         if _qa in bound:
@@ -4558,7 +4601,8 @@ def _rpar_src_units(entry, det_missing):
 
 def _rpar_block(doc, q):
     """The auditor's Block object for question q in a python-docx Document (audit_canonical.parse_blocks — the SAME
-    splitter that hashed it). None when absent. Never raises."""
+    splitter that hashed it). None when absent. Never raises. TEXT READING ONLY: its pictures are NOT attached, so a
+    block from here must never be hashed (LAW-HASH-1 — hash with audit_canonical.block_hash_and_reading)."""
     try:
         import audit_canonical as _ac
         _t, blocks = _ac.parse_blocks(doc)
@@ -4568,18 +4612,14 @@ def _rpar_block(doc, q):
 
 
 def rpar_reread(docx_path, q):
-    """(item_hash, reading) of question q's block in the docx, computed IN-PROCESS by the auditor's own functions
-    (_block_item_hash, _block_struct_paras, _block_struct_detail) — the values a fresh auditor run would write. (None,
-    None) when the block cannot be read. Never raises."""
+    """(item_hash, reading) of question q's block in the docx — audit_canonical.block_hash_and_reading, the CLI's OWN
+    pipeline with the block's pictures attached (v1.41.0, LAW-HASH-1): the values a fresh auditor run writes to
+    --item-hashes / --item-texts. Before v1.41.0 this hashed a parse_blocks block with NO pictures, so a figure question
+    repaired here was bound to a text-only hash and stopped at S13-1.2 (GAP-2026-12-11-RPAR-HASH-IMAGES). (None, None)
+    when the block cannot be read. Never raises."""
     try:
         import audit_canonical as _ac
-        from docx import Document as _D
-        b = _rpar_block(_D(docx_path), q)
-        if b is None:
-            return None, None
-        rd = {'paras': _ac._block_struct_paras(b)}
-        rd.update(_ac._block_struct_detail(b))
-        return _ac._block_item_hash(b), rd
+        return _ac.block_hash_and_reading(docx_path, q)
     except Exception:                                   # noqa: BLE001
         return None, None
 
@@ -4704,6 +4744,176 @@ def rpar_bind_step(exam, n, q, entry, reading, docx_path, home='/home/claude', m
         return res
 
 
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# v1.41.0 — release 2026.12.21 — GAP-2026-12-11-RPAR-HASH-IMAGES (LAW-HASH-1 ONE-HASH-PRODUCER)
+# Releases 2026.12.04-2026.12.20 bound a figure question repaired at STEP A3 (G-RENDER-PARITY insertion) to a hash
+# WITHOUT its pictures (rpar_reread). The auditor's hash includes them, so the record never matched again: S13-1.2
+# HS:INFRA, or a STEP A3 'edited outside the ladder' refusal in a later batch — a locked paper. rpar_reread now uses the
+# canonical pipeline (audit_canonical.block_hash_and_reading); BIND-VERIFY checks every in-process binding before it is
+# saved; HASH-HEAL rebinds, once and only on proof, a record the old code already wrote. Switches: C_BIND_VERIFY,
+# C_HASH_HEAL (False = v1.40.0 behaviour for that part).
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+C_BIND_VERIFY = True
+C_HASH_HEAL = True
+HASH_HEAL_RELEASE = '2026.12.21'
+HASH_HEAL_LINE = ('FRAMEWORK NOTE: Q{q} review binding re-hashed with its pictures (HASH-HEAL) — text unchanged since '
+                  'review; not re-reviewed.')
+
+
+def bc_hash_heal(exam, n, q, entry, bvs, docx_path, item_hash_now, home='/home/claude', memory=None):
+    """HASH-HEAL for ONE question (LAW-HASH-1). Rebinds review.item_hash to the auditor's hash only when ALL hold:
+    H1 the record is a BC record for the CURRENT reviewed text (rule, content_sha equal, bc_binding_current, settled);
+    H2 the stored hash IS the block's text-only hash (audit_canonical.block_text_only_hash) — the old recipe exactly;
+    H3 the block carries a picture and its canonical hash differs from the stored one; H4 the canonical hash equals the
+    auditor's hash item_hash_now; H5 G-RENDER-PARITY has no P1 / P4 / not-checkable finding (every reviewed sentence and
+    recorded picture is printed); H6 no earlier heal for this reviewed text (memory = batch_state['hash_heal']).
+    Healed: entry['review'] gets item_hash, hash_source 'heal_image_omit', hash_heal {from, to, release}, memory[q] =
+    content_sha. Returns {'healed': bool, 'why': first failed condition or 'ok', 'record': {...}, 'evidence': {...}}.
+    Writes no question text, starts no sub-agent, never re-reviews. Never raises."""
+    import os
+    q = str(q)
+    res = {'healed': False, 'why': '', 'record': None,
+           'evidence': {'stored': None, 'auditor': item_hash_now, 'text_only': None, 'canonical': None,
+                        'hash_source': None}}
+    try:
+        e = entry if isinstance(entry, dict) else {}
+        rv = e.get('review') if isinstance(e.get('review'), dict) else {}
+        old = rv.get('item_hash')
+        res['evidence'].update(stored=old, hash_source=rv.get('hash_source'))
+        if not C_HASH_HEAL:
+            res['why'] = 'C_HASH_HEAL off'
+            return res
+        if not docx_path or not os.path.exists(str(docx_path)) or not item_hash_now or not old:
+            res['why'] = 'H0 no docx / no auditor hash / no stored hash'
+            return res
+        bv = bvs if isinstance(bvs, dict) else (e.get('bv') if isinstance(e.get('bv'), dict) else {})
+        cs = bv.get('content_sha')
+        if not (rv.get('rule') == bc.BC_RULE and bv.get('rule') == bc.BC_RULE and cs and rv.get('content_sha') == cs
+                and bv.get('state') in bc.BC_STATES and e.get('bv_state') in bc.BC_STATES
+                and bc_binding_current(cs, dict(e, bv=bv), home)):
+            res['why'] = 'H1 the reviewed text or its pictures changed since review'
+            return res
+        import audit_canonical as _ac
+        t_only = _ac.block_text_only_hash(docx_path, q)
+        res['evidence']['text_only'] = t_only
+        if t_only is None or t_only != old:
+            res['why'] = 'H2 the stored hash is not the block\'s text-only hash (the block text differs)'
+            return res
+        canon, reading = _ac.block_hash_and_reading(docx_path, q)
+        res['evidence']['canonical'] = canon
+        if not canon or not isinstance(reading, dict) or int(reading.get('pictures') or 0) < 1 or canon == old:
+            res['why'] = 'H3 not the picture-omission case (no picture in the block, or no difference)'
+            return res
+        if canon != item_hash_now:
+            res['why'] = 'H4 the canonical hash is not the auditor\'s hash'
+            return res
+        labs, known = rpar_fig_context(exam, q, e, home)
+        det = bc.render_parity_detail(e, reading, reader=a3_reading, figure_labels=labs, labels_known=known)
+        if any(c in ('P1', 'P4') for c in (det.get('codes') or [])) or \
+                any(str(f).startswith(bc.RPAR_NOT_CHECKABLE) for f in (det.get('findings') or [])):
+            res['why'] = 'H5 a reviewed sentence or recorded picture is not printed (G-RENDER-PARITY P1 / P4)'
+            return res
+        mem = memory if isinstance(memory, dict) else {}
+        if mem.get(q) == cs:
+            res['why'] = 'H6 already healed once for this reviewed text'
+            return res
+        rec = {'from': old, 'to': item_hash_now, 'release': HASH_HEAL_RELEASE}
+        e['review'] = dict(rv, item_hash=item_hash_now, hash_source='heal_image_omit', hash_heal=rec)
+        mem[q] = cs
+        res.update(healed=True, why='ok', record=rec)
+        return res
+    except Exception as ex:                             # noqa: BLE001
+        res['why'] = f'not checkable ({type(ex).__name__})'
+        return res
+
+
+def _hash_heal_docx(exam, hs, home, docx_path=None):
+    """The docx the auditor hashed: docx_path, else the first final / cumulative docx of this exam whose canonical
+    hashes equal hs for EVERY question (so the right paper is found by proof, never by name). None when none."""
+    import glob
+    import os
+    import audit_canonical as _ac
+    cands = [docx_path] if docx_path else []
+    for d in ('/mnt/user-data/outputs', home):
+        cands += sorted(glob.glob(os.path.join(d, f'{exam}_*_Create.docx')))
+        cands += sorted(glob.glob(os.path.join(d, f'{exam}_*_Q1to*.docx')))
+    seen = set()
+    for c in cands:
+        if not c or c in seen or not os.path.exists(c):
+            continue
+        seen.add(c)
+        if _ac.block_item_hashes(c) == hs:
+            return c
+    return None
+
+
+def bc_hash_heal_paper(exam, n, item_hashes_path, home='/home/claude', docx_path=None, echo=True):
+    """S13-1.2 (v1.41.0, LAW-HASH-1): before fa.bc_check_bound, offer every question whose review.item_hash differs
+    from the auditor's (item_hashes_path, the S13-2F sweep of the final docx) to bc_hash_heal; save the answer key and
+    batch state once if anything healed. Returns {'healed': [q], 'not_healed': {q: why}, 'evidence': {q: {...}},
+    'docx': path or None, 'lines': [str]}. Nothing to heal -> no file is touched. Never raises."""
+    import json
+    import os
+    out = {'healed': [], 'not_healed': {}, 'evidence': {}, 'docx': None, 'lines': []}
+    try:
+        kp = os.path.join(home, f'{exam}_M{n}_answer_key.json')
+        bsp = os.path.join(home, f'{exam}_M{n}_batch_state.json')
+        kd = json.load(open(kp, encoding='utf-8'))
+        hs = {str(k): v for k, v in json.load(open(item_hashes_path, encoding='utf-8')).items()}
+        cm = kd.get('concept_map') or {}
+        mis = [q for q in sorted((q for q in cm if str(q).isdigit()), key=int)
+               if isinstance(cm[q], dict) and isinstance(cm[q].get('review'), dict)
+               and cm[q]['review'].get('item_hash') and hs.get(q) and cm[q]['review']['item_hash'] != hs[q]]
+        if not mis:
+            return out
+        try:
+            bs = json.load(open(bsp, encoding='utf-8'))
+        except (OSError, ValueError):
+            bs = {}
+        items = (bs.get('bv') or {}).get('items') or {}
+        mem = bs.setdefault('hash_heal', {}) if isinstance(bs.get('hash_heal', {}), dict) else {}
+        dx = _hash_heal_docx(exam, hs, home, docx_path)
+        out['docx'] = dx
+        for q in mis:
+            e = cm[q]
+            bvs = items.get(q) if isinstance(items.get(q), dict) else e.get('bv')
+            r = bc_hash_heal(exam, n, q, e, bvs, dx, hs[q], home, memory=mem)
+            out['evidence'][q] = r['evidence']
+            if r['healed']:
+                e.setdefault('review_history', []).append({'event': 'hash_heal', 'from': r['record']['from'],
+                                                           'to': r['record']['to']})
+                out['healed'].append(q)
+                out['lines'].append(HASH_HEAL_LINE.format(q=q))
+            else:
+                out['not_healed'][q] = r['why']
+        if out['healed']:
+            json.dump(kd, open(kp, 'w', encoding='utf-8'), indent=2)
+            if bs:
+                json.dump(bs, open(bsp, 'w', encoding='utf-8'), indent=2)
+        if echo:
+            for ln in out['lines']:
+                print(ln)
+        return out
+    except Exception as ex:                             # noqa: BLE001
+        out['not_healed']['*'] = f'not checkable ({type(ex).__name__}: {str(ex)[:80]})'
+        return out
+
+
+def bc_bound_evidence(heal, bound):
+    """One line per still-mismatched question for the S13-1.2 stop (C5): stored / auditor / text-only hash, the record's
+    hash_source and why HASH-HEAL did not apply. '' when nothing to report. Never raises."""
+    try:
+        parts = []
+        for q in (bound or {}).get('mismatch') or []:
+            ev = ((heal or {}).get('evidence') or {}).get(q) or {}
+            parts.append(f"Q{q}: stored {str(ev.get('stored'))[:12]}, auditor {str(ev.get('auditor'))[:12]}, text-only "
+                         f"{str(ev.get('text_only'))[:12]}, source {ev.get('hash_source') or 'unrecorded'}, heal: "
+                         f"{((heal or {}).get('not_healed') or {}).get(q, 'not run')}")
+        return ' | '.join(parts)
+    except Exception:                                   # noqa: BLE001
+        return ''
+
+
 def assemble_final_docx(src_docx, dst_docx):
     """v1.22 Create S13-1 ASSEMBLE (GAP §6.6 step 1, E-03): copy the last cumulative docx BYTE FOR BYTE to the final
     name — no re-render, no renumbering, no reformatting — and prove it (sha256 of both). Returns {'ok', 'sha256',
@@ -4805,6 +5015,88 @@ def _r29_t3_self_test(check):
           and bc.math_linear('v ⟦MATH:x^{2}⟧') == 'v x²')
 
 
+def fa_text_only_differs(docx_path, q, canonical):
+    """Self-test helper: True when question q's text-only hash (the pre-v1.41.0 recipe) differs from its canonical hash
+    — i.e. the block really carries a picture, so the fixture can catch the defect."""
+    import audit_canonical as _ac
+    t = _ac.block_text_only_hash(docx_path, q)
+    return bool(t) and t != canonical
+
+
+def _hash_heal_self_test(check, h, dx, hs, audit):
+    """v1.41.0 HASH-HEAL (T6-T8): a record the 2026.12.04-2026.12.20 code bound to the TEXT-ONLY hash heals once at
+    STEP A3 of a later run and at S13-1.2; a second forced mismatch on the same reviewed text does not heal again (H6);
+    an edited block does not heal (H2). Every check is a NO-STOP check."""
+    import json as _js, os as _os, shutil as _sh
+    import audit_canonical as _ac
+    kp, bp = _os.path.join(h, 'EX_M1_answer_key.json'), _os.path.join(h, 'EX_M1_batch_state.json')
+    ihp, itp = _os.path.join(h, 'ih.json'), _os.path.join(h, 'it.json')
+    snap = {x: open(x, 'rb').read() for x in (kp, bp, dx)}
+    told = _ac.block_text_only_hash(dx, '1')
+
+    def _park():                                         # the exact state the old code left: review bound to text-only
+        kd = _js.load(open(kp))
+        kd['concept_map']['1']['review'] = dict(kd['concept_map']['1']['review'], item_hash=told)
+        kd['concept_map']['1']['review'].pop('hash_source', None)
+        _js.dump(kd, open(kp, 'w'))
+    try:
+        # (a) STEP A3 of a later run: before v1.41.0 this was REFUSED 'edited outside the ladder', every time
+        _park()
+        r = bc_bind_batch('EX', 1, ihp, itp, home=h, echo=False)
+        kd = _js.load(open(kp))
+        rv = kd['concept_map']['1']['review']
+        check('hash_heal_a3_heals_old_record', r['status'] == 'bound' and '1' in r['bound'] and rv['item_hash'] == hs['1']
+              and rv.get('hash_source') == 'heal_image_omit' and rv.get('hash_heal', {}).get('from') == told
+              and any('HASH-HEAL' in x for x in r['lines'])
+              and any(x.get('event') == 'hash_heal' for x in kd['concept_map']['1'].get('review_history', [])))
+        # (b) H6: the same reviewed text never heals twice — a second forced mismatch is refused with the reason
+        _park()
+        r2 = bc_bind_batch('EX', 1, ihp, itp, home=h, echo=False)
+        check('hash_heal_once_per_text', r2['status'] == 'refused' and 'H6' in r2['refused'].get('1', ''))
+        # (c) S13-1.2: a fresh memory, the parked record heals before bc_check_bound, which then passes
+        bs = _js.load(open(bp)); bs.pop('hash_heal', None); _js.dump(bs, open(bp, 'w'))
+        _park()
+        ck0 = bc_check_bound('EX', 1, ihp, home=h)
+        hp = bc_hash_heal_paper('EX', 1, ihp, home=h, docx_path=dx, echo=False)
+        ck1 = bc_check_bound('EX', 1, ihp, home=h)
+        check('hash_heal_s13_heals_then_check_bound_ok', ck0['mismatch'] == ['1'] and hp['healed'] == ['1']
+              and ck1['ok'] and bc_hash_heal_paper('EX', 1, ihp, home=h, docx_path=dx, echo=False)['healed'] == [])
+        # (d) the docx is found by proof when no path is given (S13-1.2 passes only EXAM, N)
+        bs = _js.load(open(bp)); bs.pop('hash_heal', None); _js.dump(bs, open(bp, 'w'))
+        _park()
+        hp2 = bc_hash_heal_paper('EX', 1, ihp, home=h, echo=False)
+        check('hash_heal_s13_finds_docx_by_hash', hp2['healed'] == ['1'] and hp2['docx'] == dx)
+        # (e) H2: a block whose TEXT changed after binding never heals; the stop names stored / auditor / text-only
+        bs = _js.load(open(bp)); bs.pop('hash_heal', None); _js.dump(bs, open(bp, 'w'))
+        _park()
+        from docx import Document as _D
+        d = _D(dx)
+        for p in d.paragraphs:
+            if p.text.startswith('Q.1'):
+                p.add_run(' edited')
+                break
+        d.save(dx)
+        hs_e, _tx_e = audit()
+        hp3 = bc_hash_heal_paper('EX', 1, ihp, home=h, docx_path=dx, echo=False)
+        ck3 = bc_check_bound('EX', 1, ihp, home=h)
+        ev = bc_bound_evidence(hp3, ck3)
+        check('hash_heal_refuses_edited_block', hp3['healed'] == [] and 'H2' in hp3['not_healed'].get('1', '')
+              and not ck3['ok'] and 'text-only' in ev and 'H2' in ev)
+        # (f) a text-only question is never touched (no picture: H3), and C_HASH_HEAL False restores v1.40.0
+        _kdf = _js.load(open(kp))
+        _w_h3 = bc_hash_heal('EX', 1, '2', _kdf['concept_map']['2'], None, dx, hs['2'], h)['why']
+        globals()['C_HASH_HEAL'] = False
+        try:
+            _w_off = bc_hash_heal('EX', 1, '1', {}, {}, dx, 'x', h)['why']
+        finally:
+            globals()['C_HASH_HEAL'] = True
+        check('hash_heal_text_only_question_and_switch_off', _w_off == 'C_HASH_HEAL off' and not _w_h3.startswith('ok'))
+    finally:
+        for x, b in snap.items():
+            open(x, 'wb').write(b)
+        _js.dump(hs, open(ihp, 'w'))
+
+
 def _rpar_fa_self_test(check):
     """release 2026.12.04 (GAP-2026-11-26-RENDER-PARITY) — STEP A2 / STEP A3 end to end on REAL docx blocks read by the
     auditor's own code: the Q22 shape (a picture question whose three conditions were never printed) is sent back at
@@ -4869,14 +5161,35 @@ def _rpar_fa_self_test(check):
                  open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
 
         def _audit():
-            _t, _bl = _ac.parse_blocks(_D(_dx))
-            hs = {str(b.qnum): _ac._block_item_hash(b) for b in _bl if b.qnum is not None}
-            tx = {str(b.qnum): dict({'paras': _ac._block_struct_paras(b)}, **_ac._block_struct_detail(b))
-                  for b in _bl if b.qnum is not None}
-            tx['__docx__'] = _dx
-            _js.dump(hs, open(_os.path.join(_h, 'ih.json'), 'w'))
-            _js.dump(tx, open(_os.path.join(_h, 'it.json'), 'w'))
+            # v1.41.0 (TEST-NO-HANDWRITE, LAW-HASH-1): the oracle IS the real auditor CLI (--item-hashes /
+            # --item-texts), never a hand-built copy of its steps — the v1.40.0 oracle shared rpar_reread's omission
+            # (no pictures attached) and so passed on the defect
+            import subprocess as _sp, sys as _sy
+            _sp.run([_sy.executable, _ac.__file__, _dx, '--item-hashes', _os.path.join(_h, 'ih.json'),
+                     '--item-texts', _os.path.join(_h, 'it.json')], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL,
+                    cwd=_os.path.dirname(_os.path.abspath(_ac.__file__)), timeout=300)
+            hs = _js.load(open(_os.path.join(_h, 'ih.json')))
+            tx = _js.load(open(_os.path.join(_h, 'it.json')))
             return hs, tx
+        _hs0, _tx0 = _audit()
+        # v1.41.0 BIND-VERIFY negative (T9): a second hash producer (rpar_reread returning a non-canonical hash) stops
+        # STEP A3 as P0 and saves NOTHING — answer key and batch state bytes unchanged
+        import shutil as _shx
+        _kp0, _bp0 = _os.path.join(_h, 'EX_M1_answer_key.json'), _os.path.join(_h, 'EX_M1_batch_state.json')
+        _snap = {x: open(x, 'rb').read() for x in (_kp0, _bp0)}
+        _shx.copyfile(_dx, _dx + '.orig')
+        _rr0 = globals()['rpar_reread']
+        _bvx = None
+        try:
+            globals()['rpar_reread'] = lambda dp, qq: (('0' * 64), _ac.block_hash_and_reading(dp, qq)[1])
+            bc_bind_batch('EX', 1, _os.path.join(_h, 'ih.json'), _os.path.join(_h, 'it.json'), home=_h, echo=False)
+        except SystemExit as _sx:
+            _bvx = str(_sx)
+        finally:
+            globals()['rpar_reread'] = _rr0
+        check('hash_bind_verify_stops_and_saves_nothing', bool(_bvx) and 'BIND-VERIFY' in _bvx
+              and all(open(x, 'rb').read() == b for x, b in _snap.items()))
+        _shx.copyfile(_dx + '.orig', _dx)
         _hs0, _tx0 = _audit()
         # STEP A2: the parity finding goes back to the writer before any reviewer is paid
         _g = bc_prereview_gaps(_cm['1'], '1', None, block_reading=_tx0['1'], fig_ctx=([], True))
@@ -4904,6 +5217,13 @@ def _rpar_fa_self_test(check):
               and '3 sentence(s) inserted' in _bs['rpar_footer']['1'][0][1]
               and '2' not in (_bs.get('rpar_footer') or {})
               and (_bs.get('rpar_insert') or {}).get('1') == _cm['1']['bv']['content_sha'])
+        check('rpar_a3_bound_hash_is_cli_hash', _kd['concept_map']['1']['review']['item_hash'] == _hs1['1']
+              and _kd['concept_map']['1']['review'].get('hash_source') == 'canonical_inprocess'
+              and _kd['concept_map']['2']['review'].get('hash_source') == 'auditor_cli'
+              and _ac.block_item_hashes(_dx) == _hs1 and fa_text_only_differs(_dx, '1', _hs1['1'])
+              and _ac.block_text_only_hash(_dx, '2') == _hs1['2'])
+        _hash_heal_self_test(check, _h, _dx, _hs1, _audit)
+        _hs1, _tx1 = _audit()
         _n1 = len(_D(_dx).paragraphs)
         _r2 = bc_bind_batch('EX', 1, _os.path.join(_h, 'ih.json'), _os.path.join(_h, 'it.json'), home=_h, echo=False)
         check('rpar_a3_second_run_inserts_nothing', _r2['status'] == 'bound' and len(_D(_dx).paragraphs) == _n1)

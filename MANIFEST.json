@@ -1,5 +1,5 @@
 {
-  "framework_version": "2026.12.20",
+  "framework_version": "2026.12.21",
   "generated_by": "gen_manifest.py",
   "routes": {
     "PYQPrepare": [
@@ -272,11 +272,11 @@
       "bytes": 331633
     },
     "Framework_MockTestCreate.md": {
-      "sha256": "8a62b121102d8e7387c5dd8aaa88f57c9558177ad14f1dc7a548fcd034a921b7",
-      "version_header": "# Framework_MockTestCreate v8.24",
+      "sha256": "c2b28efbb293c44f1fc681ea3f6cf3792aa5cee8c16df926f37f781f2b5376f0",
+      "version_header": "# Framework_MockTestCreate v8.25",
       "end_sentinel": "# \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550",
-      "lines": 15896,
-      "bytes": 1125315
+      "lines": 15904,
+      "bytes": 1126247
     },
     "Framework_MockTestExplain.md": {
       "sha256": "3097457b8eb117373f6a609b40d18d74f345fe91681875c0713fe73ae0f63376",
@@ -447,11 +447,11 @@
       "bytes": 177915
     },
     "final_assembly.py": {
-      "sha256": "21e224cbade1f32ddd95ae6b6aafaaa9a5ab49c42bee978d04b5c20b8c1367df",
+      "sha256": "fd3d0ea1b49b7f8c3e2360ac4a123495b33fad7db0b022a4b2f710e642c2ac78",
       "version_header": "\"\"\"",
       "end_sentinel": "    print(\"final_assembly.py \u2014 Step 7 Final Assembly engine. Run with --self-test.\")",
-      "lines": 8396,
-      "bytes": 582663
+      "lines": 8716,
+      "bytes": 603369
     },
     "corpus_io.py": {
       "sha256": "32b302ff97a1d3e164ddd3ee84fe6a7ee2a2b5f69a7f70c8046061c0db6219c2",
@@ -496,11 +496,11 @@
       "bytes": 48716
     },
     "audit_canonical.py": {
-      "sha256": "4cd3bed566cbe9cf2823faf9202453572565355a8bc8e5e54082d9c2538162ee",
+      "sha256": "7eb30dbe26a26af0b4dc89529b29a270903ebedd90a3268fef9e2b4de64412c8",
       "version_header": "#!/usr/bin/env python3",
       "end_sentinel": "    main()",
-      "lines": 16464,
-      "bytes": 1010422
+      "lines": 16557,
+      "bytes": 1015480
     },
     "spec_source.py": {
       "sha256": "b33e1f70d0bc15befe5b04814edde9cae4fea681bcaaac30378f01f8c8e7efc2",
@@ -608,14 +608,14 @@
       "bytes": 198518
     },
     "LAW_REGISTRY.json": {
-      "sha256": "929052703ecdaf60c36fbf6b95b060d497df7018744a92eb40f47a82295c3f92",
+      "sha256": "e27018994e8307c88110c1f9cb1e2a00a73eb283cc97498b842edb77a8d3e407",
       "version_header": "{",
       "end_sentinel": "}",
-      "lines": 1514,
-      "bytes": 140225
+      "lines": 1533,
+      "bytes": 143359
     },
     "SPEC_SECTIONS.json": {
-      "sha256": "1876adcea5259998357d5d6a209e67e51839ede7646788fb279d47fdf7ce08f0",
+      "sha256": "72531b0060f38fbdfa804966ad297ccdd0cdd1147cd81bca278060ae91e9e6d6",
       "version_header": "{",
       "end_sentinel": "}",
       "lines": 9699,
@@ -650,11 +650,11 @@
       "bytes": 7027
     },
     "SPEC_HISTORY.md": {
-      "sha256": "124392b7ac3d82546b9f375f81d204c051bca95cd46492a8362087c000b3a0ea",
+      "sha256": "13c9a6affff8388b1399a9a3851280f9d4c401f75b6576e36e2b4fff4336d352",
       "version_header": "# SPEC_HISTORY v1.0 \u2014 per-spec version history, moved off the execution path",
       "end_sentinel": "```",
-      "lines": 8743,
-      "bytes": 662719
+      "lines": 8751,
+      "bytes": 663204
     },
     "CHEMISTRY_EXPLAIN_LEARNINGS_v1.md": {
       "sha256": "49f54bb81e320e2ef216bc78f2e28accd7d48182144ab65b565f82bda6b845bf",

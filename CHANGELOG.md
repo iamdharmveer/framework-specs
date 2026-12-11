@@ -1,5 +1,45 @@
 # Changelog
 
+## 2026.12.21 — GAP-2026-12-11-RPAR-HASH-IMAGES: one item_hash producer (LAW-HASH-1) — every exam
+
+(over release 2026.12.20. audit_canonical v2.54; final_assembly v1.41.0; Framework_MockTestCreate v8.25; LAW_REGISTRY:
+NEW LAW-HASH-1, amended LAW-BC-7, REVIEW-COVERAGE-LAW, LAW-PRINT-1; audit_sync HASH-SYNC. No new review round, job type,
+gate rule or key rule; no change to rendering, difficulty or the ladder. Switches C_BIND_VERIFY / C_HASH_HEAL; off =
+2026.12.20. Text-only questions hash exactly as before.)
+
+**Incident.** 2026-12-11, CSIR_NET_CHEMICAL_SCIENCES TestCreate P1 (release 2026.12.20): Q14, a figure question,
+had 4 missing reviewed sentences inserted at STEP A3 (G-RENDER-PARITY). final_assembly.rpar_reread re-hashed the block
+WITHOUT attaching its picture (parse_blocks only), so the review record was bound to a text-only hash (8849b31d…) the
+auditor never produces (fa7e7ce5…, text + picture). S13-1.2 raised HARD STOP [HS:INFRA] on every retry; a re-run of
+STEP A3 refused Q14 as "edited outside the ladder". The paper could not finish. No wrong paper was ever delivered.
+Exposure: every exam printing pictures, Step 7, releases 2026.12.04-2026.12.20, whenever STEP A3 inserts into a
+block that carries a picture (stem, options or table cell).
+
+**Shipped.**
+- audit_canonical v2.54: NEW _media_scan (gate_zip's scan; A-ZIP result unchanged), load_blocks (parse + extract +
+  attach pictures), item_hashes_of (THE producer; the CLI's --item-hashes now uses it), block_item_hashes,
+  block_hash_and_reading, block_text_only_hash (heal proof only, never used to bind).
+- final_assembly v1.41.0: rpar_reread = audit_canonical.block_hash_and_reading. BIND-VERIFY: before STEP A3 saves,
+  every in-process binding must equal block_item_hashes (P0, nothing saved, otherwise). HASH-HEAL (bc_hash_heal,
+  bc_hash_heal_paper): a record the old code wrote is rebound once, only when H1-H6 all hold (reviewed text current;
+  stored hash == the block's text-only hash; picture present; canonical == auditor hash; no G-RENDER-PARITY P1 / P4;
+  no earlier heal for that text) — at STEP A3 before the "edited outside the ladder" refusal, and at S13-1.2 before
+  bc_check_bound. One FRAMEWORK NOTE line; no re-review. Review records carry hash_source.
+- Create v8.25: STEP A3 and S13-1 prose; RUN-BLOCK S13-1.2 calls fa.bc_hash_heal_paper, and a mismatch left prints
+  each question's stored / auditor / text-only hash and the heal's reason (fa.bc_bound_evidence).
+- audit_sync HASH-SYNC: no engine but audit_canonical calls _block_item_hash(; inside it only item_hashes_of and
+  block_text_only_hash; load_blocks attaches pictures; the CLI and rpar_reread use the one pipeline. 2 mutation
+  self-tests.
+- Tests: final_assembly self-test oracle is now the real auditor CLI (the v1.40.0 oracle shared the omission and
+  passed on the defect). NEW hash_bind_verify_stops_and_saves_nothing, rpar_a3_bound_hash_is_cli_hash,
+  hash_heal_a3_heals_old_record, hash_heal_once_per_text, hash_heal_s13_heals_then_check_bound_ok,
+  hash_heal_s13_finds_docx_by_hash, hash_heal_refuses_edited_block, hash_heal_text_only_question_and_switch_off.
+  Measured: with the v1.40.0 rpar_reread restored, the self-test stops at BIND-VERIFY (the defect is caught at the
+  batch that creates it).
+
+**Recovery.** A paper parked at S13-1.2 or at a STEP A3 "edited outside the ladder" refusal resumes on `continue`
+(fresh clone of this release): the record heals once and the run continues. Working files must still exist.
+
 ## 2026.12.20 — GAP-2026-12-10 R1.5 rev 2, stage R1.5a: safe fixes first — every exam
 
 (over release 2026.12.18. Owner decisions 2026-12-10: OD-1 No (no candidate branch: each stage ships to production

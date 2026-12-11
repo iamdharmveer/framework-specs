@@ -1,7 +1,8 @@
-# Framework_MockTestCreate v8.24
-# v8.24 — 2026-12-10 — release 2026.12.20 R1.5a (GAP-2026-12-10 R1.5 rev 2, stage R1.5a): S3-16 freezes difficulty_stretch and prints the STRETCH
-#   line (G-07, disclosure only); the footer carries it; S13-2P counts a missing decisions_author as UNMEASURED, never
-#   a FAIL (G-04). v8.23 skipped (withdrawn release 2026.12.19). Entry v8.22 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.25
+# v8.25 — 2026-12-11 — release 2026.12.21 (GAP-2026-12-11-RPAR-HASH-IMAGES, LAW-HASH-1): STEP A3 re-hashes a repaired
+#   block by audit_canonical's one pipeline (pictures included) and checks it (BIND-VERIFY); a record bound by
+#   releases 2026.12.04-2026.12.20 to a hash without its pictures heals once (HASH-HEAL) at STEP A3 and at S13-1.2,
+#   which prints each question's evidence when a mismatch remains. Entry v8.24 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -5568,11 +5569,14 @@ action: the same paper, the same two files, the same "continue".
            builders' compiler and read with the same function — a typeset equation can no longer differ; options are
            compared one by one, so a one-place edit or a swap is still caught. v8.11: an unbound question failing
            G-RENDER-PARITY gets its missing reviewed sentences inserted by the engine and is disclosed (rpar_footer) —
-           never a stop. Repair of a refusal: reprint the block with render_from_record, then STEP B and STEP A3. This refusal happens AT MOST ONCE per reviewed
+           never a stop; v8.25 (LAW-HASH-1): the repaired block is re-hashed by audit_canonical's one pipeline (pictures
+           included) and checked (BIND-VERIFY) before BOUND is printed. Repair of a refusal: reprint the block with render_from_record, then STEP B and STEP A3. This refusal happens AT MOST ONCE per reviewed
            text: on the next STEP A3 the question binds to its delivered block and is disclosed — AMBER, batch_state
            ['a3_footer'] — never a stop); v7.1 — also one whose
            docx block changed after it was bound while its text did not (an edit outside the ladder: put the bound
-           block back, or rewrite through STEP A2), a rung-3 TEXT fallback that carries a picture (v8.5: only the TEXT
+           block back, or rewrite through STEP A2; v8.25: fa.bc_hash_heal runs first — a record the engine itself
+           bound to a hash without its pictures (releases 2026.12.04-2026.12.20) heals here once, with a FRAMEWORK
+           NOTE, and is not refused), a rung-3 TEXT fallback that carries a picture (v8.5: only the TEXT
            fallback, bc.bc_is_text_fallback — a text / figure rebuild and an R5b figure version bind with their figure;
            the repair is STEP A2's: run it again, it orders the REWRITE without the figure or decides the question —
            bc.bc_fallback_figure_open, bounded — then STEP B, STEP A2 and STEP A3; STEP A2 already treats such a
@@ -12386,9 +12390,11 @@ def widen_scenario_space(subtopic_data, exhausted_source):
   /mnt/user-data/outputs/[ExamCode]_[paper_slug]_Create.docx — no re-render, no renumbering, no reformatting (every
   review record is bound to the hash of its block; a re-render would void them all). The block below makes the copy
   and proves it; after the FIRST S13-2F sweep (which writes [ExamCode]_M[N]_item_hashes.json from the final docx) run
-  RUN-BLOCK S13-1.2: every batch-bound review.item_hash must equal the final docx's hash. A mismatch is an INFRA fault
-  — copy again (this block) and re-run; still different -> P0, the paper is not delivered until the copy is fixed;
-  never a re-review.
+  RUN-BLOCK S13-1.2: every batch-bound review.item_hash must equal the final docx's hash. v8.25 (LAW-HASH-1): a
+  mismatch first goes to HASH-HEAL (fa.bc_hash_heal_paper — a record bound without its pictures by releases
+  2026.12.04-2026.12.20 heals once, on proof H1-H6, with a FRAMEWORK NOTE). A mismatch left is an INFRA fault — copy
+  again (this block) and re-run; still different -> P0 with each question's stored, auditor and text-only hash and
+  the heal's reason printed, the paper is not delivered; never a re-review.
   ```python
   # RUN-BLOCK S13-1 — not in the read; run it: python3 bootstrap.py --run-section S13-1 --exam <E> --paper <N>
   # PARAMS: EXAM, N, paper_id (names from the paper's session; --set NAME=<json> or --set-file NAME=<path> gives one)
@@ -12421,12 +12427,14 @@ def widen_scenario_space(subtopic_data, exhausted_source):
   # PARAMS: EXAM, N (names from the paper's session; --set NAME=<json> or --set-file NAME=<path> gives one)
   # ── S13-1 bound-hash check (after the first S13-2F sweep) ──
   import final_assembly as fa
+  BC_HEAL = fa.bc_hash_heal_paper(EXAM, N, f'/home/claude/{EXAM}_M{N}_item_hashes.json')   # v8.25 LAW-HASH-1
   BC_BOUND = fa.bc_check_bound(EXAM, N, f'/home/claude/{EXAM}_M{N}_item_hashes.json')
   if not BC_BOUND['ok']:
       raise SystemExit(f"HARD STOP [HS:INFRA] (S13-1.2): review records not bound to the final docx — mismatch "
                        f"{BC_BOUND['mismatch']}, missing {BC_BOUND['missing']}, delivered key != decided key "
-                       f"{BC_BOUND.get('key_mismatch')}: run RUN-BLOCK S13-1 again (a byte copy), then S13-2F and this "
-                       f"block; still different -> P0 (never a re-review).")
+                       f"{BC_BOUND.get('key_mismatch')}; evidence: {fa.bc_bound_evidence(BC_HEAL, BC_BOUND)}: "
+                       f"run RUN-BLOCK S13-1 again (a byte copy), then S13-2F and this block; still different -> P0 "
+                       f"(never a re-review).")
   print("S13-1.2: every review record is bound to its block in the final docx.")
   ```
 
@@ -15839,7 +15847,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.24
+# END OF Framework_MockTestCreate v8.25
 # The v1.0 → v3.9 version summary that stood here: SPEC_HISTORY.md, section "Framework_MockTestCreate.md"
 #   (moved verbatim at release 2026.12.18 R1.3.3, T-5).
 # Total guard gates: 81 (see the §12 catalogue + §17 DoD, current through v5.70; the

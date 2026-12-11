@@ -555,6 +555,15 @@ def _self_test():
             "'stem_lines_position', 'problem_labels')", "'problem_labels')")))
     check("RPAR-SYNC fires when the reviewer packet drops stem_lines_position", rc == 1 and 'RPAR-SYNC' in out
           and 'stem_lines_position' in out)
+    # ── 2026.12.21 — HASH-SYNC (GAP-2026-12-11-RPAR-HASH-IMAGES, LAW-HASH-1) ──
+    rc, out = mutated(lambda r: open(os.path.join(r, 'final_assembly.py'), 'a', encoding='utf-8').write(
+        '\n\ndef _x_second_producer(b):\n    import audit_canonical as _ac\n    return _ac._block_item_hash(b)\n'))
+    check("HASH-SYNC fires when an engine hashes a block itself", rc == 1 and 'HASH-SYNC' in out)
+    rc, out = mutated(lambda r: open(os.path.join(r, 'audit_canonical.py'), 'w', encoding='utf-8').write(
+        open(os.path.join(r, 'audit_canonical.py'), encoding='utf-8').read().replace(
+            '    attach_block_images(blocks, mm, paths)\n    return title, blocks, mm, paths',
+            '    return title, blocks, mm, paths')))
+    check("HASH-SYNC fires when load_blocks stops attaching pictures", rc == 1 and 'HASH-SYNC' in out)
     print(f"audit_sync self-test: {passed} passed, {len(fails)} failed"
           + (" — " + "; ".join(fails) if fails else ""))
     return not fails
@@ -1608,6 +1617,51 @@ try:
                              f'differ from the printed block.')
 except OSError as _exc:
     rec('RPAR-SYNC', f'could not read the files RPAR-SYNC compares: {_exc}')
+
+# ── 8d. HASH-SYNC (release 2026.12.21 — GAP-2026-12-11-RPAR-HASH-IMAGES, LAW-HASH-1) ────────────────────────
+# ONE item_hash producer. Releases 2026.12.04-2026.12.20 had two: the auditor CLI (pictures attached) and
+# final_assembly.rpar_reread (parse_blocks only, NO pictures) — a figure question repaired at STEP A3 was bound to a
+# hash the auditor never produces and the paper locked at S13-1.2. So: (1) no engine other than audit_canonical calls
+# _block_item_hash(; (2) inside audit_canonical, _block_item_hash( is called only by item_hashes_of and
+# block_text_only_hash (the heal proof) — the self-test section is exempt; (3) load_blocks attaches the pictures;
+# (4) the CLI writes --item-hashes through item_hashes_of; (5) rpar_reread hashes through block_hash_and_reading.
+try:
+    import ast as _ast_hs
+    for _f_hs in sorted(f for f in os.listdir('.') if f.endswith('.py') and f not in ('audit_canonical.py',
+                                                                                      'audit_sync.py')):
+        try:
+            _tr_hs = _ast_hs.parse(open(_f_hs, encoding='utf-8').read())
+        except (SyntaxError, ValueError):
+            continue
+        if any(isinstance(_n, _ast_hs.Call) and (getattr(_n.func, 'attr', None) == '_block_item_hash'
+                                                 or getattr(_n.func, 'id', None) == '_block_item_hash')
+               for _n in _ast_hs.walk(_tr_hs)):
+            rec('HASH-SYNC', f"{_f_hs} calls _block_item_hash( — only audit_canonical produces an item_hash "
+                             f"(LAW-HASH-1: use audit_canonical.block_item_hashes / block_hash_and_reading).")
+    _ac_hs = open('audit_canonical.py', encoding='utf-8').read()
+    _tree_hs = _ast_hs.parse(_ac_hs)
+    _allowed_hs = {'item_hashes_of', 'block_text_only_hash', '_block_item_hash'}
+    for _fn_hs in _tree_hs.body:
+        if isinstance(_fn_hs, _ast_hs.FunctionDef) and _fn_hs.name not in _allowed_hs \
+                and 'self_test' not in _fn_hs.name and not _fn_hs.name.startswith('_selftest'):
+            for _nd_hs in _ast_hs.walk(_fn_hs):
+                if isinstance(_nd_hs, _ast_hs.Call) and getattr(_nd_hs.func, 'id', None) == '_block_item_hash':
+                    rec('HASH-SYNC', f"audit_canonical.{_fn_hs.name} calls _block_item_hash( directly — only "
+                                     f"item_hashes_of produces an item_hash (LAW-HASH-1).")
+                    break
+        if isinstance(_fn_hs, _ast_hs.FunctionDef) and _fn_hs.name == 'load_blocks':
+            if 'attach_block_images' not in _ast_hs.get_source_segment(_ac_hs, _fn_hs):
+                rec('HASH-SYNC', 'audit_canonical.load_blocks no longer calls attach_block_images — every hash would '
+                                 'leave out the pictures (LAW-HASH-1).')
+    if "src['_item_hashes'] = item_hashes_of(blocks)" not in _ac_hs:
+        rec('HASH-SYNC', 'audit_canonical run_audit no longer writes --item-hashes through item_hashes_of (LAW-HASH-1).')
+    _fa_hs = open('final_assembly.py', encoding='utf-8').read()
+    _rr_hs = _fa_hs.split('def rpar_reread(', 1)[-1].split('\ndef ', 1)[0]
+    if '_ac.block_hash_and_reading(' not in _rr_hs:
+        rec('HASH-SYNC', 'final_assembly.rpar_reread no longer hashes through audit_canonical.block_hash_and_reading '
+                         '(LAW-HASH-1).')
+except (OSError, SyntaxError) as _exc_hs:
+    rec('HASH-SYNC', f'could not read the files HASH-SYNC compares: {_exc_hs}')
 
 # ── REPORT ──────────────────────────────────────────────────────────────────
 total = sum(len(v) for v in ISSUES.values())

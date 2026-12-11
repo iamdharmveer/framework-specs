@@ -284,7 +284,7 @@
   "REVIEW-COVERAGE-LAW": {
    "gap": "GAP-2026-11-08-UNCERTIFIED-DELIVERY",
    "stated_in": "blueprint_core v1.34 (item_hash, review_coverage_missing, review_item_certified, review_round_void, review_panel_majority); Framework_MockTestCreate.md v5.96 S13-2G (delta rounds), S13-2L; audit_canonical v2.39 --item-hashes, A-REVIEW-COVERAGE",
-   "requires": "Every delivered item carries a review record bound to the text actually delivered (an independent verdict; where none could run, the owner-accepted same-session fallback (D1 / D4) or a NOT_RUN stamp, both disclosed — a bound record is what makes every delta round terminate): the hash of each question block is computed by the auditor from the docx (--item-hashes, bc.item_hash — never declared), every verdict records it, and before S13-3 bc.review_coverage_missing must be empty — an item changed after its review (a ladder repair, a rework, a replacement) is re-reviewed in a DELTA round. A disputed item is CERTIFIED only when its two most recent independent verdicts on its current hash agree (bc.review_item_certified); a same-session fallback review is not independent. A reviewer disputing more than bc.REVIEW_VOID_RATE of a part is re-run by a switched reviewer before its disputes count (D0). AMENDED 2026.11.10 (LAW-ORG-7): panel, re-key and majority certification are retired for new papers; a disputed key is replaced, never certified by vote; the key must be unanimous (author + 2 fresh blind solvers). AMENDED 2026.11.16 (OD-2026-11-14, GAP-2026-11-14-BATCH-COMPLETE): the bound record is written by S4-7 STEP A3 (LAW-BC-7, reviewer 'batch'); S13-2G is legacy.",
+   "requires": "Every delivered item carries a review record bound to the text actually delivered (an independent verdict; where none could run, the owner-accepted same-session fallback (D1 / D4) or a NOT_RUN stamp, both disclosed — a bound record is what makes every delta round terminate): the hash of each question block is computed by the auditor from the docx (--item-hashes, bc.item_hash — never declared), every verdict records it, and before S13-3 bc.review_coverage_missing must be empty — an item changed after its review (a ladder repair, a rework, a replacement) is re-reviewed in a DELTA round. A disputed item is CERTIFIED only when its two most recent independent verdicts on its current hash agree (bc.review_item_certified); a same-session fallback review is not independent. A reviewer disputing more than bc.REVIEW_VOID_RATE of a part is re-run by a switched reviewer before its disputes count (D0). AMENDED 2026.11.10 (LAW-ORG-7): panel, re-key and majority certification are retired for new papers; a disputed key is replaced, never certified by vote; the key must be unanimous (author + 2 fresh blind solvers). AMENDED 2026.11.16 (OD-2026-11-14, GAP-2026-11-14-BATCH-COMPLETE): the bound record is written by S4-7 STEP A3 (LAW-BC-7, reviewer 'batch'); S13-2G is legacy. AMENDED 2026.12.21 (LAW-HASH-1): 'computed by the auditor' means produced by audit_canonical's one pipeline (item_hashes_of over load_blocks, pictures attached), in the CLI or in-process; any other producer is a defect.",
    "detect": "review_coverage_rule",
    "detect_note": "A spec PERFORMS this operation when its live text calls bc.review_packet(, bc.review_item_certified( or bc.review_coverage_missing(.",
    "governs": [
@@ -1226,14 +1226,15 @@
    "preconditions": [
     "OWNER RULINGS OD-2026-11-14 R1–R13 (2026-11-14): adjudication and re-key in the batch; three solvers; proven structure text; the merged ladder; fallback then disclosure; Final Assembly deterministic; gates before reviewers; R5b for figure questions after rung 3; BC_TERMINAL adjudicated_disclosed; figure-intrinsic families without an answer engine go from rung 2 to R5b; a rung starts only when its rounds fit; a re-key that cannot keep its key position is disclosed; a figure-reasoning exam joins the release gate."
    ],
-   "requires": "STEP A3 (fa.bc_bind_batch) writes each question's review record (bc.bc_review_record, reviewer 'batch') bound to the auditor's item_hash of its block in the cumulative docx, refusing a question edited after its review; this record is the independent review of REVIEW-COVERAGE-LAW and A-REVIEW. AMENDED 2026.11.26 (GAP-2026-11-20-RUNG3-BIND-DEADLOCK): STEP A3 refuses a figure only on the rung-3 TEXT fallback (bc.bc_is_text_fallback); every refusal names a repair that STEP A2 can execute — STEP A2 treats a fallback still carrying a figure as open (bc.bc_fallback_figure_open) and decides it in the same step, so STEP A2 DONE is always followed by STEP A3 BOUND. AMENDED 2026.12.04 (GAP-2026-11-26-RENDER-PARITY, LAW-PRINT-1): before the text guard, every question not yet bound is checked by bc.render_parity; a reviewed sentence still missing is inserted into its block (fa.rpar_insert_missing, once per reviewed text), re-hashed in-process and bound; anything left is disclosed (batch_state['rpar_footer']). A bound question is never repaired. The text guard's comparators fail closed.",
+   "requires": "STEP A3 (fa.bc_bind_batch) writes each question's review record (bc.bc_review_record, reviewer 'batch') bound to the auditor's item_hash of its block in the cumulative docx, refusing a question edited after its review; this record is the independent review of REVIEW-COVERAGE-LAW and A-REVIEW. AMENDED 2026.11.26 (GAP-2026-11-20-RUNG3-BIND-DEADLOCK): STEP A3 refuses a figure only on the rung-3 TEXT fallback (bc.bc_is_text_fallback); every refusal names a repair that STEP A2 can execute — STEP A2 treats a fallback still carrying a figure as open (bc.bc_fallback_figure_open) and decides it in the same step, so STEP A2 DONE is always followed by STEP A3 BOUND. AMENDED 2026.12.04 (GAP-2026-11-26-RENDER-PARITY, LAW-PRINT-1): before the text guard, every question not yet bound is checked by bc.render_parity; a reviewed sentence still missing is inserted into its block (fa.rpar_insert_missing, once per reviewed text), re-hashed in-process and bound; AMENDED 2026.12.21 (LAW-HASH-1): re-hashed by audit_canonical.block_hash_and_reading (pictures included), and before STEP A3 reports BOUND every binding made from an in-process hash is checked against audit_canonical.block_item_hashes (BIND-VERIFY: a difference is P0 and nothing is saved); a record whose hash differs from the auditor's while its text is unchanged is first offered to HASH-HEAL (fa.bc_hash_heal, H1-H6, once per reviewed text) and refused only if it does not heal; anything left is disclosed (batch_state['rpar_footer']). A bound question is never repaired. The text guard's comparators fail closed.",
    "verified_by": [
     "final_assembly.py --self-test",
     "handshake_audit.py --self-test (H-BC)",
     "audit_canonical.py --self-test (v242-bc-*)",
     "blueprint_core.py --self-test (gap1120_*)",
     "final_assembly.py --self-test (gap1120_*)",
-    "final_assembly.py --self-test (rpar_a3_*)"
+    "final_assembly.py --self-test (rpar_a3_*)",
+    "final_assembly.py --self-test (hash_*)"
    ]
   },
   "LAW-BC-8 DETERMINISTIC-FINAL-ASSEMBLY": {
@@ -1275,7 +1276,7 @@
   },
   "LAW-PRINT-1 PRINT-IS-REVIEW": {
    "gap": "GAP-2026-11-26-RENDER-PARITY",
-   "stated_in": "Framework_MockTestCreate.md v8.11 S7-QUALITY / S10-8A render_from_record / S4-7 STEP B, A2, A3; blueprint_core v2.14 Cluster RPAR; final_assembly v1.30.0; audit_canonical v2.48",
+   "stated_in": "Framework_MockTestCreate.md v8.11 S7-QUALITY / S10-8A render_from_record / S4-7 STEP B, A2, A3; blueprint_core v2.14 Cluster RPAR; final_assembly v1.30.0; audit_canonical v2.48; audit_canonical v2.54 (load_blocks, block_hash_and_reading)",
    "detect": "batch_verification_rule",
    "detect_note": "A spec PERFORMS this operation when its live text calls final_assembly.bv_batch_step (fa. prefix) — the I/O shell over blueprint_core.bc_apply — or a Cluster BV / BC entry point.",
    "governs": [
@@ -1507,6 +1508,24 @@
     "MEASURED 2026-11-27: TestCreate CSIR_NET_CHEMICALSCIENCES on the Projects surface (/mnt/project read-only, Files section full) HARD STOPPED at the session start on section_rules.md attached in chat; bootstrap --stage-inputs could not copy it into the read-only mount; attachments land as '<8 hex>-name' in /mnt/user-data/uploads. 79 Files-only / exact-name sites in the corpus at release 2026.12.04 (the MS-28 probe), 0 after.",
     "ENGINE SELF-TEST: input_tray.py --self-test pins prefix stripping, attachment-wins, newest-duplicate, broken-attachment withholding (no Files fall-back), exam-input HARD STOP, all-missing-at-once with near-miss names, stale-file removal, the no-/mnt/project surface, cache, and lanes().",
     "OWNER DECISIONS 2026-11-27: attachment wins when both lanes hold a file; spec handling unchanged (an attached Framework_*.md is ignored and reported); exact names only (a browser ' (1)' copy is named in the stop, never picked); every step builds the folder itself, so the installed SKILL.md need not change for the fix to work."
+   ]
+  },
+  "LAW-HASH-1 ONE-HASH-PRODUCER": {
+   "gap": "GAP-2026-12-11-RPAR-HASH-IMAGES",
+   "stated_in": "audit_canonical v2.54 (_media_scan, load_blocks, item_hashes_of, block_item_hashes, block_hash_and_reading, block_text_only_hash); final_assembly v1.41.0 (rpar_reread, bc_bind_batch BIND-VERIFY, bc_hash_heal, bc_hash_heal_paper); Framework_MockTestCreate.md v8.25 S4-7 STEP A3, S13-1 / S13-1.2",
+   "detect": "batch_verification_rule",
+   "detect_note": "A spec PERFORMS this operation when its live text calls final_assembly.bv_batch_step (fa. prefix) — the I/O shell over blueprint_core.bc_apply — or a Cluster BV / BC entry point.",
+   "governs": [
+    "Framework_MockTestCreate.md"
+   ],
+   "preconditions": [
+    "INCIDENT 2026-12-11 (CSIR_NET_CHEMICAL_SCIENCES P1 Q14, release 2026.12.20): STEP A3 inserted missing reviewed sentences into a figure question and bound it to a hash computed WITHOUT its picture (final_assembly.rpar_reread); the auditor's hash includes the picture, so S13-1.2 stopped HS:INFRA on every retry and STEP A3 refused the question as 'edited outside the ladder'. Two producers of one value can never be kept equal by review."
+   ],
+   "requires": "Every item_hash in the framework is produced by audit_canonical.item_hashes_of over blocks from audit_canonical.load_blocks (pictures attached). The CLI's --item-hashes and every in-process call (audit_canonical.block_item_hashes, block_hash_and_reading) use that one pipeline; no engine computes _block_item_hash on blocks it parsed itself (audit_sync HASH-SYNC). STEP A3 checks every binding made from an in-process hash against the canonical hash before saving (BIND-VERIFY, P0 on a difference). A review record bound by releases 2026.12.04-2026.12.20 to a hash without its pictures is rebound once, only on proof (fa.bc_hash_heal H1-H6: reviewed text current, stored hash == the block's text-only hash, a picture present, canonical == auditor hash, G-RENDER-PARITY has no P1 / P4, no earlier heal for that text), with a FRAMEWORK NOTE and no re-review. Every review record states hash_source (auditor_cli | canonical_inprocess | heal_image_omit).",
+   "verified_by": [
+    "audit_sync:HASH-SYNC",
+    "audit_sync.py --self-test (HASH-SYNC fires ...)",
+    "final_assembly.py --self-test (hash_*, rpar_a3_bound_hash_is_cli_hash)"
    ]
   }
  },

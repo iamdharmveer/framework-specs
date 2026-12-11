@@ -15,6 +15,11 @@
 # section_rules.md / subtopic_manifest.json / registry.json. The SAME script
 # audits any exam with valid Step 0/1/2 outputs.
 #
+# v2.54 — 2026-12-11 — GAP-2026-12-11-RPAR-HASH-IMAGES (release 2026.12.21): LAW-HASH-1 ONE-HASH-PRODUCER. NEW
+#   _media_scan (gate_zip's pure archive scan; gate_zip unchanged in result), load_blocks, item_hashes_of,
+#   block_item_hashes, block_hash_and_reading, block_text_only_hash (heal proof only). The CLI's --item-hashes now
+#   calls item_hashes_of; engines hash in-process through the same pipeline WITH pictures attached. Fixes the
+#   S13-1.2 HS:INFRA stop of a figure question repaired at STEP A3 (final_assembly v1.41.0). No gate changes.
 # v2.53 — 2026-12-08 — GAP-2026-12-08-R1.3.3-PLAN rev 2 (release 2026.12.18 R1.3.3): T-9 — A-DUP on the first paper of
 #   a series (no earlier paper in papers_completed, this paper's own id aside) is OK "no earlier paper in this series",
 #   not the "stem_texts empty" WARN (R1.3.1 bench). Switch C_ADUP_FIRST_PAPER (False = v2.52). T-6 (owner OD-8): NEW
@@ -415,7 +420,7 @@
 # exit code; the caller's certification gate (spec §12-2) decides whether a fixable
 # WARN blocks delivery.
 # ============================================================================
-import sys, os, re, json, hashlib, zipfile, argparse, tempfile, unicodedata, glob
+import sys, os, re, json, hashlib, zipfile, argparse, tempfile, unicodedata, glob, shutil
 import io, zlib, struct, random          # v2.13 — stdlib PNG fixtures (D4); no PIL needed
 import ast                               # v2.24.0 — SELF-ADJUDICATION scans
 import copy                              # v2.35 — _qq_cm overlay
@@ -4251,12 +4256,14 @@ def gate_dossier(blocks, src, dossier, why=None):
                          f'never as certification (no gate passes on dossier alone).')
 
 
-def gate_zip(docx_path):
+def _media_scan(docx_path):
+    """v2.54 (LAW-HASH-1) — PURE: (media_map, bad_rids, has_document_xml), the archive scan gate_zip has always done,
+    with no gate result recorded. gate_zip and load_blocks both call it, so their media maps are identical by
+    construction. Raises only what zipfile raises on an unreadable archive (gate_zip's behaviour is unchanged)."""
     with zipfile.ZipFile(docx_path) as z:
         names = set(z.namelist())
         if 'word/document.xml' not in names:
-            _fail('A-ZIP', 'word/document.xml missing.')
-            return {}
+            return {}, [], False
         doc_xml = z.read('word/document.xml').decode('utf-8', 'replace')
         rels = (z.read('word/_rels/document.xml.rels').decode('utf-8')
                 if 'word/_rels/document.xml.rels' in names else '')
@@ -4282,9 +4289,95 @@ def gate_zip(docx_path):
             if part not in names and ('word/' + tgt) not in names:
                 bad.append(rid)
             media_map[rid] = tgt.split('/')[-1]
-        (_ok if not bad else _fail)('A-ZIP',
-            'all rIds resolve to parts.' if not bad else f'unresolved rIds: {_flist(bad)}')
-        return media_map
+        return media_map, bad, True
+
+
+def gate_zip(docx_path):
+    """A-ZIP over _media_scan (v2.54: same map, same A-ZIP line as v2.53)."""
+    media_map, bad, has_doc = _media_scan(docx_path)
+    if not has_doc:
+        _fail('A-ZIP', 'word/document.xml missing.')
+        return {}
+    (_ok if not bad else _fail)('A-ZIP',
+        'all rIds resolve to parts.' if not bad else f'unresolved rIds: {_flist(bad)}')
+    return media_map
+
+
+# ============================================================================
+# v2.54 — LAW-HASH-1 ONE-HASH-PRODUCER (GAP-2026-12-11-RPAR-HASH-IMAGES)
+# Every item_hash in the framework comes from item_hashes_of() over blocks whose pictures are attached
+# (load_blocks: parse_blocks + extract_media + attach_block_images). The CLI's --item-hashes and every engine's
+# in-process hash use this one pipeline; no engine calls _block_item_hash on blocks it parsed itself (audit_sync
+# HASH-SYNC). Before v2.54, final_assembly.rpar_reread hashed a parsed block WITHOUT its pictures, so a figure
+# question repaired at STEP A3 was bound to a text-only hash and stopped at S13-1.2 (HS:INFRA).
+# ============================================================================
+def load_blocks(docx_path, doc=None, media_map=None):
+    """THE ONE way to get hashable blocks: parse_blocks + extract_media + attach_block_images (the CLI's own steps).
+    Returns (title_items, blocks, media_map, media_paths). Raises only if the docx cannot be opened or parsed."""
+    mm = media_map if media_map is not None else _media_scan(docx_path)[0]
+    title, blocks = parse_blocks(doc if doc is not None else Document(docx_path))
+    paths = extract_media(docx_path, mm)
+    attach_block_images(blocks, mm, paths)
+    return title, blocks, mm, paths
+
+
+def item_hashes_of(blocks):
+    """THE ONE item_hash producer over loaded blocks (REVIEW-COVERAGE-LAW, LAW-HASH-1): {qnum: item_hash}."""
+    return {str(b.qnum): _block_item_hash(b) for b in blocks if b.qnum is not None}
+
+
+def _drop_media(paths):
+    """Remove the auditmedia_ temp folders extract_media made for an in-process call. Never raises."""
+    for d in {os.path.dirname(p) for p in (paths or {}).values() if p}:
+        if os.path.basename(d).startswith('auditmedia_'):
+            shutil.rmtree(d, ignore_errors=True)
+
+
+def block_item_hashes(docx_path, qnums=None):
+    """In-process {qnum: item_hash} for engines — byte-identical to the CLI's --item-hashes for the same docx (one
+    pipeline: load_blocks + item_hashes_of). qnums limits the result. {} when the docx is unreadable. Never raises."""
+    paths = {}
+    try:
+        _t, blocks, _mm, paths = load_blocks(docx_path)
+        hs = item_hashes_of(blocks)
+        if qnums is None:
+            return hs
+        want = {str(x) for x in qnums}
+        return {q: h for q, h in hs.items() if q in want}
+    except Exception:                                   # noqa: BLE001
+        return {}
+    finally:
+        _drop_media(paths)
+
+
+def block_hash_and_reading(docx_path, q):
+    """(item_hash, reading) of question q — the values the CLI writes to --item-hashes and --item-texts for it, pictures
+    attached. (None, None) when the block cannot be read. Never raises."""
+    paths = {}
+    try:
+        _t, blocks, _mm, paths = load_blocks(docx_path)
+        b = next((x for x in blocks if str(x.qnum) == str(q)), None)
+        if b is None:
+            return None, None
+        rd = {'paras': _block_struct_paras(b)}
+        rd.update(_block_struct_detail(b))
+        return item_hashes_of([b])[str(q)], rd
+    except Exception:                                   # noqa: BLE001
+        return None, None
+    finally:
+        _drop_media(paths)
+
+
+def block_text_only_hash(docx_path, q):
+    """FOR THE HASH-HEAL PROOF ONLY (final_assembly.bc_hash_heal, condition H2): question q's hash with ZERO picture
+    digests — exactly what final_assembly.rpar_reread bound in releases 2026.12.04-2026.12.20. NEVER used to bind.
+    None when the block cannot be read. Never raises."""
+    try:
+        _t, blocks = parse_blocks(Document(docx_path))
+        b = next((x for x in blocks if str(x.qnum) == str(q)), None)
+        return None if b is None else _block_item_hash(b)   # b.images is empty here ON PURPOSE (the old recipe)
+    except Exception:                                   # noqa: BLE001
+        return None
 
 
 # ============================================================================
@@ -7319,7 +7412,7 @@ def run_audit(args):
                extract_media(args.docx, media_map))
     # v2.39 (REVIEW-COVERAGE-LAW): the hash of every delivered block, for A-REVIEW and for the producer
     try:
-        src['_item_hashes'] = {str(b.qnum): _block_item_hash(b) for b in blocks if b.qnum is not None}
+        src['_item_hashes'] = item_hashes_of(blocks)       # v2.54 LAW-HASH-1: the one producer
     except Exception:
         src['_item_hashes'] = {}
     if getattr(args, 'item_hashes', None):
@@ -7801,7 +7894,7 @@ def gate_cert(src, args):
 # cert_contract before writing). Readers: gate_cert / gate_cert_late (S13-4c). A new quality_status prefix MUST be
 # added to QUALITY_STATUS_PREFIXES and CERT_OUTCOME in the same release, with a writer->reader round-trip self-test
 # naming it (CI gate CERT-CONTRACT, mock_sync_audit MS-CERT).
-AUDITOR_ID = 'audit_canonical v2.53'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
+AUDITOR_ID = 'audit_canonical v2.54'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
 CERT_SCHEMAS = (2, 3)                              # 2: v2.35-v2.43 writers (still read); 3: v2.44+
 QUALITY_STATUS_PREFIXES = ('CERTIFIED', 'UNRESOLVED', 'DISCLOSED', 'ESCALATED')
 # The certificate outcome of each stamp prefix: 'none' (no accepted finding), 'uncertified' (uncertified_items ->

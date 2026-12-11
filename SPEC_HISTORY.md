@@ -2380,6 +2380,14 @@ History moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN
 #              stem_format. No new gate/rule — pure closure.
 ```
 
+Entry v8.24 moved at framework release 2026.12.21 (GAP-2026-12-11-RPAR-HASH-IMAGES; v8.25 supersedes).
+
+```
+# v8.24 — 2026-12-10 — release 2026.12.20 R1.5a (GAP-2026-12-10 R1.5 rev 2, stage R1.5a): S3-16 freezes difficulty_stretch and prints the STRETCH
+#   line (G-07, disclosure only); the footer carries it; S13-2P counts a missing decisions_author as UNMEASURED, never
+#   a FAIL (G-04). v8.23 skipped (withdrawn release 2026.12.19). Entry v8.22 moved to SPEC_HISTORY.md.
+```
+
 Entry v8.22 moved at framework release 2026.12.20 R1.5a (GAP-2026-12-10 R1.5 rev 2, stage R1.5a; v8.24 supersedes).
 
 ```
