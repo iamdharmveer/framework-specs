@@ -42,6 +42,8 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.26 (2026-12-12) — release 2026.12.23 R1.5c. NEW frozen switch C_ADJ_GROUP8 (G-18): r15_adj_per_job ->
+      BC_ADJ_PER_JOB_R15C 8, else BC_ADJ_PER_JOB 4. A paper frozen earlier keeps its record. No new HARD STOP, no loop.
     v2.25 (2026-12-11) — release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3). NEW switches frozen per paper
       (r15_flags_now / r15_on; no record = every switch OFF = release 2026.12.21): G-15 r15_gate_short, r15_hard_missed,
       r15_inside_band / r15_uncensored_p, r15_short_line; G-14 r15_jobpack_cap; G-12 bc_apply r15 + parallel adjudication
@@ -11218,7 +11220,17 @@ def _r15b_self_test(check):
         return dict(r['entry'], stem_text=f'The major product P is {txt}')
 
     # ── G-15 ──
-    check('g15_flags_frozen_shape', set(r15_flags_now()) == set(R15_SWITCHES) and all(r15_flags_now().values()))
+    check('g15_flags_frozen_shape', set(r15_flags_now()) == set(R15_SWITCHES)
+          and all(r15_flags_now()[n] is bool(globals()[n]) for n in R15_SWITCHES))
+    # R1.5c: every switch on for NEW papers (adjudicator groups of 8 added); a paper frozen earlier keeps its own record
+    check('r15c_new_paper_flags', r15_flags_now().get('C_ADJ_GROUP8') is True and all(v is True for v in r15_flags_now().values()))
+    check('r15c_adj_per_job', r15_adj_per_job({'C_ADJ_GROUP8': True}) == 8 and r15_adj_per_job({}) == 4
+          and r15_adj_per_job(None) == 4 and r15_adj_per_job({'C_ADJ_GROUP8': 'yes'}) == 4
+          and r15_adj_per_job({k: True for k in R15_SWITCHES if k != 'C_ADJ_GROUP8'}) == 4)
+    _g8 = lambda n: [len(g) for g in bc_adjudicator_groups([str(i) for i in range(n)], r15_adj_per_job({'C_ADJ_GROUP8': True}))]
+    check('r15c_adj_groups_of_8', _g8(1) == [1] and _g8(2) == [2] and _g8(8) == [8] and _g8(9) == [5, 4]
+          and _g8(16) == [8, 8] and _g8(17) == [6, 6, 5] and min(_g8(5)) >= 2
+          and [len(g) for g in bc_adjudicator_groups([str(i) for i in range(8)], r15_adj_per_job({}))] == [4, 4])
     check('g15_no_record_is_off', not r15_on(None, 'C_GATE_SHORT') and not r15_on({}, 'C_GATE_SHORT')
           and not r15_on({'C_GATE_SHORT': 'yes'}, 'C_GATE_SHORT') and r15_on({'C_GATE_SHORT': True}, 'C_GATE_SHORT'))
     _cr_bad = {'ok': False, 'rows': [{'bands': ['Hard'], 'need': 16, 'have': 1, 'ok': False},
@@ -32938,9 +32950,13 @@ C_JOBPACK = True                    # G-14: one reviewer job per reviewer per ro
 C_ADJ_WITH_REWRITE = True           # G-12: an eligible agreed key is adjudicated in the wave that reviews its rewrite
 C_SETTLE_OR_REVERT = True           # G-13: no rung-2/3 climb while a clean version exists — settle on the best clean one
 C_SETTLE_REPAIR = True              # G-19: one rung-free repair of a rung-1 text above every clean version but broken
+#                                    (R1.5b bench: Q19's repair delivered Medium where the clean fallback was Easy — kept)
 C_EARLY_WRITE = True                # G-11: a READY standby drafts batch b+1 while batch b is reviewed (drafts file only)
+C_ADJ_GROUP8 = True                 # R1.5c G-18 (release 2026.12.23): 2+ disputed questions of a round share adjudicator
+#                                     jobs of up to BC_ADJ_PER_JOB_R15C (8) instead of BC_ADJ_PER_JOB (4) — each row is
+#                                     still judged alone (same brief, packet rows, per-row sha, failed-row re-ask)
 R15_SWITCHES = ('C_GATE_SHORT', 'C_WORKER_TURN_LOG', 'C_JOBPACK', 'C_ADJ_WITH_REWRITE', 'C_SETTLE_OR_REVERT',
-                'C_SETTLE_REPAIR', 'C_EARLY_WRITE')
+                'C_SETTLE_REPAIR', 'C_EARLY_WRITE', 'C_ADJ_GROUP8')
 
 
 def r15_flags_now():
@@ -33462,6 +33478,13 @@ def bc_adjudicator_job(q, entry, author_key, solvers, labels=None, claims=None):
 
 
 BC_ADJ_PER_JOB = 4                   # R1 S-2 (P1b of 2026.11.17): questions per adjudicator job when 2+ are disputed
+BC_ADJ_PER_JOB_R15C = 8              # R1.5c G-18: the same, for a paper frozen with C_ADJ_GROUP8 on
+
+
+def r15_adj_per_job(flags):
+    """R1.5c G-18 — questions per adjudicator group job for a paper: BC_ADJ_PER_JOB_R15C when its FROZEN flags have
+    C_ADJ_GROUP8 on, else BC_ADJ_PER_JOB (a paper started on 2026.12.22 or earlier: 4, as before). Pure."""
+    return BC_ADJ_PER_JOB_R15C if r15_on(flags, 'C_ADJ_GROUP8') else BC_ADJ_PER_JOB
 BV_BRIEF_ADJUDICATOR_GROUP = (
     "You are a FRESH ADJUDICATOR for SEVERAL exam questions. You did not write them. Judge EACH question ON ITS OWN, as "
     "if it were the only one: never let one question's facts, answers or reasons decide another. Read ONLY "

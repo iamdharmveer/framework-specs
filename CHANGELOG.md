@@ -1,5 +1,49 @@
 # Changelog
 
+## 2026.12.23 — R1.5c (safe scope, owner decision 2026-12-12): room-estimate fix, adjudicator groups of 8, worker token-log backfill; difficulty and correctness unchanged — every exam
+
+(over release 2026.12.22. blueprint_core v2.26; final_assembly v1.43.0; bootstrap; Framework_MockTestCreate v8.27;
+LAW_REGISTRY: LAW-BC-4 amended. No new HARD STOP, no new loop, no change to the key rule, the 2-of-3 quorum, the ladder,
+the difficulty measurement, rendering, figure proofs, STEP A3 binding or the two delivered files. LEAN_AGENT_DEFS, SKILL,
+Orchestrate and DeliveryFooter unchanged.)
+
+**Evidence (R1.5b bench, 2026-12-12, one run).** 79.5 min (R1.5a 82.6), ~2.66 M tokens (R1.5a 2.94 M); delivered bands
+Easy 9 / Medium 10 / Hard 1 (as R1.5a); mean delivered placement 0.487 (R1.5a 0.418); 20/20 keys certified, 0 blocking
+findings. 9 of 17 rounds held 1-2 questions (11.4 min, 370 k tokens). 13 of 22 worker_turn lines carried no worker
+total while the event logged right after them did.
+
+**Changes.**
+- G-18: NEW switch C_ADJ_GROUP8, frozen per paper in batch_state['r15_flags'] — 2+ disputed questions of a round share
+  adjudicator jobs of up to 8 (bc.r15_adj_per_job, BC_ADJ_PER_JOB_R15C) instead of 4. Brief, packet rows, per-row sha,
+  "judge each question on its own" and the failed-row re-ask (`q<n>_adj_switch`) unchanged. A paper frozen on 2026.12.22
+  has no C_ADJ_GROUP8 and keeps 4. R1.5a had three rounds of 8 disputes run as 2 jobs each (~12.8 k start-up per job).
+- Room estimate (bootstrap worker_room_estimate, C_ROOM_TURN_EVENTS; a defect latent since R1.5b G-15): when the
+  orchestrator logs a worker turn's total on its `worker_turn` line (as O2-11 asks), the jobs_start / delivered that the
+  same turn logs next was counted as one MORE unlogged return — the room line added a phantom 60 k (130 k after a
+  continue), which can send a message to the standby or start a fresh worker (~300 k tokens) early. That return is now
+  covered by the turn's trusted total. Differential on 200,000 random logs: equal where no worker_turn carries a trusted
+  total; otherwise never larger, smaller exactly by the phantom.
+- Token log: bootstrap turn_backfill (C_TURN_BACKFILL) — a `worker_turn` logged with no total takes the worker total of
+  the jobs_start / delivered / final_assembly logged right after it (at most 300 s later). Log annotation only.
+
+**Examined and NOT shipped (owner decision 2026-12-12: no drop in difficulty or correctness).**
+- G-16 PRE-RANK FILTER: on five benches it drops 2-5 rewrites per paper that measured a band ABOVE the slot's earlier
+  version (Easy -> Medium; once Medium -> Hard). A difficulty-safe variant still loses about 1 lift per paper for about
+  no token saving after its rank jobs.
+- Tail adjudication beside the review: the adjudicator would judge without the reviewers' objections.
+- Standby drafting half of batch 1: the standby's context would reach the 660 k room limit before Final Assembly in about
+  1 run in 3 (a fresh worker, ~300 k tokens).
+- G-19 REPAIR off: R1.5b Q19's repair delivered Medium where the clean fallback was Easy — kept ON.
+- G-17 quiet worker output: unmeasured; stays out.
+- Expected effect on an R1.5b-like run: time unchanged, tokens 0 to -40 k (only rounds with 5-8 disputes), and no early
+  standby / fresh worker from a phantom room estimate (worth ~300 k tokens when it would have happened). The remaining
+  cost is rounds caused by first drafts below their band; that needs a writer-side release.
+
+**Verified.** Engine self-tests (blueprint_core, final_assembly incl. shell-level G-18 tests, bootstrap incl. backfill
+tests); R1.5c vs 2026.12.22 differential (36,375 decision steps, 0 differences, frozen / no-record / empty flags;
+room estimate 200,000 logs, never larger);
+switches-on adversarial fuzz (6,000 lives, all end, max 18 steps); full CI (validate.yml) green.
+
 ## 2026.12.22 — R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3): faster Step 7, fewer review tokens, difficulty and correctness same or better — every exam
 
 (over release 2026.12.21. blueprint_core v2.25; final_assembly v1.42.0; bootstrap; Framework_MockTestCreate v8.26;

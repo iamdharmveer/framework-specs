@@ -1905,6 +1905,8 @@ def _timing_log_body(args):
     _nj = _jobs_count(getattr(args, "jobs", None))      # R1.3 T6: the jobs this request started (jobs_start only)
     if _nj is not None and ev["event"] == "jobs_start":
         ev["jobs"] = _nj
+    if C_TURN_BACKFILL:
+        turn_backfill(log.setdefault("events", []), ev)
     log.setdefault("events", []).append(ev)
     with open(p, "w", encoding="utf-8") as fh:
         json.dump(log, fh, indent=1)
@@ -1918,6 +1920,44 @@ def _timing_log_body(args):
     except Exception:                                   # noqa: BLE001
         pass
     return 0
+
+
+C_TURN_BACKFILL = True          # R1.5c (release 2026.12.23): a worker_turn logged with no total takes the worker total of
+#                                 the jobs_start / delivered / final_assembly that follows it (R1.5b bench: 13 of 22
+#                                 worker_turn lines had no total while the next event carried one). Log annotation only.
+TURN_BACKFILL_MAX_S = 300
+
+
+def turn_backfill(events, ev):
+    """R1.5c — when ev (about to be logged) is a jobs_start / delivered / final_assembly carrying a worker total and the
+    newest logged event is a worker_turn with no agents logged at most TURN_BACKFILL_MAX_S earlier, copy that total onto
+    the worker_turn (agents worker=<W>, backfilled=<ev's event>). Changes only that worker_turn; returns True when it did.
+    Never raises."""
+    try:
+        if not isinstance(ev, dict) or ev.get("event") not in ("jobs_start", "delivered", "final_assembly"):
+            return False
+        w = _room_worker_total(ev)
+        if w is None or not events or not isinstance(events[-1], dict):
+            return False
+        last = events[-1]
+        if last.get("event") != "worker_turn" or last.get("agents"):
+            return False
+        age = _ev_age_s(last, _ev_epoch(ev.get("t")))
+        if age is None or age < 0 or age > TURN_BACKFILL_MAX_S:
+            return False
+        last["agents"], last["backfilled"] = [["worker", int(w)]], str(ev.get("event"))
+        return True
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
+def _ev_epoch(t):
+    """An event time 'YYYY-MM-DDTHH:MM:SSZ' as epoch seconds, or None. Pure."""
+    try:
+        import calendar as _cal
+        return float(_cal.timegm(time.strptime(str(t), "%Y-%m-%dT%H:%M:%SZ")))
+    except Exception:                                   # noqa: BLE001
+        return None
 
 
 def _jobs_count(v):
@@ -2442,6 +2482,23 @@ def _ev_age_s(e, now=None):
         return None
 
 
+C_ROOM_TURN_EVENTS = True       # R1.5c (release 2026.12.23): worker_turn lines are the returns the room estimate counts
+
+
+def _room_worker_turn(e):
+    """R1.5c — True for a `worker_turn` line of the WORKER (not a standby's reply: agents standby=, or a STANDBY / EARLY
+    reason). Pure; never raises."""
+    try:
+        if not isinstance(e, dict) or e.get("event") != "worker_turn":
+            return False
+        if any(k == "standby" for k, _n in (e.get("agents") or [])):
+            return False
+        r = str(e.get("reason") or "").upper().replace(" ", "_")
+        return not (r.startswith("STANDBY") or r.startswith("EARLY"))
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
 def worker_room_estimate(events, w_given=None):
     """R1-9 (R1.1 fix 1) — (W_t, k, W_est, basis) for the current worker life. W_t: the newest trusted worker total (a
     total equal to the previous one is stale — totals only grow — and skipped); k: the worker returns logged after it
@@ -2472,8 +2529,26 @@ def worker_room_estimate(events, w_given=None):
             pass
     i0, w0 = trusted[-1] if trusted else (-1, ROOM_UNKNOWN_READ)
     k, add, in_batch, auth_next = 0, 0, 0, not trusted
+    # R1.5c (C_ROOM_TURN_EVENTS): a worker turn logged on its `worker_turn` line WITH a trusted total (Orchestrate O2-11)
+    # is already accounted for by that total, so the jobs_start / delivered the same turn logs next is not one more
+    # unlogged return (before: +60 k / +130 k phantom on the room line). Every other case counts exactly as before.
+    covered = False
     for i, e in enumerate(life):
         ev = str(e.get("event") or "")
+        if ev == "worker_turn":
+            covered = bool(C_ROOM_TURN_EVENTS and _room_worker_turn(e) and _room_worker_total(e) is not None
+                           and (i, _room_worker_total(e)) in trusted)
+            if i <= i0 and _room_worker_total(e) is not None:
+                auth_next = False
+            continue
+        if ev in ("jobs_start", "delivered") and covered:
+            covered = False
+            auth_next = False                           # as any return; the turn's growth is in its trusted total
+            if ev == "delivered":
+                in_batch = 0
+            continue
+        if ev in ROOM_AUTHORING_AFTER:
+            covered = False
         if i <= i0:
             if ev in ROOM_AUTHORING_AFTER:
                 auth_next = True
@@ -5989,6 +6064,55 @@ def self_test():
         else:
             os.environ["FW_HOME"] = _old_h15
         shutil.rmtree(_td15, ignore_errors=True)
+    # R1.5c room estimate: a worker_turn carrying a trusted total already accounts for its turn — the jobs_start /
+    # delivered of that turn is no second return (the R1.5b log shape: no phantom +60 k / +130 k)
+    _rl0 = [{"event": "standby_used"}, {"event": "continue"},
+            {"event": "worker_turn", "reason": "GRADE_REQUEST", "agents": [["worker", 465370]]},
+            {"event": "jobs_start", "agents": [["worker", 465370]], "jobs": 3}]
+    _rl1 = [dict(e) for e in _rl0]
+    _rl1[3] = {"event": "jobs_start", "jobs": 3}
+    _rl2 = _rl0 + [{"event": "jobs_return"}, {"event": "worker_turn", "reason": "GRADE_REQUEST"}, {"event": "jobs_start"}]
+    _rl3 = [{"event": "standby_used"}, {"event": "continue"}, {"event": "delivered", "agents": [["worker", 400000]]},
+            {"event": "continue"}, {"event": "jobs_start"}]
+    _rl4 = _rl0[:2] + [{"event": "worker_turn", "reason": "STANDBY_READY", "agents": [["standby", 465370]]},
+                        {"event": "jobs_start", "agents": [["worker", 465370]]}, {"event": "worker_turn", "reason": "GRADE_REQUEST"},
+                        {"event": "delivered"}]
+    check("r15c_room_no_phantom_after_logged_turn",
+          worker_room_estimate(_rl0)[1:3] == (0, 465370) and worker_room_estimate(_rl1)[1:3] == (0, 465370)
+          and worker_room_estimate(_rl2)[1:3] == (1, 465370 + ROOM_TURN_TOKENS))
+    check("r15c_room_unchanged_without_turn_total",
+          worker_room_estimate(_rl3)[1:3] == (1, 400000 + ROOM_AUTHORING_TOKENS)
+          and worker_room_estimate(_rl4)[1:3] == (1, 465370 + ROOM_TURN_TOKENS)
+          and not _room_worker_turn({"event": "worker_turn", "reason": "EARLY DRAFTS READY"})
+          and not _room_worker_turn({"event": "worker_turn", "agents": [["standby", 1]]})
+          and _room_worker_turn({"event": "worker_turn", "reason": "GRADE_REQUEST"}) and not _room_worker_turn(None))
+    # R1.5c token-log backfill: a worker_turn with no total takes the next jobs_start / delivered / final_assembly total
+    _t0 = "2026-12-12T05:27:37Z"
+    _bf = [{"t": _t0, "event": "worker_turn", "reason": "GRADE_REQUEST"}]
+    _ok1 = turn_backfill(_bf, {"t": "2026-12-12T05:27:43Z", "event": "jobs_start", "agents": [["worker", 465370]]})
+    check("r15c_backfill_copies_total", _ok1 and _bf[0]["agents"] == [["worker", 465370]] and _bf[0]["backfilled"] == "jobs_start"
+          and _room_worker_total(_bf[0]) == 465370)
+    _bf2 = [{"t": _t0, "event": "worker_turn", "reason": "X", "agents": [["worker", 1]]}]
+    _bf3 = [{"t": _t0, "event": "worker_turn", "reason": "X"}]
+    _bf4 = [{"t": _t0, "event": "worker_turn", "reason": "X"}, {"t": _t0, "event": "room_check"}]
+    _bf5 = [{"t": _t0, "event": "worker_turn", "reason": "STANDBY_READY", "agents": [["standby", 299812]]}]
+    check("r15c_backfill_only_when_safe",
+          not turn_backfill(_bf2, {"t": _t0, "event": "jobs_start", "agents": [["worker", 9]]}) and _bf2[0]["agents"] == [["worker", 1]]
+          and not turn_backfill(_bf3, {"t": _t0, "event": "jobs_start"}) and "agents" not in _bf3[0]
+          and not turn_backfill(_bf3, {"t": _t0, "event": "jobs_return", "agents": [["reviewer", 5]]}) and "agents" not in _bf3[0]
+          and not turn_backfill(_bf3, {"t": "2026-12-12T05:40:00Z", "event": "jobs_start", "agents": [["worker", 9]]})
+          and "agents" not in _bf3[0]
+          and not turn_backfill(_bf4, {"t": _t0, "event": "jobs_start", "agents": [["worker", 9]]}) and "agents" not in _bf4[0]
+          and not turn_backfill(_bf5, {"t": _t0, "event": "delivered", "agents": [["worker", 9]]})
+          and _bf5[0]["agents"] == [["standby", 299812]]
+          and not turn_backfill([], {"t": _t0, "event": "jobs_start", "agents": [["worker", 9]]})
+          and not turn_backfill(None, None) and not turn_backfill([{"t": "bad", "event": "worker_turn"}],
+                                                                  {"t": _t0, "event": "delivered", "agents": [["worker", 9]]}))
+    _bf6 = [{"t": _t0, "event": "worker_turn", "reason": "FINAL_BATCH_BUILT"}]
+    check("r15c_backfill_final_and_delivered",
+          turn_backfill(_bf6, {"t": _t0, "event": "final_assembly", "agents": [["worker", 7]]}) and _bf6[0]["backfilled"] == "final_assembly"
+          and tokens_logged({"r15_flags": {"C_WORKER_TURN_LOG": True}, "bv": {"jobs": [{"dir": "/x/reviewer_1"}]}},
+                            [{"event": "jobs_return", "agents": [["reviewer", 5]]}] + _bf6)[0].endswith("COMPLETE"))
     print(f"SELF-TEST: {passed}/{passed + len(fails)} PASS")
     if fails:
         print("FAILED: " + "; ".join(fails))

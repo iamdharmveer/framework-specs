@@ -37,10 +37,10 @@
     },
     "Framework_MockTestCreate.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
-      "lines": 15906,
-      "sha256": "19e42d949d5d1bc5293ffe09decd40b93e390582662340a6da7798126ef5e8b6",
-      "size_bytes": 1127170,
-      "version_header": "# Framework_MockTestCreate v8.26"
+      "lines": 15907,
+      "sha256": "2c8a3936d05f3700ba4f43885e52d9b97cbf5af4c3749e4566e83d23f386fa4a",
+      "size_bytes": 1127273,
+      "version_header": "# Framework_MockTestCreate v8.27"
     },
     "Framework_MockTestExplain.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
@@ -178,8 +178,8 @@
     "LAW_REGISTRY.json": {
       "end_sentinel": "}",
       "lines": 1533,
-      "sha256": "fced6797cf4b9ab44efc3864c79542c17a09e18657e5776be0303824c1375ade",
-      "size_bytes": 144860,
+      "sha256": "ec7b22a49e059d206602120f2f07a1668571a94c05e31fa2519f50d5f21d10c5",
+      "size_bytes": 145114,
       "version_header": "{"
     },
     "RULE_LEDGER.json": {
@@ -247,9 +247,9 @@
     },
     "blueprint_core.py": {
       "end_sentinel": "    print(\"blueprint_core.py — shared allocation core. Run with --self-test.\")",
-      "lines": 41252,
-      "sha256": "41a5069366b9f9babf744f84a027fe67bc9c7a639caed5c9b1f4abff9178eaac",
-      "size_bytes": 2565809,
+      "lines": 41275,
+      "sha256": "0c484d56c29a1946038da3cd7ef3eb0722609cbfed1bee351562e7f15c1dab9d",
+      "size_bytes": 2567995,
       "version_header": "\"\"\""
     },
     "build_spec_manifest.py": {
@@ -317,9 +317,9 @@
     },
     "final_assembly.py": {
       "end_sentinel": "    print(\"final_assembly.py — Step 7 Final Assembly engine. Run with --self-test.\")",
-      "lines": 9187,
-      "sha256": "e0dc7484f77234c3fa3e74678a8a88ef4170bd91ce56e0e857853b8609a6679c",
-      "size_bytes": 634014,
+      "lines": 9233,
+      "sha256": "a04de5a57d0435d84b0478623f8508e8bcb64d52857b22f1e1c8988b6eb62b24",
+      "size_bytes": 637297,
       "version_header": "\"\"\""
     },
     "frequency_xlsx.py": {

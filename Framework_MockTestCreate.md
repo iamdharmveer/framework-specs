@@ -1,6 +1,6 @@
-# Framework_MockTestCreate v8.26
-# v8.26 — 2026-12-11 — release 2026.12.22 R1.5b: r15_flags (S3-16); LAW-BC-2 G-13/G-19; LAW-BC-4 G-12; STEP A2 G-14;
-#   STEP A G-11; S13-2L.0 G-15. Switches off = 2026.12.21. Entry v8.25 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.27
+# v8.27 — 2026-12-12 — release 2026.12.23 R1.5c: new papers freeze C_ADJ_GROUP8 ON (LAW-BC-4: up to 8 disputes per
+#   adjudicator job). A paper frozen earlier keeps its own record. Entry v8.26 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -709,7 +709,8 @@
     LAW-BC-4 ADJUDICATION (R1). Any disagreement about the answer — a solver who differs, a decisive assumption (v8.19: one
          the question does not state — bc.bc_assumption_stated), a
          second defensible option, a 'low' confidence, a 'contested' selectivity — goes to ONE fresh adjudicator (job
-         folder `<q>_adj`; 2+ in a round share `g<k>_adj` jobs, each judged alone — bc.bc_adjudicator_groups; a fresh context, its model as Orchestrate O2-2 says) BEFORE any rewrite. It sees the question as a
+         folder `<q>_adj`; 2+ in a round share `g<k>_adj` jobs of up to 4 (v8.27: up to 8 when the paper froze C_ADJ_GROUP8
+         on — bc.r15_adj_per_job), each judged alone — bc.bc_adjudicator_groups; a fresh context, its model as Orchestrate O2-2 says) BEFORE any rewrite. It sees the question as a
          candidate sees it with its proven structure text, the author's key and solution (concept_map[q].author_moves),
          and each solver's answer, moves and assumptions (Solver A/B/C) — never the band, the plan or the difficulty.
          Its verdict (bc.bc_key_decision): `author_correct` (single answer, confidence not low) -> key settled
@@ -15849,7 +15850,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.26
+# END OF Framework_MockTestCreate v8.27
 # The v1.0 → v3.9 version summary that stood here: SPEC_HISTORY.md, section "Framework_MockTestCreate.md"
 #   (moved verbatim at release 2026.12.18 R1.3.3, T-5).
 # Total guard gates: 81 (see the §12 catalogue + §17 DoD, current through v5.70; the

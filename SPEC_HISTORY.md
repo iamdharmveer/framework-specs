@@ -2387,6 +2387,13 @@ History moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN
 #              stem_format. No new gate/rule — pure closure.
 ```
 
+Entry v8.26 moved at framework release 2026.12.23 R1.5c (v8.27 supersedes).
+
+```
+# v8.26 — 2026-12-11 — release 2026.12.22 R1.5b: r15_flags (S3-16); LAW-BC-2 G-13/G-19; LAW-BC-4 G-12; STEP A2 G-14;
+#   STEP A G-11; S13-2L.0 G-15. Switches off = 2026.12.21. Entry v8.25 moved to SPEC_HISTORY.md.
+```
+
 Entry v8.25 moved at framework release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3; v8.26 supersedes).
 
 ```

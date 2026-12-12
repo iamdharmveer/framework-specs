@@ -18,6 +18,8 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.43.0 — release 2026.12.23 R1.5c. bv_batch_step sizes adjudicator group jobs by the paper's frozen flags
+      (bc.r15_adj_per_job: 8 with C_ADJ_GROUP8, else 4). Switch off = v1.42.0 behaviour.
     v1.42.0 — release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3). bv_batch_step passes the paper's frozen
       r15_flags to bc_apply; G-12 parallel adjudication shell (verdict ingestion, figure snapshot proved against
       render_sha — bv_parallel_snapshot / _ok, `q<n>_v<sha8>_adj` jobs, give-ups); G-14 JOB-PACK cap and bv_jobs_line;
@@ -3662,8 +3664,9 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
     _adj_single, _adj_grp = [], []
     for _q in _adj_q:
         (_adj_single if (_ask_reason(_q, 'adjudicator') == 'no_result' or len(_adj_q) < 2) else _adj_grp).append(_q)
-    _adj_groups = [g for g in bc.bc_adjudicator_groups(_adj_grp) if len(g) >= 2]
-    _adj_single += [q for g in bc.bc_adjudicator_groups(_adj_grp) if len(g) < 2 for q in g]
+    _apj_bv = bc.r15_adj_per_job(_bs_bv.get('r15_flags'))      # R1.5c G-18: 8 when frozen on, else 4 (as before)
+    _adj_groups = [g for g in bc.bc_adjudicator_groups(_adj_grp, _apj_bv) if len(g) >= 2]
+    _adj_single += [q for g in bc.bc_adjudicator_groups(_adj_grp, _apj_bv) if len(g) < 2 for q in g]
     if _needs_bv:
         _bg_bv = bc.bv_band_guide(_ru_bv, _labs_bv) if not _r3_bv else {}
         _anc_bv = {q: bc.bv_anchors(_bank_bv, _ru_bv, (_cm_bv[q] or {}).get('subtopic_id'),
@@ -5861,6 +5864,48 @@ def _r12_fa_self_test(check):
               and _rp15['band_changes'] and all(v[1] == 'Hard' for v in _rp15['band_changes'].values()))
     check('r12_od15_never_raises', od15_rerank_jobs('ZZ', 9, home='/nonexistent', echo=False)['jobs'] == []
           and od15_rerank_report('ZZ', 9, home='/nonexistent', echo=False)['verdict'] == 'not measurable')
+
+
+def _r15c_fa_self_test(check):
+    """Release 2026.12.23 R1.5c G-18 — the STEP A2 shell groups a round's disputes by the paper's FROZEN flags: up to 8 per
+    adjudicator job with C_ADJ_GROUP8 on, 4 with no record (a paper started on 2026.12.22 or earlier)."""
+    import tempfile as _tf, os as _os, json as _js
+    L = ['Easy', 'Medium', 'Hard']
+
+    def _rev(_d, ans):
+        _it = {}
+        for _x in _js.load(open(_os.path.join(_d, 'packet.json')))['items']:
+            _it[_x['q']] = {'band': 'Medium', 'answer': ans, 'confidence': 'high', 'assumptions': [],
+                            'single_answer': 'yes', 'leak_or_paraphrase': 'none',
+                            'distractor_existence_and_class': 'ok', 'consistency_and_names': 'ok',
+                            'selectivity_basis': 'clean', 'moves': ['m'], 'decisions': 1, 'rationale': 'r'}
+        _js.dump({'items': _it}, open(_os.path.join(_d, 'result.json'), 'w'))
+    for _n, _flags, _want in ((5, {'C_ADJ_GROUP8': True}, [5]), (8, {'C_ADJ_GROUP8': True}, [8]),
+                              (9, {'C_ADJ_GROUP8': True}, [4, 5]), (5, None, [2, 3]), (8, {'C_ADJ_GROUP8': False}, [4, 4])):
+        with _tf.TemporaryDirectory() as _h:
+            _cm = {str(i): {'stem_text': f'Compute the yield of reaction number {i} in the scheme here',
+                            'option_texts': ['1', '2', '3', '4'], 'subtopic_id': f'A.b{i}', 'qtype': 'mcq'}
+                   for i in range(1, _n + 1)}
+            _js.dump({'concept_map': _cm, 'answers': {q: 1 for q in _cm}},
+                     open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+            _bs = {'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': _n}], 'current_batch': 1,
+                   'difficulty_labels': L, 'difficulty_plan_target': {q: 'Medium' for q in _cm}}
+            if _flags is not None:
+                _bs['r15_flags'] = _flags
+            _js.dump(_bs, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+            _r1 = bv_batch_step('EX', 1, home=_h, echo=False)
+            for _d in _r1['jobs']:
+                _rev(_d, 2)
+            open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'a').write(
+                '\n'.join(_d + ' REVIEW DONE' for _d in _r1['jobs']) + '\n')
+            _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+            _b2 = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']
+            _gj = [j for j in _b2['jobs'] if j.get('group')]
+            _sizes = sorted(len(j['qs']) for j in _gj)
+            check(f'r15c_g18_{_n}_disputes_{"on" if (_flags or {}).get("C_ADJ_GROUP8") else "off"}',
+                  _sizes == sorted(_want) and sorted(q for j in _gj for q in j['qs']) == sorted(_cm)
+                  and all(set(j['item_sha']) == set(j['qs']) for j in _gj)
+                  and all(_d.rsplit('/', 1)[-1].endswith('_adj') for _d in _r2['jobs']))
 
 
 def _r15b_fa_self_test(check):
@@ -9125,6 +9170,7 @@ def self_test():
     _r12_fa_self_test(check)                 # release 2026.12.14 R1.2 F-S3 / F-S4 (GAP-2026-12-05-R1.2-PLAN rev 2)
     _r131_fa_self_test(check)                # release 2026.12.16 R1.3.1 B3 / B4 / B6.4 (GAP-2026-12-07-R1.3.1-PLAN rev 2)
     _r15b_fa_self_test(check)                # release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3)
+    _r15c_fa_self_test(check)                # release 2026.12.23 R1.5c
     _r132_fa_self_test(check)                # release 2026.12.17 R1.3.2 R2-2 / R2-3 (GAP-2026-12-07-R1.3.2-PLAN rev 2)
     _r133_fa_self_test(check)                # release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")
