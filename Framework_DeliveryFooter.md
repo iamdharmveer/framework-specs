@@ -1,15 +1,11 @@
-# Framework_DeliveryFooter v1.60.0 — Universal Delivery Footer (F1/F2) Contract
-# v1.60.0 — 2026-12-02 — release 2026.12.11 R0.5c: §LADDER-BC R5b line from the key record; B-2 line listed. Entry
-#   v1.59.0 moved to SPEC_HISTORY.md.
+# Framework_DeliveryFooter v1.62.0 — Universal Delivery Footer (F1/F2) Contract
+# v1.62.0 — 2026-12-11 — release 2026.12.22 R1.5b (G-15): §2R DIFFICULTY SHORT line. v1.61.0 skipped. Entry v1.60.0
+#   moved to SPEC_HISTORY.md.
 ---
 
 ## §1 — FOOTER TYPES
 
-> NOTE (v1.5): The "VISUAL IDENTITY" blocks in this section describe the RETIRED
-> widget rendering and are kept only for historical context. The AUTHORITATIVE
-> rendering is now §4 (pure Markdown, green/amber emoji color themes, zero external
-> tools). Read §1 for WHEN-TO-SHOW and CRITICAL RULES; ignore its widget CSS/icon
-> lines and follow §4 for how the footer actually looks.
+> The AUTHORITATIVE rendering is §4. (Retired widget VISUAL IDENTITY text: SPEC_HISTORY.md.)
 
 Two visually distinct footer types. They MUST look different enough that
 any team member can distinguish them at a glance without reading text.
@@ -26,11 +22,6 @@ WHEN TO SHOW:
     - Step 5 PYQExtract: after each non-final batch
     - Step 6 MockBlueprint: after B1 or any B2 batch (B3 not yet done)
     - Step 7 MockCreate: after each non-final batch
-
-VISUAL IDENTITY (superseded by §4 — see note above):
-  - Theme        : AMBER (🟨 band, ⏳ header icon)
-  - Header text  : "Step [N] · [StepName] — In progress"
-  - Bottom strip : "Type continue to generate batch [X+1]. Step not yet complete."
 
 CRITICAL RULES:
   - NEVER say "Start a new chat" — continuation happens in the same chat.
@@ -52,11 +43,6 @@ WHEN TO SHOW:
     - Step 5 PYQExtract: after final batch + auto-synthesis + the full final set (S11-3)
     - Step 6 MockBlueprint: after B3 final delivery of all 5 files
     - Step 11 MockDeliver: after delivering the tagged docx
-
-VISUAL IDENTITY (superseded by §4 — see note above):
-  - Theme        : GREEN (🟩 band, ✅ header icon)
-  - Header text  : "Step [N] · [StepName] — Complete"
-  - Bottom strip : "Execute next step: Step [N+1]: [StepName] in a new chat. Thank you!"
 
 SPECIAL CASE — Steps 5 and 6 are parallel:
   Step 5 complete → next callout points to "Step 6: MockBlueprint (if not already complete)".
@@ -1241,6 +1227,8 @@ bv_disclosed) — never paraphrased, never composed by this contract.
   INFO   FIGURES <section>: target <t>, delivered <d>                                             figure plan met
   AMBER  FIGURES <section>: target <t>, delivered <d> — Q<n> text (<reason>); <k> slot(s) short: fewer figure-capable
          slots than the target (AMBER)                                                            FG-3
+  v1.62.0 (R1.5b G-15, bc.r15_short_line): AMBER  DIFFICULTY SHORT (AMBER): Hard 1/16, Hard+Medium 11/20[; ...]
+         — gate passed but a rule failed; disclosure only. "Hard target missed: <n>" reads the computed hard_missed.
   Counts are CUMULATIVE MINIMUMS FROM THE TOP: a harder question in place of an easier one meets the request; a
   shortfall at any level is RED. A label is always the measured band — never relabelled to meet a count.
 

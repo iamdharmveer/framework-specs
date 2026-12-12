@@ -18,6 +18,12 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.42.0 — release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3). bv_batch_step passes the paper's frozen
+      r15_flags to bc_apply; G-12 parallel adjudication shell (verdict ingestion, figure snapshot proved against
+      render_sha — bv_parallel_snapshot / _ok, `q<n>_v<sha8>_adj` jobs, give-ups); G-14 JOB-PACK cap and bv_jobs_line;
+      G-15 bv_r3_report reads uncensored placements; G-11 EARLY-WRITE drafts store (early_*: own sub-folder, plan sha,
+      content sha, read-only brief). Every switch off = v1.41.0 behaviour.
+
     v1.41.0 — release 2026.12.21 (GAP-2026-12-11-RPAR-HASH-IMAGES, LAW-HASH-1 ONE-HASH-PRODUCER). rpar_reread hashes
       through audit_canonical.block_hash_and_reading (pictures attached) — before, a figure question repaired at STEP
       A3 was bound to a text-only hash and the paper locked at S13-1.2 (HS:INFRA) or at a later STEP A3 ('edited
@@ -2381,11 +2387,17 @@ def bv_r3_report(batch_state, concept_map, ladder=None):
     cr = bc.r3_count_rule(dlv, req, labs) if req else None
     pnew, scope = {}, {}
     void = tot = 0
+    _unc15 = bc.r15_on(bs.get('r15_flags'), 'C_GATE_SHORT')     # R1.5b G-15 step 6: uncensored placements only
     for q, e in cm.items():
         if not isinstance(e, dict):
             continue
         dc = e.get('difficulty_check') if isinstance(e.get('difficulty_check'), dict) else {}
-        if isinstance(dc.get('p_new'), (int, float)):
+        if _unc15:
+            _p15 = bc.r15_uncensored_p(e.get('grader_meta'))
+            if _p15 is not None:
+                pnew[str(q)] = _p15
+                scope[str(q)] = bc.ld_scope_for(ladder, e.get('subject'), e.get('subtopic_id')) if isinstance(ladder, dict) else None
+        elif isinstance(dc.get('p_new'), (int, float)):
             pnew[str(q)] = dc['p_new']
             scope[str(q)] = bc.ld_scope_for(ladder, e.get('subject'), e.get('subtopic_id')) if isinstance(ladder, dict) else None
         for _m in ((e.get('grader_meta') or {}).values() if isinstance(e.get('grader_meta'), dict) else []):
@@ -3243,6 +3255,21 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                     _st_bv.setdefault('adj_group_notes', []).append({'dir': os.path.basename(_j['dir']),
                                                                      'round': _st_bv.get('round'), 'notes': _gnotes[:8]})
             continue
+        if _role_j == 'adjudicator' and _j.get('parallel_sha'):
+            # R1.5b G-12: an EARLIER version's adjudication (asked beside the new text's review) — applied to that version
+            _rpa = None
+            if _line.startswith('ADJUDICATE DONE') and os.path.exists(_rp):
+                try:
+                    _rpa = json.load(open(_rp, encoding='utf-8'))
+                except (OSError, ValueError):
+                    _rpa = None
+            _bq_p = (_st_bv.get('items') or {}).get(str(_j['q']))
+            if isinstance(_bq_p, dict):
+                _pv = bc.bc_parallel_verdict(_bq_p, _j['parallel_sha'], _rpa)
+                _st_bv.setdefault('adj_parallel_log', []).append({'q': str(_j['q']), 'sha': _j['parallel_sha'],
+                                                                  'round': _st_bv.get('round'), 'outcome': _pv})
+                _say(f"STEP A2: Q{_j['q']} earlier text's adjudication (R1.5b G-12): {_pv}")
+            continue
         if _role_j == 'adjudicator':
             if _line.startswith('ADJUDICATE DONE') and os.path.exists(_rp):
                 try:
@@ -3325,6 +3352,13 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
     # (an infrastructure round is not a quality round — it never starts a rung: bc_apply still sees rounds_left); without
     # this a NO-MODEL at the cap could never be resumed (found by the 600-paper property fuzz, invariant I8)
     _resume_infra = str(_st_bv.get('status') or '') == 'no_model'
+    for _q in _qs_bv:                                   # R1.5b G-12: a pending earlier version that can no longer be
+        _b5 = (_st_bv.get('items') or {}).get(_q)       # adjudicated (no round left, or no proven snapshot of its own
+        for _s5 in (bc.bc_parallel_pending_shas(_b5) if isinstance(_b5, dict) else []):     # figures) is never restored
+            if _left < 1:
+                bc.bc_parallel_giveup(_b5, _s5, 'no round left')
+            elif not bv_parallel_snapshot_ok(_b5, _s5):
+                bc.bc_parallel_giveup(_b5, _s5, 'no proven snapshot of its figures')
 
     def _decide(_q, _e, _mx):
         _cr = _e.get('ca_range') if isinstance(_e.get('ca_range'), (list, tuple)) and len(_e.get('ca_range')) == 2 else None
@@ -3345,7 +3379,8 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                           results=_res_bv.get(_q) or {}, findings=_fnd_bv.get(_q), vision_compare=_vcmp_bv,
                           figure_proof=_vprf_bv, asked=_asked_all.get(_q), max_asks=_mx, rounds_left=_left,
                           figure_intrinsic=_fi, family_engine=_fe, terminal=_term,
-                          **({'figure_texts': _figtxt_bv.get(str(_q))} if _figtxt_bv.get(str(_q)) else {}))
+                          **({'figure_texts': _figtxt_bv.get(str(_q))} if _figtxt_bv.get(str(_q)) else {}),
+                          r15=_bs_bv.get('r15_flags'))                       # R1.5b: the paper's frozen switches
         if _sj_tmp is not None:
             _e.pop('subject', None)
             if isinstance(_rr, dict) and isinstance(_rr.get('entry'), dict) and _rr['entry'].get('subject') == _sj_tmp:
@@ -3467,6 +3502,15 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                             {'try': _pre_back[_q]['try_no'], 'gaps': [str(x)[:600] for x in _pg]})
                     except Exception as _tle:              # noqa: BLE001
                         _say(f"TELEMETRY: prereview_log not recorded ({type(_tle).__name__})")
+        if _r.get('adj_parallel') and _r['action'] == 'rewrite':
+            # R1.5b G-12: the old version's own figures are copied NOW, before the worker writes the new text (a rewrite
+            # reuses the file names); each copy is proved against the version's render_sha — none proved: given up
+            _b6 = _r['entry'].get('bv') or {}
+            for _s6 in bc.bc_parallel_pending_shas(_b6):
+                if not bv_parallel_snapshot(_b6, _s6, os.path.join(_root_bv, 'vsnap'), home):
+                    bc.bc_parallel_giveup(_b6, _s6, 'no proven snapshot of its figures')
+                    _say(f"STEP A2: Q{_q} earlier text's figures could not be proved — its parallel adjudication is "
+                         f"not asked; that version will not be delivered (R1.5b G-12)")
         _cm_bv[_q] = _r['entry']
         _st_bv.setdefault('items', {})[_q] = _r['entry'].get('bv')
         _acts_bv.setdefault(_r['action'], []).append(_q)
@@ -3543,6 +3587,20 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
         # asked in a step that also wrote jobs was printed only as JOBS OUT, so the worker handed the jobs over, the
         # text was never rewritten and the ladder moved on from the same text (a rung lost — found by the fuzz).
         _needs_bv, _adj_q = {}, []
+    # R1.5b G-12: earlier versions still waiting for their parallel adjudication — asked in this round when it writes jobs
+    # (a step that asks for text work writes none: the next one asks them beside the new texts' reviews); a question that
+    # has settled no longer needs them (moot: those versions are never restored)
+    _par_bv = []
+    for _q in _qs_bv:
+        _b5 = (_st_bv.get('items') or {}).get(_q)
+        if not isinstance(_b5, dict) or not bc.bc_parallel_pending_shas(_b5):
+            continue
+        if _b5.get('state') in bc.BC_STATES:
+            for _s5 in bc.bc_parallel_pending_shas(_b5):
+                bc.bc_parallel_giveup(_b5, _s5, 'moot: the question settled')
+            continue
+        if not (_sc_back or _pre_back or _acts_bv.get('rewrite') or _perm or _rest):
+            _par_bv += [(_q, _s5) for _s5 in bc.bc_parallel_pending_shas(_b5)]
     # the round folder: a quality round r<k>; a LAW-BC-9 resume beyond the budget r<k>i<j> (never reuses a folder)
     _rlabel = (f"r{_jr_bv}i{int(_st_bv.get('infra_rounds') or 0) + 1}" if (_left < 1 and _resume_infra)
                else f"r{_jr_bv + 1}")
@@ -3639,9 +3697,14 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                                 _say(f"TELEMETRY: parity_gap not recorded ({type(_tle).__name__})")
         _qpj = bv_review_qs_per_job(home)
         # v1.23 (P1): the round's reviewer jobs + adjudicator jobs fit in ONE wave of parallel_jobs_max
-        _mjr = bc.bv_round_job_caps(bv_budget_value('parallel_jobs_max', 6), len(_adj_single) + len(_adj_groups))   # R1 S-2: jobs
-        if C_WAVE_WIDE:                                 # R1.3.2 R2-2: a wider wave only where the wave cap made a job big (bv_wide_caps)
-            _mjr = bv_wide_caps(_needs_bv, _cm_bv, _qpj, len(_adj_single) + len(_adj_groups), home, _mjr)
+        if bc.r15_on(_bs_bv.get('r15_flags'), 'C_JOBPACK'):
+            # R1.5b G-14 JOB-PACK: one job per reviewer up to review_qs_per_job_fallback questions; adjudicator jobs never
+            # change it (they fill the wave's free slots or run in the next wave — REVIEWERS-FIRST)
+            _mjr = bc.r15_jobpack_cap(_needs_bv, bv_budget_value('review_qs_per_job_fallback', 10))
+        else:
+            _mjr = bc.bv_round_job_caps(bv_budget_value('parallel_jobs_max', 6), len(_adj_single) + len(_adj_groups))   # R1 S-2: jobs
+            if C_WAVE_WIDE:                             # R1.3.2 R2-2: a wider wave only where the wave cap made a job big (bv_wide_caps)
+                _mjr = bv_wide_caps(_needs_bv, _cm_bv, _qpj, len(_adj_single) + len(_adj_groups), home, _mjr)
         for _jb in bc.bv_reviewer_jobs(_needs_bv, _cm_bv, _anc_bv, _labs_bv, _bg_bv, qs_per_job=_qpj,
                                        max_jobs_per_reviewer=_mjr):
             _kk0 = _jb['role'].rsplit('_', 1)[-1]
@@ -3766,6 +3829,32 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                           'item_sha': dict(_ish), 'reasons': {_q: {'adjudicator': _gw[_q]} for _q in _gq}})
         for _q in _gq:
             _adj_count(_q, _gw[_q])
+    for _q, _s5 in _par_bv:                             # R1.5b G-12: the earlier version's adjudicator, beside the new review
+        _b5 = (_st_bv.get('items') or {}).get(_q) or {}
+        _v5 = next((x for x in (_b5.get('versions') or []) if isinstance(x, dict) and x.get('content_sha') == _s5), None)
+        if _v5 is None:
+            continue
+        _e5 = dict(_v5.get('entry') or {})
+        if _v5.get('fig_snapshot'):
+            _e5['figure_files'] = list(_v5['fig_snapshot'])          # its OWN proven figures (never the new text's)
+        _sv5 = [(_v5.get('solver_records') or {}).get(r) for r in bc.BV_ROLES_SOLVE
+                if isinstance((_v5.get('solver_records') or {}).get(r), dict)]
+        _aj5 = bc.bc_adjudicator_job(_q, _e5, _v5.get('author_key'), _sv5, _labs_bv, claims=None)
+        _d = os.path.join(_root_bv, f"b{_bp_bv['batch_id']}", _rlabel, f'q{_q}_v{str(_s5)[:8]}_adj') \
+            + ('_switch' if int(_v5.get('adj_parallel_asks') or 0) else '')
+        os.makedirs(_d, exist_ok=True)
+        _pk = json.loads(json.dumps(_aj5['packet'], default=str))
+        if _pk.get('item', {}).get('figure_files'):
+            _pk['item']['figure_files'] = [x for x in (_copy_into(_d, f, _q) for f in _pk['item']['figure_files']) if x]
+        _sha = hashlib.sha256(json.dumps(_pk, sort_keys=True, default=str, ensure_ascii=False).encode('utf-8')).hexdigest()
+        json.dump(_pk, open(os.path.join(_d, 'packet.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        open(os.path.join(_d, 'JOB_BRIEF.txt'), 'w', encoding='utf-8').write(_aj5['brief'].replace('<JOB_DIR>', _d))
+        try:
+            open(os.path.join(_d, 'ASK_REASON.txt'), 'w', encoding='utf-8').write(f"Q{_q} adjudicator parallel\n")
+        except OSError as _tle:
+            _say(f"TELEMETRY: ASK_REASON.txt not written ({_tle})")
+        _new_jobs.append({'role': 'adjudicator', 'q': _q, 'qs': [_q], 'dir': _d, 'sha256': _sha,
+                          'reasons': {_q: {'adjudicator': 'parallel'}}, 'parallel_sha': _s5})
     for _j in _st_bv.get('jobs') or []:
         _j['done'] = True
     try:                                                # R0.5a T5: the replaced round's jobs are kept (report only)
@@ -3902,6 +3991,7 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
             if _sc_missing else ''))
     if _status == 'jobs_out':
         _say("STEP A2: JOBS OUT " + ','.join(j['dir'] for j in _new_jobs))
+        _say(bv_jobs_line(_bp_bv.get('batch_id'), _st_bv.get('round'), _new_jobs))  # R1.5b G-14 step 4 (report only)
     elif _status == 'rewrite':
         for _q, _pb in sorted(_pre_back.items(), key=lambda x: int(x[0])):
             _say(f"STEP A2: PRE-REVIEW Q{_q} (try {_pb['try_no']} of {_pb.get('of', bc.BC_PREREVIEW_TRIES)}) — "
@@ -4058,6 +4148,295 @@ def _bc_block_contains(block_text, entry):
             return False
         pos = nxt + 1
     return True
+
+
+def bv_parallel_snapshot(bvs, version_sha, snap_root, home='/home/claude'):
+    """R1.5b G-12 — copy a pending version's OWN figure files (as they are on disk NOW, before its rewrite is written)
+    into <snap_root>/<sha12>/ and prove each copy against the version's recorded render_sha. Sets version['fig_snapshot']
+    (the copied paths). True when the version has no figure or every figure is proved; False otherwise (the caller gives
+    the parallel adjudication up — the version is never delivered). Never raises."""
+    try:
+        v = next((x for x in ((bvs or {}).get('versions') or []) if isinstance(x, dict)
+                  and x.get('content_sha') == version_sha), None)
+        if v is None:
+            return False
+        ent = v.get('entry') if isinstance(v.get('entry'), dict) else {}
+        fds = [d for d in (ent.get('figure_dicts') or []) if isinstance(d, dict) and d.get('file')]
+        files = [str(f) for f in (ent.get('figure_files') or []) if f]
+        if not fds and not files:
+            return True
+        want = {os.path.basename(str(d['file'])): d.get('render_sha') for d in fds}
+        dst = os.path.join(snap_root, str(version_sha)[:12])
+        os.makedirs(dst, exist_ok=True)
+        out = []
+        for f in files or [str(d['file']) for d in fds]:
+            src = _bc_fig_path(f, home)
+            if not src or not os.path.exists(src):
+                return False
+            data = open(src, 'rb').read()
+            rs = want.get(os.path.basename(f))
+            if rs is None or hashlib.sha256(data).hexdigest() != rs:
+                return False                            # not the picture this version was reviewed with
+            p = os.path.join(dst, os.path.basename(f))
+            with open(p, 'wb') as fh:
+                fh.write(data)
+            out.append(p)
+        v['fig_snapshot'] = out
+        return True
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
+def bv_parallel_snapshot_ok(bvs, version_sha):
+    """R1.5b G-12 — True when a pending version needs no figure, or its proven snapshot is still on disk. Never raises."""
+    try:
+        v = next((x for x in ((bvs or {}).get('versions') or []) if isinstance(x, dict)
+                  and x.get('content_sha') == version_sha), None)
+        if v is None:
+            return False
+        ent = v.get('entry') if isinstance(v.get('entry'), dict) else {}
+        if not (ent.get('figure_files') or ent.get('figure_dicts')):
+            return True
+        snap = v.get('fig_snapshot') or []
+        return bool(snap) and all(os.path.exists(str(p)) for p in snap)
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
+
+# ── R1.5b G-11 EARLY-WRITE (switch bc.C_EARLY_WRITE, frozen per paper in batch_state['r15_flags']) ─────────────────────
+# A READY standby DRAFTS batch b+1 while batch b is in its STEP A2 loop. It runs NO spec block and writes NO paper file:
+# it reads its slot briefs with `bootstrap.py --early-write-brief` (read-only) and saves each authored draft with
+# `bootstrap.py --early-draft-save` into its OWN folder /home/claude/fw_early/<E>_M<N>/ (a sub-folder — never a WORK FILE
+# of Orchestrate O3-3, so a checkpoint restore of batch b can neither copy nor delete it; no rendered image is saved, so
+# no figure file of batch b can be overwritten). At batch b's delivery the standby is promoted as today and STEP A writes
+# each VALID draft (`--early-drafts`: plan sha and content sha re-checked) through the normal path — author packet,
+# docx, sidecar, render, figure proof, STEP B gates, pre-review, the within-paper repeat checks against batch b as
+# DELIVERED and STEP A3 binding. A draft the gates send back is fixed by today's pre-review at rung 0; a slot with no
+# valid draft is written as today. Nothing here decides anything; at worst every draft is ignored (today's path).
+import json  # noqa: E402 — R1.5b: the module-level helpers below (G-11, G-12) read and write files
+import os  # noqa: E402
+EARLY_DIR = 'fw_early'
+EARLY_SCHEMA = 1
+
+
+def early_dir(exam, n, home='/home/claude'):
+    """G-11 — the standby's own drafts folder (never a WORK FILE: Orchestrate O3-3 counts only files directly in home)."""
+    return os.path.join(home, EARLY_DIR, f'{exam}_M{n}')
+
+
+def early_path(exam, n, k, home='/home/claude'):
+    return os.path.join(early_dir(exam, n, home), f'b{k}.json')
+
+
+def _early_slots(bs, k):
+    try:
+        row = next((b for b in (bs.get('batch_plan') or []) if isinstance(b, dict) and str(b.get('batch_id')) == str(k)),
+                   None)
+        if row is None:
+            return None, []
+        return row, [str(q) for q in range(int(row['q_start']), int(row['q_end']) + 1)]
+    except (TypeError, ValueError, KeyError):
+        return None, []
+
+
+def early_plan_sha(bs, k, positions=None):
+    """G-11 — sha256 of what batch k's drafts depend on: its batch_plan row and, per slot, the subtopic, the planned shape,
+    the band (difficulty_plan_target, else difficulty_plan) and the key position (answer budget). Any change = the drafts
+    are ignored. None when batch k is not in the plan. Pure."""
+    row, qs = _early_slots(bs if isinstance(bs, dict) else {}, k)
+    if row is None:
+        return None
+    tg = bs.get('difficulty_plan_target') or bs.get('difficulty_plan') or {}
+    pos = positions if isinstance(positions, list) else []
+
+    def _p(q):
+        try:
+            return pos[int(q) - 1]
+        except (IndexError, ValueError, TypeError):
+            return None
+    payload = {'row': row, 'slots': {q: {'subtopic': (bs.get('subtopic_by_qnum') or {}).get(q),
+                                         'shape': (bs.get('shape_plan') or {}).get(q), 'band': tg.get(q),
+                                         'key': _p(q)} for q in qs}}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode('utf-8')).hexdigest()
+
+
+def _early_positions(exam, n, home):
+    try:
+        return json.load(open(os.path.join(home, f'{exam}_M{n}_answer_budget.json'), encoding='utf-8')).get('positions')
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def early_content_sha(record):
+    return hashlib.sha256(json.dumps(record, sort_keys=True, default=str, ensure_ascii=False).encode('utf-8')).hexdigest()
+
+
+def _early_load(p):
+    try:
+        d = json.load(open(p, encoding='utf-8'))
+        return d if isinstance(d, dict) and d.get('schema') == EARLY_SCHEMA else None
+    except (OSError, ValueError):
+        return None
+
+
+def early_write_brief(exam, n, k, home='/home/claude', manifest=None, ladder=None):
+    """G-11 — the read-only brief for drafting batch k: per slot the q number, subtopic, band, planned shape, key position
+    and figure grant, and the slot's author packet (bc.r3_author_packet, exactly as Create S4-7.1 BV_AUTHOR_PACKET builds
+    it for modes 'ladder' / 'counted'). Opens files for reading only. Returns {'ok', 'why', 'batch', 'plan_sha', 'slots'}.
+    Mode 'br1' (legacy) -> ok False (today's serial path). Never raises."""
+    try:
+        bs = json.load(open(os.path.join(home, f'{exam}_M{n}_batch_state.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return {'ok': False, 'why': 'no batch state', 'slots': []}
+    if not bc.r15_on(bs.get('r15_flags'), 'C_EARLY_WRITE'):
+        return {'ok': False, 'why': 'C_EARLY_WRITE off for this paper', 'slots': []}
+    mode = str(bs.get('difficulty_mode') or bc.R3_MODE_LEGACY)
+    if mode == bc.R3_MODE_LEGACY:
+        return {'ok': False, 'why': "difficulty mode 'br1' (legacy) — drafts need the S4-7.1 session packet", 'slots': []}
+    row, qs = _early_slots(bs, k)
+    if row is None:
+        return {'ok': False, 'why': f'batch {k} is not in the batch plan', 'slots': []}
+    pos = _early_positions(exam, n, home)
+    labs = list(bs.get('difficulty_labels') or ['Easy', 'Medium', 'Hard'])
+    tg = bs.get('difficulty_plan_target') or bs.get('difficulty_plan') or {}
+    lad = ladder if isinstance(ladder, dict) else bv_load_ladder(exam, home)
+    man = manifest if isinstance(manifest, dict) else {}
+    try:
+        cm = json.load(open(os.path.join(home, f'{exam}_M{n}_answer_key.json'), encoding='utf-8')).get('concept_map') or {}
+    except (OSError, ValueError):
+        cm = {}
+    granted = set()
+    for _sec in (bs.get('figure_plan') or {}).values():
+        if isinstance(_sec, dict):
+            granted |= {str(x) for x in (_sec.get('granted') or [])}
+    slots = []
+    for q in qs:
+        sid = (bs.get('subtopic_by_qnum') or {}).get(q)
+        sj = bc.nf_subject_key({'subtopic_id': sid}, man)
+        sc = bc.ld_scope_for(lad, sj, sid) if isinstance(lad, dict) else None
+        try:
+            pk = bc.r3_author_packet({'q': q, 'band': tg.get(q), 'qtype': 'mcq', 'subtopic_id': sid, 'ask_format': None,
+                                      'subject': sj, 'shape': (bs.get('shape_plan') or {}).get(q)},
+                                     lad, labs, mode,
+                                     floors=bc.ld_floor_for(lad, sc, sid) if sc else None,
+                                     used_in_subtopic=bc.rp_prior_skills(dict(cm, **{q: {'subtopic_id': sid}}), q),
+                                     notation=bc.math_notation_for(bs.get('math_typeset'), sj, sid))
+        except Exception as _ex:                        # noqa: BLE001 — a slot without a packet is written today's way
+            pk = {'unavailable': f'{type(_ex).__name__}'}
+        try:
+            kp = pos[int(q) - 1] if isinstance(pos, list) else None
+        except (IndexError, ValueError):
+            kp = None
+        slots.append({'q': q, 'subtopic_id': sid, 'band': tg.get(q), 'shape': (bs.get('shape_plan') or {}).get(q),
+                      'key_position': kp, 'figure_granted': q in granted, 'packet': pk})
+    return {'ok': True, 'why': 'ok', 'batch': str(k), 'plan_sha': early_plan_sha(bs, k, pos), 'slots': slots}
+
+
+def early_draft_save(exam, n, k, q, record, home='/home/claude'):
+    """G-11 — save ONE draft (the author's complete record for slot q of batch k: stem, options, key, figure specs, quality
+    record — whatever STEP A will write) into the standby's drafts file, atomically and under a lock. A drafts file made
+    for another plan sha is replaced. Returns (ok, line). Never raises."""
+    try:
+        if not isinstance(record, dict) or not record:
+            return False, 'EARLY-WRITE: draft not saved — the record is empty or not a JSON object'
+        bs = json.load(open(os.path.join(home, f'{exam}_M{n}_batch_state.json'), encoding='utf-8'))
+        if not bc.r15_on(bs.get('r15_flags'), 'C_EARLY_WRITE'):
+            return False, 'EARLY-WRITE: draft not saved — C_EARLY_WRITE is off for this paper'
+        row, qs = _early_slots(bs, k)
+        if row is None or str(q) not in qs:
+            return False, f'EARLY-WRITE: draft not saved — Q{q} is not a slot of batch {k}'
+        if str(k) in {str(b) for b in (bs.get('batches_completed') or [])}:
+            return False, f'EARLY-WRITE: draft not saved — batch {k} is already written'
+        sha = early_plan_sha(bs, k, _early_positions(exam, n, home))
+        os.makedirs(early_dir(exam, n, home), exist_ok=True)
+        p = early_path(exam, n, k, home)
+        import fcntl as _fc
+        with open(p + '.lock', 'a') as _lk:
+            _fc.flock(_lk, _fc.LOCK_EX)
+            try:
+                d = _early_load(p)
+                if d is None or d.get('plan_sha') != sha:
+                    d = {'schema': EARLY_SCHEMA, 'exam': exam, 'paper': str(n), 'batch': str(k), 'plan_sha': sha,
+                         'ledger_sha': early_content_sha(bs.get('concept_ledger') or {}), 'drafts': {}}
+                d['drafts'][str(q)] = {'record': record, 'content_sha': early_content_sha(record),
+                                       'saved': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}
+                tmp = p + '.tmp'
+                with open(tmp, 'w', encoding='utf-8') as fh:
+                    json.dump(d, fh, ensure_ascii=False, indent=1)
+                os.replace(tmp, p)
+            finally:
+                _fc.flock(_lk, _fc.LOCK_UN)
+        return True, f"EARLY-WRITE: draft saved Q{q} (batch {k}: {len(d['drafts'])} of {len(qs)})"
+    except Exception as ex:                             # noqa: BLE001
+        return False, f'EARLY-WRITE: draft not saved ({type(ex).__name__}: {ex})'
+
+
+def early_drafts_valid(exam, n, k, home='/home/claude'):
+    """G-11 — the drafts STEP A may write for batch k: {'valid': {q: record}, 'ignored': {q: why}, 'line'}. A draft is
+    valid when the drafts file's plan sha equals the plan sha NOW, its content sha re-hashes, and its slot is not written
+    yet. Anything else is ignored (never an error). Opens files for reading only. Never raises."""
+    out = {'valid': {}, 'ignored': {}, 'line': ''}
+    try:
+        d = _early_load(early_path(exam, n, k, home))
+        if d is None:
+            out['line'] = f'EARLY DRAFTS b{k}: none on disk — write every slot as today'
+            return out
+        bs = json.load(open(os.path.join(home, f'{exam}_M{n}_batch_state.json'), encoding='utf-8'))
+        _row, qs = _early_slots(bs, k)
+        try:
+            cm = json.load(open(os.path.join(home, f'{exam}_M{n}_answer_key.json'), encoding='utf-8')).get('concept_map') or {}
+        except (OSError, ValueError):
+            cm = {}
+        same = d.get('plan_sha') == early_plan_sha(bs, k, _early_positions(exam, n, home))
+        for q, rec in sorted((d.get('drafts') or {}).items(), key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else 0):
+            if not same:
+                out['ignored'][q] = 'the plan changed since it was drafted'
+            elif q not in qs:
+                out['ignored'][q] = 'not a slot of this batch'
+            elif not isinstance(rec, dict) or early_content_sha(rec.get('record')) != rec.get('content_sha'):
+                out['ignored'][q] = 'content sha does not re-hash'
+            elif q in cm:
+                out['ignored'][q] = 'the slot is already written'
+            else:
+                out['valid'][q] = rec.get('record')
+        out['line'] = (f"EARLY DRAFTS b{k}: {len(out['valid'])} valid of {len(qs)} slot(s)"
+                       + (f"; ignored {sorted(out['ignored'], key=int)}" if out['ignored'] else '')
+                       + ' — write each valid draft as that slot\'s question through STEP A; every other slot as today')
+        return out
+    except Exception as ex:                             # noqa: BLE001
+        out['line'] = f'EARLY DRAFTS b{k}: not read ({type(ex).__name__}) — write every slot as today'
+        out['valid'] = {}
+        return out
+
+
+def early_status(exam, n, k, home='/home/claude'):
+    """G-11 — 'NONE' / 'STALE' / 'READY <n> of <m>' for the orchestrator's prefix decision (O2-5). Never raises."""
+    try:
+        v = early_drafts_valid(exam, n, k, home)
+        if not v['valid'] and not v['ignored']:
+            return 'NONE'
+        if not v['valid']:
+            return 'STALE'
+        bs = json.load(open(os.path.join(home, f'{exam}_M{n}_batch_state.json'), encoding='utf-8'))
+        return f"READY {len(v['valid'])} of {len(_early_slots(bs, k)[1])}"
+    except Exception:                                   # noqa: BLE001
+        return 'NONE'
+
+
+def bv_jobs_line(batch, rnd, jobs, wave=None):
+    """R1.5b G-14 step 4 — 'JOBS <b>/<r>: reviewer jobs <j>, questions per job mean <x> max <y>, adjudicator jobs <a>,
+    wave <w>, spilled <s>' for one round's written jobs (gate row 11 reads it). Report only; never raises."""
+    try:
+        w = int(wave if wave is not None else bv_budget_value('parallel_jobs_max', 6) or 6)
+        js = [j for j in (jobs or []) if isinstance(j, dict)]
+        rv = [len(j.get('qs') or []) for j in js if str(j.get('role') or '').startswith('reviewer')]
+        ad = sum(1 for j in js if j.get('role') == 'adjudicator')
+        mean = round(sum(rv) / len(rv), 1) if rv else 0
+        return (f"JOBS {batch}/{rnd}: reviewer jobs {len(rv)}, questions per job mean {mean} max {max(rv) if rv else 0}, "
+                f"adjudicator jobs {ad}, wave {w}, spilled {max(0, len(js) - w)}")
+    except Exception:                                   # noqa: BLE001
+        return "JOBS: not computed"
 
 
 def bv_review_qs_per_job(home='/home/claude'):
@@ -5483,6 +5862,97 @@ def _r12_fa_self_test(check):
     check('r12_od15_never_raises', od15_rerank_jobs('ZZ', 9, home='/nonexistent', echo=False)['jobs'] == []
           and od15_rerank_report('ZZ', 9, home='/nonexistent', echo=False)['verdict'] == 'not measurable')
 
+
+def _r15b_fa_self_test(check):
+    """Release 2026.12.22 R1.5b (GAP-2026-12-11 rev 3) — the final_assembly side: G-14 JOB-PACK in bv_batch_step (switch
+    frozen in batch_state; no record = today's split) and the JOBS line; G-15 uncensored paper rule in bv_r3_report; G-12
+    figure snapshot proved against render_sha; G-11 drafts store (own folder, plan sha, content sha, refusals)."""
+    import json as _js, os as _os, tempfile as _tf
+    L = ['Easy', 'Medium', 'Hard']
+    _flags = bc.r15_flags_now()
+    # ── G-14 JOB-PACK through the real STEP A2 shell ──
+    for _fl, _want in ((_flags, 3), (None, 6)):
+        with _tf.TemporaryDirectory() as _h:
+            _cms = {str(q): {'stem_text': f'Compute quantity number {q} of the sample system here',
+                             'option_texts': ['1', '2', '3', '4'], 'subtopic_id': 'A.b', 'qtype': 'mcq'} for q in range(1, 11)}
+            _js.dump({'concept_map': _cms, 'answers': {str(q): 1 for q in range(1, 11)}},
+                     open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+            _bs = {'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 10}], 'current_batch': 1, 'difficulty_labels': L,
+                   'difficulty_plan_target': {str(q): 'Medium' for q in range(1, 11)}}
+            if _fl is not None:
+                _bs['r15_flags'] = _fl
+            _js.dump(_bs, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+            _sj = bv_batch_step('EX', 1, home=_h, echo=False)
+            _sizes = sorted(len(_js.load(open(_os.path.join(_d, 'packet.json')))['items']) for _d in _sj['jobs'])
+            _jl = [x for x in _sj.get('lines') or [] if str(x).startswith('JOBS ')]
+            check(f"r15b_g14_jobpack_{'on' if _fl else 'off'}", _sj['status'] == 'jobs_out' and len(_sj['jobs']) == _want
+                  and (_sizes == [10, 10, 10] if _fl else sum(_sizes) == 30)
+                  and _jl and f'reviewer jobs {_want}' in _jl[0])
+    check('r15b_g14_jobs_line', bv_jobs_line('2', 3, [{'role': 'reviewer_1', 'qs': ['1', '2']}, {'role': 'adjudicator',
+          'qs': ['1']}], wave=6) == 'JOBS 2/3: reviewer jobs 1, questions per job mean 2.0 max 2, adjudicator jobs 1, '
+          'wave 6, spilled 0' and bv_jobs_line(None, None, None).startswith('JOBS'))
+    # ── G-15 uncensored paper rule ──
+    _cen = {'valid': True, 'p_new': 0.395, 'bracket': [0.05, 0.74], 'cuts': [0.4, 0.75]}
+    _cm = {str(q): {'difficulty': 'Medium', 'subtopic_id': 'oc.x', 'subject': 'oc',
+                    'difficulty_check': {'p_new': 0.395},
+                    'grader_meta': {f'g{k}': {'placement': _cen} for k in (1, 2, 3)}} for q in (1, 2, 3)}
+    _lad = {'scopes': {'oc': {'r_median': {'Medium': 0.5745}}}, 'scope_of': {'oc': 'oc'}}
+    _b0 = {'difficulty_mode': bc.R3_MODE_LADDER, 'difficulty_labels': L, 'schedule_requested': {'Medium': 3}}
+    _off = bv_r3_report(_b0, _cm, _lad)
+    _on = bv_r3_report(dict(_b0, r15_flags=_flags), _cm, _lad)
+    check('r15b_g15_censored_placements_not_judged', (_off.get('paper_rule') or {}).get('ok') is False
+          and (_on.get('paper_rule') or {}).get('ok') is True and not (_on.get('paper_rule') or {}).get('rows'))
+    # ── G-12 figure snapshot ──
+    with _tf.TemporaryDirectory() as _h:
+        open(_os.path.join(_h, 'q5_problem.png'), 'wb').write(b'old-picture')
+        _rs = hashlib.sha256(b'old-picture').hexdigest()
+        _b = {'versions': [{'content_sha': 'abc', 'entry': {'figure_files': ['q5_problem.png'],
+                                                            'figure_dicts': [{'file': 'q5_problem.png', 'render_sha': _rs}]}},
+                           {'content_sha': 'bad', 'entry': {'figure_files': ['q5_problem.png'],
+                                                            'figure_dicts': [{'file': 'q5_problem.png', 'render_sha': 'x'}]}},
+                           {'content_sha': 'txt', 'entry': {}}]}
+        _ok = bv_parallel_snapshot(_b, 'abc', _os.path.join(_h, 'snap'), _h)
+        _snap = _b['versions'][0].get('fig_snapshot') or []
+        check('r15b_g12_snapshot_proved', _ok and len(_snap) == 1 and open(_snap[0], 'rb').read() == b'old-picture'
+              and bv_parallel_snapshot_ok(_b, 'abc') and not bv_parallel_snapshot(_b, 'bad', _os.path.join(_h, 'snap'), _h)
+              and bv_parallel_snapshot(_b, 'txt', _os.path.join(_h, 'snap'), _h) and bv_parallel_snapshot_ok(_b, 'txt')
+              and not bv_parallel_snapshot_ok(_b, 'bad') and not bv_parallel_snapshot(_b, 'none', _h, _h))
+        _os.remove(_snap[0])
+        check('r15b_g12_snapshot_lost_detected', not bv_parallel_snapshot_ok(_b, 'abc'))
+    # ── G-11 drafts store ──
+    with _tf.TemporaryDirectory() as _h:
+        _bs = {'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 2}, {'batch_id': 2, 'q_start': 3, 'q_end': 4}],
+               'current_batch': 1, 'batches_completed': [], 'difficulty_labels': L, 'difficulty_mode': bc.R3_MODE_LADDER,
+               'subtopic_by_qnum': {'3': 'oc.x', '4': 'oc.y'}, 'shape_plan': {'3': 'identify_product'},
+               'difficulty_plan_target': {'3': 'Hard', '4': 'Hard'}, 'r15_flags': _flags}
+        _bp = _os.path.join(_h, 'EX_M1_batch_state.json')
+        _js.dump(_bs, open(_bp, 'w'))
+        _js.dump({'positions': [1, 2, 3, 4]}, open(_os.path.join(_h, 'EX_M1_answer_budget.json'), 'w'))
+        _s1 = early_plan_sha(_bs, 2, [1, 2, 3, 4])
+        _ok3, _l3 = early_draft_save('EX', 1, 2, '3', {'stem': 'S3', 'options': ['a', 'b', 'c', 'd'], 'key': 3}, _h)
+        _no1, _ = early_draft_save('EX', 1, 2, '1', {'stem': 'x'}, _h)
+        _no0, _ = early_draft_save('EX', 1, 2, '4', {}, _h)
+        _v = early_drafts_valid('EX', 1, 2, _h)
+        check('r15b_g11_draft_saved_in_own_folder', _ok3 and not _no1 and not _no0 and list(_v['valid']) == ['3']
+              and _os.path.dirname(early_path('EX', 1, 2, _h)) != _h and _os.path.exists(early_path('EX', 1, 2, _h))
+              and not [f for f in _os.listdir(_h) if f.startswith('EX_') and 'early' in f]
+              and early_status('EX', 1, 2, _h) == 'READY 1 of 2' and _s1 == early_plan_sha(_bs, 2, [1, 2, 3, 4])
+              and early_plan_sha(_bs, 9) is None)
+        _js.dump(dict(_bs, difficulty_plan_target={'3': 'Medium', '4': 'Hard'}), open(_bp, 'w'))
+        _v2 = early_drafts_valid('EX', 1, 2, _h)
+        check('r15b_g11_plan_change_ignores_drafts', not _v2['valid'] and _v2['ignored'] == {'3': 'the plan changed since it was drafted'}
+              and early_status('EX', 1, 2, _h) == 'STALE')
+        _js.dump(_bs, open(_bp, 'w'))
+        _d = _js.load(open(early_path('EX', 1, 2, _h)))
+        _d['drafts']['3']['record']['key'] = 4                    # tampered after saving
+        _js.dump(_d, open(early_path('EX', 1, 2, _h), 'w'))
+        check('r15b_g11_tampered_draft_ignored', not early_drafts_valid('EX', 1, 2, _h)['valid'])
+        _js.dump(dict(_bs, r15_flags=None), open(_bp, 'w'))
+        _off11, _lo = early_draft_save('EX', 1, 2, '4', {'stem': 'S4'}, _h)
+        check('r15b_g11_switch_off_refuses', not _off11 and 'off' in _lo
+              and not early_write_brief('EX', 1, 2, _h)['ok'])
+        check('r15b_g11_no_drafts_is_today', early_drafts_valid('EX', 1, 7, _h)['valid'] == {}
+              and early_status('EX', 1, 7, _h) == 'NONE')
 
 def _r131_fa_self_test(check):
     """Release 2026.12.16 R1.3.1 (GAP-2026-12-07-R1.3.1-PLAN rev 2) — B3: the pre-review sends back no paper-composition
@@ -8654,6 +9124,7 @@ def self_test():
     _r11_fa_self_test(check)                 # release 2026.12.13 R1.1 fix 3 (GAP-2026-12-04-R1.1-PLAN)
     _r12_fa_self_test(check)                 # release 2026.12.14 R1.2 F-S3 / F-S4 (GAP-2026-12-05-R1.2-PLAN rev 2)
     _r131_fa_self_test(check)                # release 2026.12.16 R1.3.1 B3 / B4 / B6.4 (GAP-2026-12-07-R1.3.1-PLAN rev 2)
+    _r15b_fa_self_test(check)                # release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3)
     _r132_fa_self_test(check)                # release 2026.12.17 R1.3.2 R2-2 / R2-3 (GAP-2026-12-07-R1.3.2-PLAN rev 2)
     _r133_fa_self_test(check)                # release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")

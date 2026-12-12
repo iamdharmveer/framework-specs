@@ -1,8 +1,6 @@
-# Framework_MockTestCreate v8.25
-# v8.25 — 2026-12-11 — release 2026.12.21 (GAP-2026-12-11-RPAR-HASH-IMAGES, LAW-HASH-1): STEP A3 re-hashes a repaired
-#   block by audit_canonical's one pipeline (pictures included) and checks it (BIND-VERIFY); a record bound by
-#   releases 2026.12.04-2026.12.20 to a hash without its pictures heals once (HASH-HEAL) at STEP A3 and at S13-1.2,
-#   which prints each question's evidence when a mismatch remains. Entry v8.24 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.26
+# v8.26 — 2026-12-11 — release 2026.12.22 R1.5b: r15_flags (S3-16); LAW-BC-2 G-13/G-19; LAW-BC-4 G-12; STEP A2 G-14;
+#   STEP A G-11; S13-2L.0 G-15. Switches off = 2026.12.21. Entry v8.25 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -27,13 +25,7 @@
 #     figure. Every "re-verified downstream" claim that used to appear in this spec has
 #     been restated against what actually runs.
 #
-#   In THIS spec (Step 7): the script's --self-test is a FIXTURE-BASED working-auditor
-#     check (v2.6). It must print "SELF-TEST: N/N PASS" with N >= AUTH_GATE_FLOOR (35) AND
-#     be fixture-based (builds docx fixtures; asserts each gate CATCHES a planted defect and
-#     PASSES a clean one). The canonical auditor (audit_canonical.py) self-tests well above
-#     the floor. Request a corrected script if it prints N/M with N≠M, N < 35, is a
-#     CONSTANT-PRINT stub (no fixtures), exits non-zero, or errors.
-#     PURPOSE: Self-check before Q1 to verify the script works.
+#   In THIS spec (Step 7): run its --self-test before Q1 (acceptance: GATE-COUNT CONTRACT below).
 #     IF MISSING: Step 7 CANNOT run the script but CAN still run using
 #     spec-level (Claude-executed) gate checking per S4-10/S4-11.
 #     v5.36 DECISION (unchanged mechanism, raised stakes): audit.py absence remains
@@ -43,14 +35,7 @@
 # THEREFORE:
 #   Step 7 (MockCreate): audit.py OPTIONAL to run, MANDATORY to report on
 #
-# SOURCE OF AUDIT SCRIPT (v5.11):
-#   Step 6 (MockBlueprint) v1.20+ auto-generates [ExamCode]_mock_test_audit.py
-#   as one of its output files (see Framework_Blueprint.md §13-7A).
-#   The script is uploaded to [ExamCode] project Files alongside blueprint.json,
-#   registry.json, and other Step 6 outputs.
-#   If missing at Step 7 start: verify Step 6 outputs were uploaded to project.
-#   The generated script IS the full canonical auditor (no separate "upgrade" step —
-#   see audit_canonical.py + Step 6 §13-7A).
+# SOURCE (v5.11): Step 6 generates [ExamCode]_mock_test_audit.py (Framework_Blueprint §13-7A) into project Files.
 #
 # ── GATE-COUNT CONTRACT (v5.17 — ONE canonical auditor; fixture-based self-test) ──
 # There is ONE auditor across the pipeline: audit_canonical.py — the AUTHORITATIVE A-* gate
@@ -82,13 +67,7 @@
 # "INFRA-HEAL [HS:LADDER]" is not a stop: perform the repair it names and re-run, automatically.
 #
 # FULL VERSION HISTORY: SPEC_HISTORY.md, section "Framework_MockTestCreate.md".
-#   Entries for superseded versions were moved there VERBATIM at framework
-#   release 2026.08.15.14 (GAP-2026-08-16-STEP5-SESSION-EXHAUSTION, EC-P42):
-#   an EXECUTING session paid for the whole EDITORIAL record before it could do
-#   any work. SPEC_HISTORY.md is tracked in MANIFEST.json and verified by
-#   bootstrap.py exactly as this file is, and is routed to NO trigger. Nothing
-#   was deleted. The entry for the CURRENT version stays above, because
-#   Z-VERSION requires the highest changelog entry to equal the header.
+#   (verified by bootstrap, routed to no trigger); the CURRENT entry stays above (Z-VERSION).
 
 # ════════════════════════════════════════════════════════════════════════
 # MANDATE 1 — BATCH STOP LAW (DERIVED FROM PRIMARY SOURCES)
@@ -114,9 +93,7 @@
 #   STEP 5: Print "Type 'continue' to begin Batch [N+1]."
 #   STEP 6: *** END THE RESPONSE *** — write NOTHING more
 #
-# STEP 6 IS THE KEY FAILURE POINT FROM M1.
-# Claude generated all 100Q in one response without stopping at Step 6.
-# This is now a NAMED MANDATE with equal force to MANDATE 0.
+# STEP 6 is a NAMED MANDATE with equal force to MANDATE 0.
 #
 # THE "CONTINUE" CONTRACT:
 #   - Only "continue" / "go" / "next" (case-insensitive) starts next batch
@@ -723,6 +700,10 @@
          mismatch whose rung 2 and rung 3 cannot both fit goes straight to rung 3 when rung 3 fits. At the cap a
          question is decided with the results that exist (minimum results, R5b, terminal, or LAW-BC-9) — the cap can
          never crash a batch or carry a question.
+         v8.26 (G-13/G-19, frozen per paper in batch_state['r15_flags']): from rung 1, before a climb to rung 2/3
+         (never a stimulus member), the slot settles on its best CLEAN version if one exists (bc._r15_before_climb;
+         restore_kind 'revert', AMBER 'best_version', no new review); first, a rung-1 text above every clean version
+         with only a NAMED defect gets ONE rung-free REPAIR (bc.r15_repair_ok). A pending adjudication -> 'hold'.
     LAW-BC-3 THREE SOLVERS (R2). Every reviewer is a solver (bc.BV_ROLES_SOLVE = solver_1..3, bc.C_SOLVERS = 3); the key
          decision uses the author and every returned reviewer answer.
     LAW-BC-4 ADJUDICATION (R1). Any disagreement about the answer — a solver who differs, a decisive assumption (v8.19: one
@@ -742,6 +723,9 @@
          deviation is disclosed (AMBER).
          MINIMUM RESULTS: with only 2 reviewer answers after bc.BC_ROLE_ASKS asks, the key settles only through the
          adjudicator (AMBER "2 of 3 reviewers available"); fewer than 2 -> LAW-BC-9.
+         v8.26 (G-12, frozen per paper): an ELIGIBLE key (bc.bc_adj_deferrable) on a text rewritten anyway is judged
+         beside the rewrite's review (job `q<n>_v<sha8>_adj`); only author_correct certifies the old version; a defect
+         forces adjudication of later texts (bv.r15_adj_force). No key is delivered before its verdict.
     LAW-BC-5 PROVEN STRUCTURE TEXT (R3). Reviewer and adjudicator packets carry, beside each structure figure, the
          SMILES its identity proof certified (bc.bc_proven_structures; packet field `proven_structures`). A reviewer never
          receives it for a file in its own `figures_to_read`, and a vision read-back never receives it — the blind
@@ -4334,6 +4318,8 @@ action: the same paper, the same two files, the same "continue".
       # recomputes it): 'ladder' with a usable ladder, else 'counted'; 'br1' only by the blueprint's explicit opt-out
       'difficulty_mode': __import__('blueprint_core').r3_mode({}, globals().get('LADDER'), globals().get('bp')),
       'ladder_fingerprint': __import__('blueprint_core').ld_fingerprint(globals().get('LADDER')),
+      # v8.26: R1.5b switches frozen for this paper (no record = all off)
+      'r15_flags': __import__('blueprint_core').r15_flags_now(),
       'blueprint_difficulty_mode': (globals().get('bp') or {}).get('difficulty_mode')
                                    if isinstance(globals().get('bp'), dict) else None,
       **({'difficulty_stretch': DIFF_STRETCH} if DIFF_STRETCH is not None else {}),   # R1.5 G-07 (footer reads it)
@@ -5103,6 +5089,11 @@ action: the same paper, the same two files, the same "continue".
                print(json.dumps(bc.bv_author_view(_pk_ap, with_rules=_first_ap), ensure_ascii=False, default=str))
                return _pk_ap
            ```
+           v8.26 (R1.5b G-11): a turn message starting `EARLY DRAFTS ON DISK:` -> run `python3 bootstrap.py
+           --early-drafts <batch> --exam <E> --paper <N>` first; write each VALID draft it lists as that slot's question
+           through this STEP exactly as any question (every gate, repeat check and pre-review applies; change it only
+           where they require). Unlisted slots are written as today; a draft is never delivered or reviewed as it stands
+           on disk; at worst every draft is ignored and the batch is written as today.
            Write them to the cumulative docx (append to prior batches' Qs).
            Write each question's answer to the sidecar immediately (S11-2).
            v8.19 (R1.2 F-S4): after each question's sidecar entry run `final_assembly.bv_precheck(EXAM, N, q)`; fix what it
@@ -5471,8 +5462,10 @@ action: the same paper, the same two files, the same "continue".
            'fallback' writes a TEXT question. Every path below is the existing bounded ladder: no new
            stop, no new loop. Run it after STEP B,
            and again after each GRADE RETURNED and after each text the ladder writes, until it prints `STEP A2: DONE`:
-             JOBS OUT  -> reviewer folders (`.../reviewer_k[_p<i>]`) and adjudicator folders (`.../q<n>_adj`, `.../g<k>_adj`); a folder
-                          ending in `_switch` re-asks a role that returned nothing (a fresh context). WORKER MODE: prove
+             JOBS OUT  -> reviewer folders (`.../reviewer_k[_p<i>]`) and adjudicator folders (`.../q<n>_adj`, `.../g<k>_adj`,
+                          v8.26 `.../q<n>_v<sha8>_adj`); a folder ending in `_switch` re-asks a role that returned nothing
+                          (a fresh context). v8.26 G-14: one reviewer job per reviewer per round up to 10 questions
+                          (bc.r15_jobpack_cap; line `JOBS <b>/<r>: ...`). WORKER MODE: prove
                           retention `--when handover`, run `bootstrap.py --checkpoint make` (BV-8), report GRADE_REQUEST
                           with --review-parts = the printed job folders and end the turn (Framework_MockTestOrchestrate
                           O3-9); on `GRADE RETURNED` append its lines, verbatim, to /home/claude/[ExamCode]_M[N]_bv/
@@ -5483,7 +5476,8 @@ action: the same paper, the same two files, the same "continue".
                           sub-agent tool` (an `_adj` folder: `ADJUDICATE FAILED no sub-agent tool`) for every folder and
                           run the block again — LAW-BC-9 then reports NO-MODEL.
              REWRITE q -> the question climbs ONE rung (LAW-BC-2): write the rung's text from
-                          concept_map[q]['bv']['climb_brief'] — 'kind' fix (the same question repaired: state the
+                          concept_map[q]['bv']['climb_brief'] (v8.26: 'repair' True = the LAW-BC-2 REPAIR,
+                          same question, change only what 'constraints' allow) — 'kind' fix (the same question repaired: state the
                           'missing_condition' in the stem, correct the stem / options, redraw a misread figure, re-target
                           the counts from 'gap' / 'target'), replace (a new question, same slot, new substrate / task) or
                           fallback (a clear-cut TEXT question, same subtopic, slot band and qtype, text options, no
@@ -7078,7 +7072,7 @@ action: the same paper, the same two files, the same "continue".
               Rungs and counters persist in batch_state['_diff_tries'] ('<q>:dr1' sources tried,
               '<q>:dr2' tries). PERSIST difficulty_state by MERGING (stored.update(DIFFICULTY_STATE)),
               never by replacing it: S13-2G phase 3 and S13-2L add paper_gate / chain_footer (legacy: dr3_qs / hard_missed)
-              to the stored record.
+              to the stored record. v8.26 (G-15): S13-2L.0 also computes hard_missed and paper_gate.status_r15 (disclosure only).
             LEVEL ITEM (b1) — the level record and the independent rating decide:
               lc 'ok' and rated_band == scheduled -> 'agree', ACCEPT at the scheduled
               band; r = bc.reconcile_difficulty(difficulty_plan[q], None, None,
@@ -13577,11 +13571,19 @@ if AUDIT_AVAILABLE:
   _amber_g += _r3rep_g['amber']
   _ds_g['r3'] = {'mode': _bs_g.get('difficulty_mode'), 'count_rule': _r3rep_g.get('count_rule'),
                  'paper_rule': _r3rep_g.get('paper_rule')}
+  # v8.26 G-15: status_r15 'SHORT' = disclosure only (one AMBER line); recorded 'status' unchanged.
+  if _tgt_g and bc.r15_on(_bs_g.get('r15_flags'), 'C_GATE_SHORT'):
+      _ds_g['paper_gate'] = bc.r15_gate_short(_ds_g.get('paper_gate'), _r3rep_g.get('count_rule'), _r3rep_g.get('paper_rule'))
+      _ds_g['hard_missed'] = bc.r15_hard_missed(_tgt_g, _cm_g, _labs_g)
+      if _ds_g['paper_gate'].get('status_r15') == 'SHORT':
+          _amber_g.append(bc.r15_short_line(_r3rep_g.get('count_rule'), _r3rep_g.get('paper_rule')))
+      G_PAPER = dict(G_PAPER, status=_ds_g['paper_gate'].get('status_r15') or G_PAPER.get('status'))
   _ds_g['chain_footer'] = {'info': _info_g, 'amber': _amber_g}
   _ds_g['schedule'] = {'requested': _rq_g, 'applied': _sa_g}
   _ds_g['allocation_swaps'] = list(_bs_g.get('allocation_swaps') or [])
   if isinstance(globals().get('DIFFICULTY_STATE'), dict):      # the in-memory copy
-      globals()['DIFFICULTY_STATE'].update({k: _ds_g[k] for k in ('paper_gate', 'chain_footer', 'incidents') if k in _ds_g})
+      globals()['DIFFICULTY_STATE'].update({k: _ds_g[k] for k in ('paper_gate', 'chain_footer', 'incidents', 'hard_missed')
+                                            if k in _ds_g})
   json.dump(_bs_g, open(_bsg_p, 'w', encoding='utf-8'), indent=2)
   print(f"S13-2L.0: paper difficulty gate {G_PAPER.get('status')} — delivered {G_PAPER.get('counts_final')} against "
         f"requested {G_PAPER.get('counts_original')}"
@@ -15847,7 +15849,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.25
+# END OF Framework_MockTestCreate v8.26
 # The v1.0 → v3.9 version summary that stood here: SPEC_HISTORY.md, section "Framework_MockTestCreate.md"
 #   (moved verbatim at release 2026.12.18 R1.3.3, T-5).
 # Total guard gates: 81 (see the §12 catalogue + §17 DoD, current through v5.70; the

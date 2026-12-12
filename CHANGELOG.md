@@ -1,5 +1,53 @@
 # Changelog
 
+## 2026.12.22 — R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3): faster Step 7, fewer review tokens, difficulty and correctness same or better — every exam
+
+(over release 2026.12.21. blueprint_core v2.25; final_assembly v1.42.0; bootstrap; Framework_MockTestCreate v8.26;
+Framework_MockTestOrchestrate v1.25.0; Framework_DeliveryFooter v1.62.0 (v1.61.0 skipped, withdrawn 2026.12.19);
+LAW_REGISTRY: LAW-BC-2, LAW-BC-4 amended. No new HARD STOP, no unbounded loop, no change to the key rule, the 2-of-3
+quorum, B-1, the difficulty measurement, rendering, render parity, figure proofs, dedup, STEP A3 binding or the two
+delivered files. LEAN_AGENT_DEFS unchanged (no plugin rebuild); SKILL unchanged.)
+
+**Switches, frozen per paper.** Create S3-16 writes batch_state['r15_flags'] (bc.r15_flags_now) for a NEW paper; every
+decision reads it through bc.r15_on. A paper whose batch_state has no record (started on 2026.12.21 or earlier) runs
+every R1.5b switch OFF until delivered. Each switch False = 2026.12.21 for new papers. Full rollback: redeploy 1e0c74c.
+
+- G-15 (C_GATE_SHORT, C_WORKER_TURN_LOG): S13-2L.0 adds paper_gate.status_r15 'SHORT' when the gate passes but the count
+  rule or the paper rule fails — one AMBER line `DIFFICULTY SHORT (AMBER): ...`, disclosure only; the recorded gate status
+  is unchanged (A-DIFFGATE and every exam's auditor copy re-count it). hard_missed is computed (top-band slots delivered
+  lower). The paper rule reads only placements whose bracket lies inside one band (a bracket across a cut bounds the level,
+  it does not measure it: 87–97 % of delivered Medium-call placements on five benches). The orchestrator logs
+  `worker_turn` after every worker turn; TOKENS LOGGED counts those turns; --run-report prints WORKER GROWTH. The timing
+  log is written under a file lock.
+- G-14 (C_JOBPACK): one reviewer job per reviewer per round up to review_qs_per_job_fallback (10) questions; adjudicator
+  jobs never change that count; a `JOBS <b>/<r>: ...` line per round. Answer depth per question measured flat from 2 to 8
+  questions per job (R1.5a).
+- G-12 (C_ADJ_WITH_REWRITE; R1.4 G-02 code reused alone, without the OD-3 sample): an eligible agreed key on a text whose
+  rewrite is certain is adjudicated in the round that reviews the rewrite (`q<n>_v<sha8>_adj`), from the old version's own
+  record and a snapshot of its own figures proved against render_sha (a rewrite reuses figure file names). author_correct
+  certifies the old version; anything else makes it undeliverable; a defect makes every later text of the question
+  adjudicated (r15_adj_force). A choice involving a pending verdict waits ('hold', bounded by BC_PARALLEL_ASKS, no round
+  left, moot). No key is delivered before its verdict.
+- G-13 (C_SETTLE_OR_REVERT): from rung 1 on, before any climb to rung 2 or 3, the slot settles on its best CLEAN version
+  (key confirmed by >= 2 solvers, figures proven, no blocking quorum, not defective by its own adjudicator, gate-clean when
+  decided, never restored before): the current text settles (findings disclosed) or the earlier version is restored
+  (restore_kind 'revert'). Five benches: rung-2/3 texts reached Hard 0 of 47; R1.5a replay: delivered blocking findings 21 -> 5, band counts unchanged.
+- G-19 (C_SETTLE_REPAIR): a rung-1 text that measured above every clean version and is broken only by a named
+  correctness defect gets ONE rung-free repair (bc.R15_REPAIR_BRIEF) before G-13 picks. One per slot per paper.
+- G-11 (C_EARLY_WRITE): a READY standby drafts batch b+1 while batch b is reviewed (Orchestrate O2-10 step 4). It runs no
+  spec block and writes only /home/claude/fw_early/<E>_M<N>/ (a sub-folder: never an O3-3 WORK FILE, no rendered image);
+  every paper-writing command refuses in that mode (FW_EARLY_WRITE, AMBER). At the boundary STEP A writes each VALID draft
+  (plan sha + content sha) through the normal path — packet, docx, sidecar, render, figure proof, STEP B, pre-review,
+  within-paper repeat checks against the DELIVERED batch, STEP A3. Any draft can be ignored; then the batch is written as
+  today.
+
+**Verified.** blueprint_core self-test 1977/1977 (34 new, incl. a 400-life differential fuzz); final_assembly 392/392 (11
+new, incl. JOB-PACK through bv_batch_step); bootstrap 160/160 (9 new); 5,000-life differential fuzz of bc_apply (switches
+on vs off): every life ends (<= 14 steps), at most one repair per slot, nothing delivered with a pending verdict, the
+R1.5b path delivers only clean versions, every first divergence is an R1.5b step. Full CI (validate.yml) green.
+- Spec read: SPEC-READ-GROWTH within limit with no baseline raised — the new text is kept short and retired /
+  duplicate text (DeliveryFooter §1 widget VISUAL IDENTITY, Create preamble notes) moved verbatim to SPEC_HISTORY.md.
+
 ## 2026.12.21 — GAP-2026-12-11-RPAR-HASH-IMAGES: one item_hash producer (LAW-HASH-1) — every exam
 
 (over release 2026.12.20. audit_canonical v2.54; final_assembly v1.41.0; Framework_MockTestCreate v8.25; LAW_REGISTRY:

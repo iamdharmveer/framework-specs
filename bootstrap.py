@@ -1508,8 +1508,9 @@ def worker_report_show(a):
 WORKER_STANDBY = """THIS TURN (STANDBY — Orchestrate O2-10): read (O3-2) with `--role standby` added to every --read call, prove
 (a) with `--retention "<codes>" --role standby --when after-read`, run `python3 bootstrap.py --standby-ready`, reply
 the one line `STANDBY READY` and wait. Touch nothing else: no session start, no checkpoint, no file under {home}.
-When a message arrives: run `python3 bootstrap.py --promote-standby` (your read becomes the session read), prove (a)
-again (`--when after-read`), then handle the message as a --continue worker:"""
+A message starting `EARLY-WRITE b<K>`: do not promote; follow it, reply its one line, wait (R1.5b G-11). Any other
+message: run `python3 bootstrap.py --promote-standby` (your read becomes the session read), prove (a) again (`--when
+after-read`), then handle it as a --continue worker (`EARLY DRAFTS ON DISK:` = write your drafts, Create S4-7 STEP A):"""
 
 
 # R1.3.1 P-A4 (GAP-2026-12-07-R1.3.1-PLAN rev 2, D4 / T8) — every worker reads in /tmp/fw_effective, but spec_source
@@ -1578,6 +1579,176 @@ def worker_prompt(trigger_text, cont, standby=False):
 # batch's time. Its read is kept under the role 'standby' (its own pointer), so it can never replace the current
 # worker's session read; --promote-standby makes it the session read when the orchestrator hands it the message.
 STANDBY_FILE = "standby.json"
+
+
+
+# ── R1.5b G-11 EARLY-WRITE (Orchestrate O2-10 step 4; Create S4-7 STEP A EARLY DRAFTS). A READY standby drafts batch b+1
+# while batch b is in its STEP A2 loop; it runs no spec block and writes only its own drafts folder (final_assembly
+# early_*). Every command here prints one line and returns 0; none is a stop. Frozen switch: bc.C_EARLY_WRITE.
+EARLY_LOOP_UNIT_TOKENS = 94000     # one review loop of a standby turned worker (measured R0.5a loop; GAP rev 2 G-11 step 6)
+EARLY_ENV = "FW_EARLY_WRITE"       # set by the standby on every command of its EARLY-WRITE turn (the batch it drafts)
+
+
+def early_write_decide(bs, events, standby_ready, status, standby_tokens=None):
+    """G-11 step 1 — {'decision': 'START' | 'NOT NEEDED', 'batch', 'line'}. START only when ALL hold: the paper froze
+    C_EARLY_WRITE on; its difficulty mode is not 'br1'; batch b (current_batch) is not completed and is in its STEP A2
+    loop (bv.batch == b and bv.round >= 1); batch b+1 exists in batch_plan; a standby of this run is READY; no early-write
+    was started for b+1 in this run (timing event early_write_start); no valid drafts for b+1 are on disk (status);
+    and the ROOM test: standby total (else ROOM_UNKNOWN_READ) + ROOM_AUTHORING_TOKENS + EARLY_LOOP_UNIT_TOKENS (+
+    fa_work_unit_tokens when b+1 is the plan's last batch) <= rotate_tokens. Pure; never raises."""
+    def no(why, k=None):
+        return {"decision": "NOT NEEDED", "batch": k, "line": f"EARLY-WRITE: NOT NEEDED ({why})"}
+    try:
+        bs = bs if isinstance(bs, dict) else {}
+        if not _r15_on(bs.get("r15_flags"), "C_EARLY_WRITE"):
+            return no("switch off for this paper")
+        if str(bs.get("difficulty_mode") or "br1") == "br1":
+            return no("difficulty mode br1")
+        plan = [b for b in (bs.get("batch_plan") or []) if isinstance(b, dict)]
+        ids = [str(b.get("batch_id")) for b in plan]
+        b = str(bs.get("current_batch") or "")
+        done = {str(x) for x in (bs.get("batches_completed") or [])}
+        if b not in ids or b in done:
+            return no("no batch in work")
+        i = ids.index(b)
+        if i + 1 >= len(ids):
+            return no("batch in work is the plan's last")
+        k = ids[i + 1]
+        bv = bs.get("bv") if isinstance(bs.get("bv"), dict) else {}
+        if str(bv.get("batch")) != b or int(bv.get("round") or 0) < 1:
+            return no(f"batch {b} is not in its review loop yet", k)
+        if not standby_ready:
+            return no("no READY standby", k)
+        evs = [e for e in (events or []) if isinstance(e, dict)]
+        last = max([j for j, e in enumerate(evs) if e.get("event") == "run_start"], default=-1)
+        if any(e.get("event") == "early_write_start" and str(e.get("batch")) == k for e in evs[last + 1:]):
+            return no(f"already started for batch {k}", k)
+        if str(status or "NONE").startswith("READY"):
+            return no(f"drafts for batch {k} are on disk ({status})", k)
+        bud = _session_budget()
+        rot = int(bud.get("rotate_tokens", 660000) or 660000)
+        fa = int(bud.get("fa_work_unit_tokens", 60000) or 60000) if i + 2 == len(ids) else 0
+        w = int(standby_tokens) if standby_tokens is not None else ROOM_UNKNOWN_READ
+        need = w + ROOM_AUTHORING_TOKENS + EARLY_LOOP_UNIT_TOKENS + fa
+        if need > rot:
+            return no(f"room: standby {w:,} + {ROOM_AUTHORING_TOKENS:,} + {EARLY_LOOP_UNIT_TOKENS:,}"
+                      + (f" + {fa:,}" if fa else "") + f" > rotate {rot:,}", k)
+        return {"decision": "START", "batch": k,
+                "line": f"EARLY-WRITE: START b{k} — send the standby, IN THE BACKGROUND, the output of `python3 bootstrap.py "
+                        f"--early-write-prompt {k} --exam <E> --paper <N>`, then log `--timing-log early_write_start "
+                        f"--batch {k}` (room {need:,} <= {rot:,})"}
+    except Exception as ex:                             # noqa: BLE001
+        return no(f"not decided: {type(ex).__name__}")
+
+
+def _early_standby_tokens(events):
+    """The newest standby total logged in this run (after the last standby worker_start), else None. Pure."""
+    evs = [e for e in (events or []) if isinstance(e, dict)]
+    last = max([j for j, e in enumerate(evs) if e.get("event") == "run_start"], default=-1)
+    w = None
+    for e in evs[last + 1:]:
+        if e.get("event") == "worker_start" and str(e.get("agent")) == "standby":
+            w = None
+        for kk, nn in (e.get("agents") or []):
+            if kk == "standby":
+                try:
+                    w = int(nn)
+                except (TypeError, ValueError):
+                    pass
+    return w
+
+
+def _early_ctx(exam, paper):
+    bs = _load_json(os.path.join(home_dir(), f"{exam}_M{paper}_batch_state.json")) or {}
+    evs = (_load_json(_timing_path()) or {}).get("events") or []
+    return bs, evs
+
+
+def early_write_check(exam, paper, out=print):
+    try:
+        import final_assembly as _fa11
+        bs, evs = _early_ctx(exam, paper)
+        _ready = bool(_standby_state()[0])
+        k0 = early_write_decide(bs, evs, True, "NONE").get("batch")
+        st = _fa11.early_status(exam, paper, k0, home_dir()) if k0 else "NONE"
+        d = early_write_decide(bs, evs, _ready, st, _early_standby_tokens(evs))
+        out(d["line"].replace("<E>", str(exam)).replace("<N>", str(paper)))
+    except Exception as ex:                             # noqa: BLE001
+        out(f"EARLY-WRITE: NOT NEEDED (not decided: {type(ex).__name__})")
+    return 0
+
+
+EARLY_WRITE_PROMPT = """EARLY-WRITE b{k} — Orchestrate O2-10 step 4 / Create S4-7 STEP A EARLY DRAFTS. This is NOT an ORCHESTRATOR MESSAGE:
+do NOT run --promote-standby, do NOT run a session start, a checkpoint, a worker report or any --run-section. You
+draft batch {k} ONLY, from the specification you have read, while batch {b} is being reviewed by another worker.
+Start EVERY command of this turn with `{env}={k} ` (for example `{env}={k} python3 bootstrap.py ...`); never `export` it.
+1. `{env}={k} python3 bootstrap.py --early-write-brief {k} --exam {exam} --paper {paper}` prints each slot of batch {k}:
+   its q, subtopic, band, planned shape, key position, figure grant and author packet (the S4-7.1 packet).
+2. For each slot, in order: author the question exactly as Create S4-7 STEP A asks (one question against its packet;
+   the key at its key position; a figure slot's figure as the structure specification STEP A will render — never a
+   rendered file), as ONE JSON object holding everything STEP A will write for it, saved to a file of your own under
+   /home/claude/fw_early/, then `{env}={k} python3 bootstrap.py --early-draft-save {k} --q <q> --draft-file <that file>
+   --exam {exam} --paper {paper}`.
+3. Write nothing else: never the batch state, the answer key, the docx, the registry, a figure under /home/claude, a
+   job folder or the timing log (MANDATE 0: no question content in your reply).
+4. Reply the one line `EARLY DRAFTS READY b{k} <saved> of <slots>` and wait. The next message is an ORCHESTRATOR
+   MESSAGE: handle it as your standby prompt says (promote, then the --continue worker); STEP A then writes your valid
+   drafts through the normal path (`--early-drafts {k}`).
+A command that refuses (EARLY-WRITE: ... AMBER) is never a stop: save what you can and reply."""
+
+
+def early_write_prompt(k, exam, paper, out=print):
+    bs, _evs = _early_ctx(exam, paper)
+    b = str(bs.get("current_batch") or "?")
+    out(EARLY_WRITE_PROMPT.format(k=k, b=b, env=EARLY_ENV, exam=exam, paper=paper))
+    return 0
+
+
+def early_env_refusal(cmd):
+    """G-11 step 4 — a command a standby in EARLY-WRITE mode must never run: one AMBER line (never a stop) when the
+    environment carries FW_EARLY_WRITE; None otherwise."""
+    if os.environ.get(EARLY_ENV):
+        return (f"EARLY-WRITE: {cmd} refused in EARLY-WRITE mode ({EARLY_ENV}={os.environ.get(EARLY_ENV)}) — "
+                f"drafts go only through --early-draft-save; outside the EARLY-WRITE turn run `unset {EARLY_ENV}` "
+                f"and repeat the command (AMBER, never a stop)")
+    return None
+
+
+def early_cmd(args, out=print):
+    """--early-write-brief / --early-draft-save / --early-drafts / --early-status. Each prints and returns 0 or 3 (a
+    refusal is AMBER, never a stop)."""
+    import final_assembly as _fa11
+    exam, paper, home = args.exam, str(args.paper or "").lstrip("Mm"), home_dir()
+    if not exam or not paper.isdigit():
+        out("EARLY-WRITE: --exam <E> and --paper <N> are required (AMBER)")
+        return 3
+    if args.early_write_brief is not None or args.early_draft_save is not None:
+        k = str(args.early_write_brief if args.early_write_brief is not None else args.early_draft_save)
+        if os.environ.get(EARLY_ENV) != k:
+            out(f"EARLY-WRITE: refused — run it as `{EARLY_ENV}={k} python3 bootstrap.py ...` (AMBER, never a stop)")
+            return 3
+        if args.early_write_brief is not None:
+            man = _load_json(os.path.join(home, f"{exam}_subtopic_manifest.json")) or {}
+            r = _fa11.early_write_brief(exam, paper, k, home, manifest=man)
+            out(json.dumps(r, ensure_ascii=False, default=str) if r.get("ok")
+                else f"EARLY-WRITE: no brief ({r.get('why')}) — reply `EARLY DRAFTS READY b{k} 0 of 0` (AMBER)")
+            return 0 if r.get("ok") else 3
+        try:
+            rec = json.load(open(args.draft_file, encoding="utf-8"))
+        except (OSError, ValueError, TypeError) as ex:
+            out(f"EARLY-WRITE: draft file not read ({type(ex).__name__}) (AMBER)")
+            return 3
+        ok, line = _fa11.early_draft_save(exam, paper, k, str(args.q), rec, home)
+        out(line + ("" if ok else " (AMBER)"))
+        return 0 if ok else 3
+    if args.early_drafts is not None:
+        v = _fa11.early_drafts_valid(exam, paper, str(args.early_drafts), home)
+        out(v["line"])
+        if v["valid"]:
+            out(json.dumps(v["valid"], ensure_ascii=False, default=str))
+        return 0
+    out(f"EARLY-STATUS b{args.early_status}: {_fa11.early_status(exam, paper, str(args.early_status), home)}")
+    return 0
 
 
 def standby_ready(args):
@@ -1658,6 +1829,28 @@ def _timing_path():
 
 
 def timing_log(args):
+    """R1.5b (G-11 E11-15): one timing-log write at a time — the read-modify-write below runs under an exclusive lock on
+    <log>.lock, so two processes (the orchestrator and a background job) can never lose an event. Never a stop."""
+    _lk15 = None
+    try:
+        import fcntl as _fc15
+        _lk15 = open(_timing_path() + ".lock", "a")
+        _fc15.flock(_lk15, _fc15.LOCK_EX)
+    except (OSError, ImportError):                      # no lock possible (no home yet): write as before
+        if _lk15 is not None:
+            _lk15.close()
+        _lk15 = None
+    try:
+        return _timing_log_body(args)
+    finally:
+        if _lk15 is not None:
+            try:
+                _fc15.flock(_lk15, _fc15.LOCK_UN)
+            finally:
+                _lk15.close()
+
+
+def _timing_log_body(args):
     p = _timing_path()
     log = _load_json(p) or {"events": []}
     ev = {"t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "event": args.timing_log}
@@ -2562,12 +2755,54 @@ def tokens_logged(bs, events):
         # one verdict — a run whose total is a lower bound says so (R1.1: 9 reviewer and 2 adjudicator totals missing,
         # ~0.38 M tokens unseen). A report line only; never a stop.
         wt = [e for e in events or [] if isinstance(e, dict) and e.get("event") in ("jobs_start", "delivered")]
+        # R1.5b G-15 step 4 (C_WORKER_TURN_LOG, frozen per paper): the orchestrator logs `worker_turn` after EVERY worker
+        # turn — those events are the worker turns counted (one with no total names the run INCOMPLETE)
+        _wt15 = [e for e in events or [] if isinstance(e, dict) and e.get("event") == "worker_turn"
+                 and not any(k == "standby" for k, _n in (e.get("agents") or []))]     # a standby reply is its own life
+        if _wt15 and _r15_on(bs.get("r15_flags"), "C_WORKER_TURN_LOG"):
+            wt = _wt15
         wl = sum(1 for e in wt if _room_worker_total(e) is not None)
         full = all(logged[k] >= issued[k] for k in issued) and wl == len(wt)
         return ["TOKENS LOGGED: " + ", ".join(f"{k} {logged[k]} of {issued[k]} job(s)" for k in issued)
                 + f"; worker turns {wl} of {len(wt)} with a total"
                 + " (Orchestrate O2-3: every returned job's total on jobs_return)"
                 + (" — COMPLETE" if full else " — INCOMPLETE: the run's token total is a LOWER BOUND (RED; never a stop)")]
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def _r15_on(flags, name):
+    """R1.5b — a switch as FROZEN in the paper's batch_state['r15_flags'] (blueprint_core.r15_on; no record = OFF). Pure."""
+    return bool(isinstance(flags, dict) and flags.get(name) is True)
+
+
+def worker_turn_report(events):
+    """R1.5b G-15 step 4 (R1.4 G-13 code, reused alone) — [line]: the worker's context growth by turn type from
+    `worker_turn` events (reason = the worker report STATE; agents worker=<W>): per type the turns and the median growth
+    over the previous logged total of the same worker life. [] when none is logged. Pure; never raises."""
+    try:
+        prev, by = None, {}
+        for e in events or []:
+            if not isinstance(e, dict):
+                continue
+            if e.get("event") == "worker_start":
+                prev = None
+                continue
+            if e.get("event") != "worker_turn":
+                continue
+            w = _room_worker_total(e)
+            if w is None:
+                continue
+            if prev is not None and w >= prev:
+                by.setdefault(str(e.get("reason") or "?"), []).append(w - prev)
+            prev = w
+        if not by:
+            return []
+        parts = []
+        for k, v in sorted(by.items()):
+            sv = sorted(v)
+            parts.append(f"{k} {len(v)} turn(s), median +{sv[len(sv) // 2]:,}")
+        return ["WORKER GROWTH by turn: " + "; ".join(parts) + " (R1.5b G-15 measurement)"]
     except Exception:                                   # noqa: BLE001
         return []
 
@@ -2784,6 +3019,7 @@ def run_report(exam, paper, home=None, out=print):
     lines.extend(worker_totals_stale(evs[last:]))          # R0.5c D-3
     lines.extend(rotate_check(evs[last:]))                 # R1-9
     lines.extend(tokens_logged(bs, evs[last:]))            # R1 F-4
+    lines.extend(worker_turn_report(evs[last:]))           # R1.5b G-15 step 4 (report only)
     lines.extend(shallow_report(bs))                       # R1 R1-1 / R1-4
     lines.extend(adj_deferred_report(bs))                  # R1.3 T1
     lines.extend(wave_report(evs[last:]))                  # R1.3.2 R2-4
@@ -3689,6 +3925,15 @@ def main():
                     help="2026.11.13: run every ENGINE-RUN block of the verified spec in the paper's namespace")
     ap.add_argument("--run-block", default=None, metavar="FILE",
                     help="2026.11.13: run one block file in the paper's namespace (kept on disk)")
+    # R1.5b G-11 EARLY-WRITE (Orchestrate O2-10 step 4; Create S4-7 STEP A EARLY DRAFTS)
+    ap.add_argument("--early-write-check", action="store_true")
+    ap.add_argument("--early-write-prompt", default=None, metavar="K")
+    ap.add_argument("--early-write-brief", default=None, metavar="K")
+    ap.add_argument("--early-draft-save", default=None, metavar="K")
+    ap.add_argument("--early-drafts", default=None, metavar="K")
+    ap.add_argument("--early-status", default=None, metavar="K")
+    ap.add_argument("--draft-file", default=None)
+    ap.add_argument("--q", default=None)
     ap.add_argument("--run-section", default=None, metavar="ID",
                     help="GAP-2026-11-13-STEP7-SPEED: run the RUN-BLOCK <ID> of the verified spec in the paper's namespace")
     ap.add_argument("--show-section", default=None, metavar="ID",
@@ -3729,6 +3974,14 @@ def main():
         sys.exit(0)
 
     # Sub-commands that are not the verification gate; each returns its exit code.
+    for _c11, _on11 in (("--run-section", args.run_section), ("--session-start", args.session_start),
+                        ("--run-block", args.run_block), ("--checkpoint", args.checkpoint),
+                        ("--worker-report write", args.worker_report == "write"),
+                        ("--promote-standby", getattr(args, "promote_standby", False)),
+                        ("--timing-log", getattr(args, "timing_log", None))):
+        if _on11 and early_env_refusal(_c11):           # R1.5b G-11: a standby in EARLY-WRITE mode writes no paper file
+            print(early_env_refusal(_c11))
+            sys.exit(3)
     if args.self_test:
         sys.exit(0 if self_test() else 1)
     if args.stage_inputs:
@@ -3749,6 +4002,16 @@ def main():
             sys.exit(show_text_section(args.show_section, args.spec or NS_SPEC_DEFAULT))
         print(_blk[1])
         sys.exit(0)
+    if args.early_write_check or args.early_write_prompt is not None:
+        if not args.exam or not args.paper:
+            print("EARLY-WRITE: --exam <E> and --paper <N> are required (AMBER)")
+            sys.exit(3)
+        _p11 = str(args.paper).lstrip("Mm")
+        sys.exit(early_write_check(args.exam, _p11) if args.early_write_check
+                 else early_write_prompt(args.early_write_prompt, args.exam, _p11))
+    if any(getattr(args, _a11) is not None for _a11 in ("early_write_brief", "early_draft_save", "early_drafts",
+                                                         "early_status")):
+        sys.exit(early_cmd(args))
     if args.run_section:
         if not args.exam or not args.paper or not str(args.paper).isdigit():
             print("FW-NS: --exam <ExamCode> and --paper <N> are required.")
@@ -5647,6 +5910,85 @@ def self_test():
         else:
             os.environ["FW_HOME"] = _old_home
         shutil.rmtree(_td13, ignore_errors=True)
+    # ── R1.5b (release 2026.12.22, GAP-2026-12-11 rev 3): G-11 EARLY-WRITE decision, refusals, prompt; G-15 worker turns ──
+    _fl15 = {"C_EARLY_WRITE": True, "C_WORKER_TURN_LOG": True}
+    _bs15 = {"r15_flags": _fl15, "difficulty_mode": "ladder", "current_batch": 1, "batches_completed": [],
+             "batch_plan": [{"batch_id": 1}, {"batch_id": 2}], "bv": {"batch": 1, "round": 1}}
+    _d15 = early_write_decide(_bs15, [{"event": "run_start"}], True, "NONE", 297758)
+    check("r15b_g11_start_when_all_hold", _d15["decision"] == "START" and _d15["batch"] == "2"
+          and "--early-write-prompt 2" in _d15["line"])
+    check("r15b_g11_not_needed_cases",
+          early_write_decide(dict(_bs15, r15_flags=None), [], True, "NONE", 1)["decision"] == "NOT NEEDED"
+          and "switch off" in early_write_decide(dict(_bs15, r15_flags={}), [], True, "NONE", 1)["line"]
+          and "br1" in early_write_decide(dict(_bs15, difficulty_mode="br1"), [], True, "NONE", 1)["line"]
+          and "review loop" in early_write_decide(dict(_bs15, bv={"batch": 1, "round": 0}), [], True, "NONE", 1)["line"]
+          and "last" in early_write_decide(dict(_bs15, current_batch=2), [], True, "NONE", 1)["line"]
+          and "no batch in work" in early_write_decide(dict(_bs15, batches_completed=[1]), [], True, "NONE", 1)["line"]
+          and "READY standby" in early_write_decide(_bs15, [], False, "NONE", 1)["line"]
+          and "already started" in early_write_decide(_bs15, [{"event": "run_start"}, {"event": "early_write_start",
+                                                                                     "batch": "2"}], True, "NONE", 1)["line"]
+          and "on disk" in early_write_decide(_bs15, [], True, "READY 10 of 10", 1)["line"]
+          and "room" in early_write_decide(_bs15, [], True, "NONE", 600000)["line"]
+          and early_write_decide(None, None, True, None)["decision"] == "NOT NEEDED")
+    check("r15b_g11_standby_tokens_from_log",
+          _early_standby_tokens([{"event": "run_start"}, {"event": "jobs_return", "agents": [["standby", 297758]]}]) == 297758
+          and _early_standby_tokens([{"event": "run_start"}]) is None)
+    _old_e15 = os.environ.pop(EARLY_ENV, None)
+    try:
+        _n15 = early_env_refusal("--run-section")
+        os.environ[EARLY_ENV] = "2"
+        _y15 = early_env_refusal("--run-section")
+    finally:
+        os.environ.pop(EARLY_ENV, None)
+        if _old_e15 is not None:
+            os.environ[EARLY_ENV] = _old_e15
+    check("r15b_g11_env_refusal", _n15 is None and _y15 and "AMBER" in _y15 and "HARD STOP" not in _y15)
+    _env15 = dict(env, **{EARLY_ENV: "2"})
+    _r15a = subprocess.run([sys.executable, os.path.join(here, "bootstrap.py"), "--run-section", "S4-7.1", "--exam", "EX",
+                            "--paper", "1"], cwd=tempfile.gettempdir(), env=_env15, capture_output=True, text=True)
+    _r15b = subprocess.run([sys.executable, os.path.join(here, "bootstrap.py"), "--early-draft-save", "2", "--q", "3",
+                            "--draft-file", "/nonexistent", "--exam", "EX", "--paper", "1"], cwd=tempfile.gettempdir(), env=env,
+                           capture_output=True, text=True)
+    _r15c = subprocess.run([sys.executable, os.path.join(here, "bootstrap.py"), "--checkpoint", "make", "--exam", "EX",
+                            "--paper", "1"], cwd=tempfile.gettempdir(), env=_env15, capture_output=True, text=True)
+    check("r15b_g11_cli_refusals_never_a_stop", _r15a.returncode == 3 and "refused in EARLY-WRITE mode" in _r15a.stdout
+          and _r15b.returncode == 3 and "refused" in _r15b.stdout and _r15c.returncode == 3
+          and "HARD STOP" not in _r15a.stdout + _r15b.stdout + _r15c.stdout)
+    check("r15b_g11_prompt_and_standby_text", "EARLY-WRITE b2" in EARLY_WRITE_PROMPT.format(k=2, b=1, env=EARLY_ENV, exam="E",
+                                                                                         paper=1)
+          and "EARLY-WRITE b<K>" in WORKER_STANDBY and "EARLY DRAFTS ON DISK:" in WORKER_STANDBY)
+    _wt15 = [{"event": "run_start"}, {"event": "worker_start"},
+             {"event": "worker_turn", "reason": "SETUP", "agents": [["worker", 344937]]},
+             {"event": "jobs_start", "agents": [["worker", 360000]]},
+             {"event": "worker_turn", "reason": "GRADE_REQUEST", "agents": [["worker", 360000]]},
+             {"event": "worker_turn", "reason": "BATCH_DELIVERED"},
+             {"event": "worker_turn", "reason": "STANDBY READY", "agents": [["standby", 297758]]}]
+    _tl_on = tokens_logged({"r15_flags": _fl15, "bv": {"jobs": [{"dir": "/x/reviewer_1"}]}}, _wt15)
+    _tl_off = tokens_logged({"bv": {"jobs": [{"dir": "/x/reviewer_1"}]}}, _wt15)
+    check("r15b_g15_worker_turns_counted", _tl_on and "worker turns 2 of 3" in _tl_on[0] and "INCOMPLETE" in _tl_on[0]
+          and _tl_off and "worker turns 1 of 1" in _tl_off[0])
+    _wr15 = worker_turn_report(_wt15)
+    check("r15b_g15_growth_report", _wr15 and "GRADE_REQUEST 1 turn(s), median +15,063" in _wr15[0]
+          and worker_turn_report([]) == [] and worker_turn_report(None) == [])
+    _old_h15 = os.environ.get("FW_HOME")
+    _td15 = tempfile.mkdtemp(prefix="r15b_tl_")
+    try:
+        os.environ["FW_HOME"] = _td15
+
+        class _A15:
+            batch = None; tokens = None; agent = None; reason = "SETUP"; agent_tokens = "worker=1000"; jobs = None
+        for _i15 in range(3):
+            _A15.timing_log = "worker_turn"
+            timing_log(_A15)
+        _ev15 = (_load_json(_timing_path()) or {}).get("events") or []
+        check("r15b_g15_timing_log_locked_writes", len(_ev15) == 3 and all(e.get("event") == "worker_turn" for e in _ev15)
+              and os.path.exists(_timing_path() + ".lock"))
+    finally:
+        if _old_h15 is None:
+            os.environ.pop("FW_HOME", None)
+        else:
+            os.environ["FW_HOME"] = _old_h15
+        shutil.rmtree(_td15, ignore_errors=True)
     print(f"SELF-TEST: {passed}/{passed + len(fails)} PASS")
     if fails:
         print("FAILED: " + "; ".join(fails))

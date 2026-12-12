@@ -9,10 +9,10 @@
     },
     "Framework_DeliveryFooter.md": {
       "end_sentinel": "```",
-      "lines": 1467,
-      "sha256": "fa2cd8b82cf05439b3868676b719757caab43c23555f7a9b67f155080a7eb4f1",
-      "size_bytes": 93285,
-      "version_header": "# Framework_DeliveryFooter v1.60.0 — Universal Delivery Footer (F1/F2) Contract"
+      "lines": 1455,
+      "sha256": "af06884e05539da28655ad2ffe3173a99677d0fce8b86f45d036c1972016d005",
+      "size_bytes": 92706,
+      "version_header": "# Framework_DeliveryFooter v1.62.0 — Universal Delivery Footer (F1/F2) Contract"
     },
     "Framework_MockDeliver.md": {
       "end_sentinel": "# END OF Framework_MockDeliver v1.29.0",
@@ -37,10 +37,10 @@
     },
     "Framework_MockTestCreate.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
-      "lines": 15904,
-      "sha256": "c2b28efbb293c44f1fc681ea3f6cf3792aa5cee8c16df926f37f781f2b5376f0",
-      "size_bytes": 1126247,
-      "version_header": "# Framework_MockTestCreate v8.25"
+      "lines": 15906,
+      "sha256": "19e42d949d5d1bc5293ffe09decd40b93e390582662340a6da7798126ef5e8b6",
+      "size_bytes": 1127170,
+      "version_header": "# Framework_MockTestCreate v8.26"
     },
     "Framework_MockTestExplain.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
@@ -50,11 +50,11 @@
       "version_header": "# Framework_MockTestExplain v1.57.1"
     },
     "Framework_MockTestOrchestrate.md": {
-      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.24.0",
-      "lines": 667,
-      "sha256": "86ee919f4179fdfd6c05da3c2c357b3c2adcb1775e9568eac837c07651877045",
-      "size_bytes": 58630,
-      "version_header": "# Framework_MockTestOrchestrate v1.24.0"
+      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.25.0",
+      "lines": 680,
+      "sha256": "1f97fda9e707e9b5899d70e2739ab1f5c62a04fbd54b19a9c556bf8fab5d345b",
+      "size_bytes": 60105,
+      "version_header": "# Framework_MockTestOrchestrate v1.25.0"
     },
     "Framework_NotesAudit.md": {
       "end_sentinel": "# END OF Framework_NotesAudit v3.9.0",
@@ -178,8 +178,8 @@
     "LAW_REGISTRY.json": {
       "end_sentinel": "}",
       "lines": 1533,
-      "sha256": "e27018994e8307c88110c1f9cb1e2a00a73eb283cc97498b842edb77a8d3e407",
-      "size_bytes": 143359,
+      "sha256": "fced6797cf4b9ab44efc3864c79542c17a09e18657e5776be0303824c1375ade",
+      "size_bytes": 144860,
       "version_header": "{"
     },
     "RULE_LEDGER.json": {
@@ -247,9 +247,9 @@
     },
     "blueprint_core.py": {
       "end_sentinel": "    print(\"blueprint_core.py — shared allocation core. Run with --self-test.\")",
-      "lines": 40550,
-      "sha256": "1db0510a7948d445b77e3ceb10546524a18983ac6fb882af367430d43ff851c3",
-      "size_bytes": 2517275,
+      "lines": 41252,
+      "sha256": "41a5069366b9f9babf744f84a027fe67bc9c7a639caed5c9b1f4abff9178eaac",
+      "size_bytes": 2565809,
       "version_header": "\"\"\""
     },
     "build_spec_manifest.py": {
@@ -317,9 +317,9 @@
     },
     "final_assembly.py": {
       "end_sentinel": "    print(\"final_assembly.py — Step 7 Final Assembly engine. Run with --self-test.\")",
-      "lines": 8716,
-      "sha256": "fd3d0ea1b49b7f8c3e2360ac4a123495b33fad7db0b022a4b2f710e642c2ac78",
-      "size_bytes": 603369,
+      "lines": 9187,
+      "sha256": "e0dc7484f77234c3fa3e74678a8a88ef4170bd91ce56e0e857853b8609a6679c",
+      "size_bytes": 634014,
       "version_header": "\"\"\""
     },
     "frequency_xlsx.py": {

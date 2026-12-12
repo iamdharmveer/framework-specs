@@ -480,6 +480,13 @@ Current-version entry remains in Framework_Blueprint.md.
 
 ## Framework_DeliveryFooter.md
 
+Entry v1.60.0 moved at framework release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3; v1.62.0 supersedes).
+
+```
+# v1.60.0 — 2026-12-02 — release 2026.12.11 R0.5c: §LADDER-BC R5b line from the key record; B-2 line listed. Entry
+#   v1.59.0 moved to SPEC_HISTORY.md.
+```
+
 Entry v1.59.0 moved at framework release 2026.12.11 R0.5c (GAP-2026-12-02-R05B-BENCH rev 1; v1.60.0 supersedes).
 
 ```
@@ -2378,6 +2385,15 @@ History moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN
 #              render-consistency + verify_presentation_match; G-FORMATDUP selects
 #              by class (missing-key now caught); RULE C requires distinct visible
 #              stem_format. No new gate/rule — pure closure.
+```
+
+Entry v8.25 moved at framework release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3; v8.26 supersedes).
+
+```
+# v8.25 — 2026-12-11 — release 2026.12.21 (GAP-2026-12-11-RPAR-HASH-IMAGES, LAW-HASH-1): STEP A3 re-hashes a repaired
+#   block by audit_canonical's one pipeline (pictures included) and checks it (BIND-VERIFY); a record bound by
+#   releases 2026.12.04-2026.12.20 to a hash without its pictures heals once (HASH-HEAL) at STEP A3 and at S13-1.2,
+#   which prints each question's evidence when a mismatch remains. Entry v8.24 moved to SPEC_HISTORY.md.
 ```
 
 Entry v8.24 moved at framework release 2026.12.21 (GAP-2026-12-11-RPAR-HASH-IMAGES; v8.25 supersedes).
@@ -8501,6 +8517,69 @@ TRANSITION_DECLARATION_FIELDS = (
                     )
 ```
 
+## Framework_DeliveryFooter.md — texts moved off the read path at v1.62.0 (release 2026.12.22 R1.5b, SPEC-READ-GROWTH)
+
+```
+> NOTE (v1.5): The "VISUAL IDENTITY" blocks in this section describe the RETIRED
+> widget rendering and are kept only for historical context. The AUTHORITATIVE
+> rendering is now §4 (pure Markdown, green/amber emoji color themes, zero external
+> tools). Read §1 for WHEN-TO-SHOW and CRITICAL RULES; ignore its widget CSS/icon
+> lines and follow §4 for how the footer actually looks.
+```
+
+```
+VISUAL IDENTITY (superseded by §4 — see note above):
+  - Theme        : AMBER (🟨 band, ⏳ header icon)
+  - Header text  : "Step [N] · [StepName] — In progress"
+  - Bottom strip : "Type continue to generate batch [X+1]. Step not yet complete."
+```
+
+```
+VISUAL IDENTITY (superseded by §4 — see note above):
+  - Theme        : GREEN (🟩 band, ✅ header icon)
+  - Header text  : "Step [N] · [StepName] — Complete"
+  - Bottom strip : "Execute next step: Step [N+1]: [StepName] in a new chat. Thank you!"
+```
+
+## Framework_MockTestCreate.md — texts moved off the read path at v8.26 (release 2026.12.22 R1.5b, SPEC-READ-GROWTH)
+
+```
+#   In THIS spec (Step 7): the script's --self-test is a FIXTURE-BASED working-auditor
+#     check (v2.6). It must print "SELF-TEST: N/N PASS" with N >= AUTH_GATE_FLOOR (35) AND
+#     be fixture-based (builds docx fixtures; asserts each gate CATCHES a planted defect and
+#     PASSES a clean one). The canonical auditor (audit_canonical.py) self-tests well above
+#     the floor. Request a corrected script if it prints N/M with N≠M, N < 35, is a
+#     CONSTANT-PRINT stub (no fixtures), exits non-zero, or errors.
+#     PURPOSE: Self-check before Q1 to verify the script works.
+```
+
+```
+# SOURCE OF AUDIT SCRIPT (v5.11):
+#   Step 6 (MockBlueprint) v1.20+ auto-generates [ExamCode]_mock_test_audit.py
+#   as one of its output files (see Framework_Blueprint.md §13-7A).
+#   The script is uploaded to [ExamCode] project Files alongside blueprint.json,
+#   registry.json, and other Step 6 outputs.
+#   If missing at Step 7 start: verify Step 6 outputs were uploaded to project.
+#   The generated script IS the full canonical auditor (no separate "upgrade" step —
+#   see audit_canonical.py + Step 6 §13-7A).
+```
+
+```
+#   Entries for superseded versions were moved there VERBATIM at framework
+#   release 2026.08.15.14 (GAP-2026-08-16-STEP5-SESSION-EXHAUSTION, EC-P42):
+#   an EXECUTING session paid for the whole EDITORIAL record before it could do
+#   any work. SPEC_HISTORY.md is tracked in MANIFEST.json and verified by
+#   bootstrap.py exactly as this file is, and is routed to NO trigger. Nothing
+#   was deleted. The entry for the CURRENT version stays above, because
+#   Z-VERSION requires the highest changelog entry to equal the header.
+```
+
+```
+# STEP 6 IS THE KEY FAILURE POINT FROM M1.
+# Claude generated all 100Q in one response without stopping at Step 6.
+# This is now a NAMED MANDATE with equal force to MANDATE 0.
+```
+
 ## Framework_MockTestOrchestrate.md
 
 O0-1 rationale moved at framework release 2026.12.16 R1.3.1 (GAP-2026-12-07-R1.3.1-PLAN rev 2 §9.4; SPEC-READ-GROWTH — a "why" paragraph the orchestrator reads on every run; its two rules stay in O0-1 as one line). Verbatim:
@@ -8519,6 +8598,14 @@ text. Two controls follow: (1) READ-RETENTION — every read is proved
 present at fixed points (O3-3); (2) WORKER MODE — the paper is written by worker sub-agents whose size
 the orchestrator sees and replaces before compaction; the user's chat stays small for any paper size
 and the run finishes in the chat where it started (owner requirement R-ONE, OD-2026-11-06).
+```
+
+Entry v1.24.0 moved at framework release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3; v1.25.0 supersedes).
+
+```
+# v1.24.0 — 2026-12-10 — release 2026.12.20 R1.5a (GAP-2026-12-10 R1.5 rev 2, stage R1.5a): REVIEWERS-FIRST — when a request needs more than
+#   one wave, reviewer folders fill the waves before any _adj folder (G-02). v1.23.0 skipped (withdrawn release
+#   2026.12.19). Entry v1.22.0 moved to SPEC_HISTORY.md.
 ```
 
 Entry v1.22.0 moved at framework release 2026.12.20 R1.5a (GAP-2026-12-10 R1.5 rev 2, stage R1.5a; v1.24.0 supersedes).

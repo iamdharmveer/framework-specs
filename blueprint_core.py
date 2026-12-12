@@ -42,6 +42,12 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.25 (2026-12-11) — release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3). NEW switches frozen per paper
+      (r15_flags_now / r15_on; no record = every switch OFF = release 2026.12.21): G-15 r15_gate_short, r15_hard_missed,
+      r15_inside_band / r15_uncensored_p, r15_short_line; G-14 r15_jobpack_cap; G-12 bc_apply r15 + parallel adjudication
+      (R1.4 G-02 code reused alone: _bc_parallel_pending, bc_parallel_*, _bc_hold, r15_adj_force); G-13 / G-19
+      _r15_before_climb, r15_revert_candidates, r15_pick_key, r15_repair_ok, R15_REPAIR_BRIEF; versions record
+      r15_gate_clean. No new HARD STOP; every new path bounded (one repair per slot; SETTLE-OR-REVERT ends the slot).
     v2.24 (2026-12-08) — release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2). T-3 (owner OD-10): C_RANK_TEXT_TABLE
       switched ON — a reviewer packet carries each ranking text once (rank_texts) and rank_items name it by ref; lossless
       (r3_rank_text_resolve), labels / shuffle / map / grading untouched. No other change.
@@ -11167,6 +11173,255 @@ def _r1_self_test(check):
               and _t2['entry']['bv']['key'].get('r5b') is True)
 
 
+def _r15b_self_test(check):
+    """Release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3) — G-15 gate SHORT / hard_missed / uncensored paper
+    rule; G-14 JOB-PACK; G-12 adjudication beside the rewrite; G-13 SETTLE-OR-REVERT; G-19 REPAIR; every switch off =
+    release 2026.12.21; and a differential fuzz of bc_apply (switches on vs off): every life ends, at most one repair per
+    slot, nothing delivered with a pending verdict, the R1.5b path delivers only clean versions, and every first
+    divergence is an R1.5b step."""
+    import copy, random
+    L3, C3 = ['Easy', 'Medium', 'Hard'], [0.4, 0.75]
+
+    F = {k: True for k in R15_SWITCHES}
+    def PL(kind):
+        if kind == 'H':
+            return {'valid': True, 'rule': 'far', 'below_wins': 2, 'below_n': 2, 'median_wins': 1, 'median_n': 2,
+                    'upper_wins': 0, 'upper_n': 0, 'p_new': 0.85, 'bracket': [0.78, 0.9], 'cuts': C3, 'above_below': True}
+        if kind == 'E':
+            return {'valid': True, 'rule': 'far', 'below_wins': 0, 'below_n': 2, 'median_wins': 0, 'median_n': 2,
+                    'upper_wins': 0, 'upper_n': 0, 'p_new': 0.2, 'bracket': [0.1, 0.3], 'cuts': C3}
+        return {'valid': True, 'rule': 'far', 'below_wins': 0, 'below_n': 2, 'median_wins': 0, 'median_n': 2,
+                'upper_wins': 0, 'upper_n': 0, 'p_new': 0.57, 'bracket': [0.45, 0.7], 'cuts': C3}
+    _asm = [{'about': 'conditions', 'text': 'NaOEt at reflux is read as E2', 'changes_answer': True}]
+    def RR(kind='M', asm=True, ans=(2, 2, 2), defect=None):
+        out = {}
+        for k in (1, 2, 3):
+            call = {'H': 'Hard', 'E': 'Easy'}.get(kind, 'Medium')
+            out[f'grader_{k}'] = {'result': {'band': call, 'band_call': call, 'placement': PL(kind), 'decisions': 3,
+                                             'rationale': 'ok', 'class': 'c', 'computation_generic': False,
+                                             'concept': 'c'}, 'sha256': f'g{k}', 'context': 'fresh'}
+            out[f'solver_{k}'] = {'result': {'answer': ans[k - 1], 'confidence': 'high', 'single_answer': 'yes',
+                                             'assumptions': list(_asm) if asm else [],
+                                             'defects': ([{'code': defect, 'severity': 'blocking', 'where': 'stem',
+                                                           'evidence': 'x'}] if defect and k < 3 else [])},
+                                  'sha256': f's{k}', 'context': 'fresh'}
+        return out
+    def _it(txt='v0', **kw):
+        return dict({'q': '5', 'stem_text': f'The major product P is {txt}', 'option_texts': ['a', 'b', 'c', 'd'],
+                     'qtype': 'mcq', 'answer': 2, 'difficulty_mode': 'ladder'}, **kw)
+    def step(e, res=None, flags=F, left=8, **kw):
+        return bc_apply(e, 'Hard', L3, {}, 2, 'mcq', results=res, rounds_left=left, r15=flags, **kw)
+    def first(res, item=None, flags=F, left=8, **kw):
+        r0 = step(dict(item or _it()), None, flags, left)
+        return step(r0['entry'], res, flags, left, **kw)
+    def newtext(r, txt):
+        return dict(r['entry'], stem_text=f'The major product P is {txt}')
+
+    # ── G-15 ──
+    check('g15_flags_frozen_shape', set(r15_flags_now()) == set(R15_SWITCHES) and all(r15_flags_now().values()))
+    check('g15_no_record_is_off', not r15_on(None, 'C_GATE_SHORT') and not r15_on({}, 'C_GATE_SHORT')
+          and not r15_on({'C_GATE_SHORT': 'yes'}, 'C_GATE_SHORT') and r15_on({'C_GATE_SHORT': True}, 'C_GATE_SHORT'))
+    _cr_bad = {'ok': False, 'rows': [{'bands': ['Hard'], 'need': 16, 'have': 1, 'ok': False},
+                                     {'bands': ['Hard', 'Medium'], 'need': 20, 'have': 11, 'ok': False}]}
+    _g = r15_gate_short({'status': 'PASS', 'counts_final': {}}, _cr_bad, {'ok': True, 'rows': []})
+    check('g15_short_when_pass_and_rule_fails', _g['status'] == 'PASS' and _g['status_r15'] == 'SHORT'
+          and _g['short_rules'] == ['count rule'])
+    check('g15_rework_never_short', r15_gate_short({'status': 'REWORK'}, _cr_bad, None)['status_r15'] == 'REWORK')
+    check('g15_pass_when_rules_pass', r15_gate_short({'status': 'PASS'}, {'ok': True}, {'ok': True})['status_r15'] == 'PASS'
+          and r15_gate_short({'status': 'PASS'}, None, None)['short_rules'] == [])
+    check('g15_hard_missed_counts_top_band_lower', r15_hard_missed({'1': 'Hard', '2': 'Hard', '3': 'Medium', '4': 'Hard'},
+          {'1': {'difficulty': 'Medium'}, '2': {'difficulty': 'Hard'}, '3': {'difficulty': 'Easy'}, '4': {}}, L3) == 1
+          and r15_hard_missed(None, None, L3) == 0)
+    check('g15_inside_band_vs_censored', r15_inside_band(PL('M')) and r15_inside_band(PL('H'))
+          and not r15_inside_band(dict(PL('M'), bracket=[0.05, 0.74])) and not r15_inside_band(dict(PL('M'), valid=False))
+          and not r15_inside_band({'valid': True, 'p_new': 0.4}))
+    check('g15_uncensored_median', r15_uncensored_p({'a': {'placement': PL('M')}, 'b': {'placement': dict(PL('M'),
+          bracket=[0.05, 0.74], p_new=0.395)}, 'c': {'placement': PL('H')}}) == round((0.57 + 0.85) / 2, 4)
+          and r15_uncensored_p({'a': {'placement': dict(PL('M'), bracket=[0.05, 0.74])}}) is None
+          and r15_uncensored_p(None) is None)
+    check('g15_short_line', r15_short_line(_cr_bad, {'rows': [{'band': 'Medium', 'median_new': 0.4, 'median_real': 0.57,
+          'ok': False}]}) == 'DIFFICULTY SHORT (AMBER): Hard 1/16, Hard+Medium 11/20; Medium median 0.4 vs past 0.57')
+    # ── G-14 ──
+    def _nd(n): return {str(q): ['grader_1', 'solver_1', 'grader_2', 'solver_2', 'grader_3', 'solver_3'] for q in range(1, n + 1)}
+    check('g14_one_job_up_to_ten', r15_jobpack_cap(_nd(10), 10) == 1 and r15_jobpack_cap(_nd(1), 10) == 1
+          and r15_jobpack_cap({}, 10) == 1 and r15_jobpack_cap(_nd(11), 10) == 2 and r15_jobpack_cap(_nd(20), 10) == 2
+          and r15_jobpack_cap(_nd(21), 10) == 3 and r15_jobpack_cap(_nd(10), None) == 1)
+    check('g14_cap_ignores_adjudicators', r15_jobpack_cap(dict(_nd(4), **{'9': ['adjudicator']}), 10) == 1)
+    _jb = bv_reviewer_jobs(_nd(10), {str(q): {'q': str(q), 'figure_dicts': [{'file': 'x'}]} for q in range(1, 11)}, {}, L3,
+                           qs_per_job=5, max_jobs_per_reviewer=r15_jobpack_cap(_nd(10), 10))
+    check('g14_ten_figure_questions_one_job_each', len(_jb) == 3 and all(len(j['qs']) == 10 for j in _jb))
+
+    # ── G-12 ──
+    _sha0 = step(dict(_it()), None)['entry']['bv']['content_sha']
+    _p = first(RR('M'))
+    _v = _p['entry']['bv']['versions'][-1]
+    check('g12_certain_rewrite_asked_now', _p['action'] == 'rewrite' and _p.get('adj_parallel') is True
+          and _v.get('adj_pending_parallel') is True and 'adj_deferred' not in _v and bc_parallel_pending_shas(_p['entry']['bv']) == [_sha0])
+    _p_off = first(RR('M'), flags=None)
+    _p_off2 = first(RR('M'), flags=dict(F, C_ADJ_WITH_REWRITE=False))
+    check('g12_switch_off_is_today', _p_off['action'] == 'adjudicate' and 'adj_parallel' not in _p_off
+          and _p_off2['action'] == 'adjudicate')
+    check('g12_no_rewrite_adjudicated_now', first(RR('H'))['action'] == 'adjudicate')
+    check('g12_stimulus_member_adjudicated_first', first(RR('M'), item=_it(stimulus_group_id='g1'))['action'] == 'adjudicate')
+    check('g12_disagreement_adjudicated_first', first(RR('M', ans=(2, 3, 2)))['action'] == 'adjudicate')
+    _bA = copy.deepcopy(_p['entry']['bv'])
+    check('g12_verdict_confirmed', bc_parallel_verdict(_bA, _sha0, {'verdict': 'author_correct', 'single_answer': 'yes'}) == 'confirmed'
+          and _bA['versions'][-1]['certified_by'] == 'adjudicated' and not bc_parallel_pending_shas(_bA)
+          and bc_parallel_verdict(_bA, _sha0, {'verdict': 'author_correct'}) == 'none')
+    _bD = copy.deepcopy(_p['entry']['bv'])
+    check('g12_verdict_defect', bc_parallel_verdict(_bD, _sha0, {'verdict': 'question_defective', 'reason': 'two readings',
+          'missing_condition': 'state the solvent'}) == 'defect' and _bD['versions'][-1]['confirmed'] is False
+          and _bD['rung_free_next'] == 'adj_parallel' and _bD.get('r15_adj_force') is True)
+    _bN = copy.deepcopy(_p['entry']['bv'])
+    check('g12_no_result_then_giveup', bc_parallel_verdict(_bN, _sha0, None) == 'no_result' and bc_parallel_pending_shas(_bN) == [_sha0]
+          and bc_parallel_verdict(_bN, _sha0, {}) == 'no_result' and not bc_parallel_pending_shas(_bN)
+          and _bN['versions'][-1]['confirmed'] is False)
+    # after a defect verdict the next text's agreed key (no assumption) is adjudicated
+    _e2 = dict(newtext(_p, 'v1'), bv=_bD)
+    _r2 = first(RR('H', asm=False), item=_e2)
+    _e2n = dict(newtext(_p, 'v1'), bv=copy.deepcopy(_bA))
+    _r2n = first(RR('H', asm=False), item=_e2n)
+    check('g12_defect_forces_next_key_adjudicated', _r2['action'] == 'adjudicate' and 'R1.5b G-12' in str(_r2.get('why'))
+          and _r2n['action'] in ('settled', 'disclosed'))
+    _bH = copy.deepcopy(_p['entry']['bv'])
+    _hold = _bc_terminal(dict(_p['entry']), _bH, 'other-sha', 2, 'mcq', None, BC_TERMINAL, L3, {}, 'Hard', 'x', [])
+    check('g12_r5b_waits_for_pending_verdict', _hold['action'] == 'hold' and _bH['state'] == 'hold')
+
+    # ── G-13 / G-19 ── v0 clean Medium (rung 0) -> FIX v1 at rung 1
+    _r0 = first(RR('M', asm=False))
+    check('g13_setup_v0_fix', _r0['action'] == 'rewrite' and _r0['entry']['bv']['rung'] == 1
+          and _r0['entry']['bv']['versions'][-1].get('r15_gate_clean') is True)
+    _v0sha = _r0['entry']['bv']['versions'][-1]['content_sha']
+    # v1 broken (blocking quorum), measured Medium (not above v0): no repair, revert to v0
+    _r1 = first(RR('M', asm=False, defect='D-DATA-INCONSISTENT'), item=newtext(_r0, 'v1'))
+    check('g13_revert_to_clean_rung0', _r1['action'] == 'restore' and _r1['restore']['content_sha'] == _v0sha
+          and _r1['entry']['bv']['restore']['restore_kind'] == 'revert' and not _r1['entry']['bv'].get('r15_repair_used'))
+    _r1off = first(RR('M', asm=False, defect='D-DATA-INCONSISTENT'), item=newtext(_r0, 'v1'), flags=None)
+    check('g13_switch_off_climbs_to_replace', _r1off['action'] == 'rewrite' and _r1off['entry']['bv']['rung'] == 2)
+    # the reverted version is put back and settles with its own key (no new review)
+    _rb = step(dict(_r1['entry'], stem_text='The major product P is v0'), None)
+    check('g13_reverted_version_settles', _rb['action'] in ('settled', 'disclosed')
+          and _rb['entry']['bv']['key'].get('best_version') is True and _rb['entry']['bv']['key'].get('certified_by') == 'unanimous')
+    # v1 broken but measured HARD (above v0): one rung-free REPAIR
+    _rh = first(RR('H', asm=False, defect='D-SECOND-ANSWER'), item=newtext(_r0, 'v1'))
+    _cb = _rh['entry']['bv'].get('climb_brief') or {}
+    check('g19_repair_once_rung_free', _rh['action'] == 'rewrite' and _rh['entry']['bv']['rung'] == 1 and _cb.get('repair') is True
+          and _cb.get('constraints') == R15_REPAIR_BRIEF and _rh['entry']['bv'].get('r15_repair_used'))
+    _rhoff = first(RR('H', asm=False, defect='D-SECOND-ANSWER'), item=newtext(_r0, 'v1'), flags=dict(F, C_SETTLE_REPAIR=False))
+    check('g19_switch_off_reverts', _rhoff['action'] == 'restore' and _rhoff['restore']['content_sha'] == _v0sha)
+    # the repair is broken again: no second repair, revert to v0
+    _rr2 = first(RR('H', asm=False, defect='D-SECOND-ANSWER'), item=newtext(_rh, 'v2'))
+    check('g19_no_second_repair_then_revert', _rr2['action'] == 'restore' and _rr2['restore']['content_sha'] == _v0sha)
+    # the repair is clean and Hard: settles on the repair
+    _rr3 = first(RR('H', asm=False), item=newtext(_rh, 'v2'))
+    check('g19_clean_repair_settles_hard', _rr3['action'] in ('settled', 'disclosed') and _rr3['band'] == 'Hard')
+    # a gate-failed v0 is never a candidate; no clean version -> today's climb (repair first when it fits)
+    _g0 = first(RR('M', asm=False), findings=['GATE: G-TEST still failing'])
+    _g1 = first(RR('M', asm=False, defect='D-DATA-INCONSISTENT'), item=newtext(_g0, 'v1'), flags=dict(F, C_SETTLE_REPAIR=False))
+    check('g13_gate_failed_version_not_candidate', _g0['entry']['bv']['versions'][-1].get('r15_gate_clean') is False
+          and _g1['action'] == 'rewrite' and _g1['entry']['bv']['rung'] == 2)
+    # stimulus member keeps today's ladder
+    _s0 = first(RR('M', asm=False), item=_it(stimulus_group_id='g1'))
+    _s1 = first(RR('M', asm=False, defect='D-DATA-INCONSISTENT'), item=dict(newtext(_s0, 'v1')))
+    check('g13_stimulus_member_today', _s1['action'] == 'rewrite' and _s1['entry']['bv']['rung'] == 2)
+    # the current text settles when it is the best clean version (its open findings computed only: disclosed)
+    def RRg(kind):
+        r = RR(kind, asm=False)
+        for k in (1, 2, 3):
+            r[f'solver_{k}']['result'].update({'settled_by_one_fact': True, 'eliminated_at_sight': [1, 3, 4], 'approx_answer': 2})
+        return r
+    _e0 = first(RR('M', asm=False))
+    _e1 = first(RRg('H'), item=newtext(_e0, 'v1'))
+    _e1off = first(RRg('H'), item=newtext(_e0, 'v1'), flags=None)
+    check('g13_current_text_settles', _e1['action'] in ('settled', 'disclosed')
+          and (_e1['entry']['bv'].get('r15_settled') or {}).get('kind') == 'settle' and _e1['band'] == 'Hard'
+          and _e1['entry']['bv'].get('finding_open') and _e1off['action'] == 'rewrite' and _e1off['entry']['bv']['rung'] == 2)
+
+    DEF = [None, None, None, 'D-DATA-INCONSISTENT', 'D-SECOND-ANSWER', 'D-AMBIGUOUS', 'D-FIG-CONTRADICTS-ASK']
+    VER = ['author_correct', 'author_correct', 'question_defective', 'solver_correct']
+
+    def rand_results(rng):
+        kind = rng.choice('MMHHE')
+        ans = rng.choice([(2, 2, 2), (2, 2, 2), (2, 2, 2), (2, 3, 2), (3, 3, 3)])
+        return RR(kind, asm=rng.random() < 0.5, ans=ans, defect=rng.choice(DEF))
+
+    def rand_adj(rng):
+        v = rng.choice(VER)
+        r = {'verdict': v, 'single_answer': 'yes' if v == 'author_correct' else 'no', 'confidence': 'high',
+             'reason': 'r', 'missing_condition': 'state X' if v == 'question_defective' else '', 'claims': []}
+        if v == 'solver_correct':
+            r['correct_answer'] = 3
+        return r
+
+    def life(seed, flags, max_steps=80):
+        trace, e, left, i = [], dict(_it(stimulus_group_id='g1') if seed % 17 == 0 else _it()), 8, 0
+        repairs, res = 0, None
+        for n in range(max_steps):
+            rng = random.Random(f'{seed}:{n}')
+            r = bc_apply(e, 'Hard', L3, {}, 2, 'mcq', results=res, rounds_left=left, r15=flags)
+            a = r['action']
+            b = r['entry'].get('bv') or {}
+            mark = bool(r.get('adj_parallel')) or a == 'hold' or 'R1.5b' in str(r.get('why')) or bool(b.get('r15_settled'))
+            trace.append((a, mark))
+            if isinstance(b.get('climb_brief'), dict) and b['climb_brief'].get('repair') and a == 'rewrite':
+                repairs += 1
+            res = None
+            # the shell: pending parallel adjudications return in the next round (or no round left: given up)
+            for s in bc_parallel_pending_shas(b):
+                if left < 1:
+                    bc_parallel_giveup(b, s, 'no round left')
+                elif a in ('grade', 'adjudicate', 'hold', 'recount') or rng.random() < 0.7:
+                    bc_parallel_verdict(b, s, rand_adj(rng) if rng.random() < 0.9 else None)
+            if a in ('settled', 'disclosed', 'stop', 'no_model'):
+                return {'end': a, 'steps': n + 1, 'trace': trace, 'repairs': repairs, 'entry': r['entry']}
+            if a in ('grade', 'recount'):
+                res = rand_results(rng); left -= 1
+                e = r['entry']
+            elif a == 'adjudicate':
+                res = {'adjudicator': {'result': rand_adj(rng), 'sha256': 'a', 'context': 'fresh'}}; left -= 1
+                e = r['entry']
+            elif a == 'rewrite':
+                i += 1; e = dict(r['entry'], stem_text=f'The major product P is v{seed}-{i}')
+            elif a == 'restore':
+                ent = (r.get('restore') or {}).get('entry') or {}
+                e = dict(r['entry'], **{k: v for k, v in ent.items() if k != 'bv'})
+            elif a == 'permute':
+                sw = r.get('swap') or []
+                o = list(r['entry'].get('option_texts') or [])
+                if len(sw) == 2:
+                    x, y = int(sw[0]) - 1, int(sw[1]) - 1
+                    o[x], o[y] = o[y], o[x]
+                e = dict(r['entry'], option_texts=o)
+            elif a == 'hold':
+                e = r['entry']
+            else:
+                return {'end': 'UNKNOWN:' + a, 'steps': n + 1, 'trace': trace, 'repairs': repairs, 'entry': r['entry']}
+        return {'end': 'NO-END', 'steps': max_steps, 'trace': trace, 'repairs': repairs, 'entry': e}
+
+
+    _bad, _div = [], []
+    for _s in range(400):
+        _on, _off = life(_s, F), life(_s, None)
+        if _on['end'] not in ('settled', 'disclosed', 'stop', 'no_model') \
+                or _off['end'] not in ('settled', 'disclosed', 'stop', 'no_model'):
+            _bad.append(('no end', _s))
+        if _on['repairs'] > 1:
+            _bad.append(('repairs', _s))
+        _b = _on['entry'].get('bv') or {}
+        _cur = next((v for v in _b.get('versions') or [] if isinstance(v, dict)
+                     and v.get('content_sha') == _b.get('content_sha')), None)
+        if _cur is not None and _cur.get('adj_pending_parallel'):
+            _bad.append(('pending delivered', _s))
+        if _b.get('r15_settled') and (_cur is None or not bc_version_clean(_cur)):
+            _bad.append(('unclean delivered', _s))
+        for (_a1, _m1), (_a0, _m0) in zip(_on['trace'], _off['trace']):
+            if _m1:
+                break
+            if _a1 != _a0:
+                _div.append(_s)
+                break
+    check('r15b_fuzz_400_lives_invariants', not _bad and not _div)
+
 def _r131_self_test(check):
     """Release 2026.12.16 R1.3.1 (GAP-2026-12-07-R1.3.1-PLAN rev 2) — B5: the stated-assumption lookup on the R1.3 bench's
     failing quotes (separators, dash forms, figure text); OD-1: K-PAT counts a 3- or 4-key cycle over 2p keys."""
@@ -17015,6 +17270,7 @@ PYQ_IMAGE_ANALYSIS:
     _r12_self_test(check)                    # release 2026.12.14 R1.2 (GAP-2026-12-05-R1.2-PLAN rev 2)
     _r13_self_test(check)                    # release 2026.12.15 R1.3 (R1.3-TOKEN-SPEED-PLAN, owner Q2-B)
     _r131_self_test(check)                   # release 2026.12.16 R1.3.1 B5 / OD-1 (GAP-2026-12-07-R1.3.1-PLAN rev 2)
+    _r15b_self_test(check)                   # release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -32191,6 +32447,22 @@ def bv_round_job_caps(parallel_jobs_max, n_adjudicators, n_reviewers=None):
     return max(1, (_qf_int(parallel_jobs_max, 6) - max(0, _qf_int(n_adjudicators, 0))) // nr)
 
 
+def r15_jobpack_cap(needs, per_job_max=10):
+    """R1.5b G-14 JOB-PACK — reviewer jobs per reviewer for one round: ONE job holding all of a reviewer's questions up to
+    per_job_max (SESSION_BUDGET review_qs_per_job_fallback, 10), else the fewest jobs of at most per_job_max questions
+    (ceil(n / per_job_max), balanced by bv_job_chunks_n; a linked group is never split). Counted in QUESTIONS — the
+    round's adjudicator jobs never change it (they fill the wave's free slots or run in the next wave). needs: {q: [roles
+    still needed]} as bv_reviewer_jobs takes it. Pure; never raises."""
+    try:
+        per = max(1, int(per_job_max or 10))
+    except (TypeError, ValueError):
+        per = 10
+    nd = needs if isinstance(needs, dict) else {}
+    most = 0
+    for k in range(1, BV_REVIEWERS + 1):
+        most = max(most, sum(1 for q in nd if any(str(r).endswith(f'_{k}') for r in (nd.get(q) or []))))
+    return max(1, -(-most // per))
+
 def bv_reviewer_jobs(needs, entries, anchors_by_q, labels, band_guide=None, qs_per_job=None, max_jobs_per_reviewer=None):
     """v2.2 — the fresh reviewer jobs of ONE round of a batch: needs {q: [roles bv_apply still needs]} -> jobs
     [{'role': 'reviewer_k', 'name', 'qs', 'packet', 'sha256', 'brief'}]; reviewer k gets every question
@@ -32654,6 +32926,302 @@ C_ADJ_DEFER_TO_DELIVERED = False  # R1.3 T1 (owner Q2-B, 2026-12-06): when True,
 #                                   key delivered unadjudicated). Turn on only after a bench measures how often
 #                                   adjudicators reject agreed keys.
 
+
+# ── R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3) — switches. FROZEN PER PAPER: Create S3-16 writes
+# batch_state['r15_flags'] = r15_flags_now() when the paper's batch_state is created, and every decision reads that frozen
+# value through r15_on(...) — never the module constant. A paper whose batch_state has no 'r15_flags' (started on release
+# 2026.12.21 or earlier) reads every R1.5b switch as OFF until it is delivered, so a deploy never changes a paper's rules
+# mid-way. Each switch False = release 2026.12.21 for new papers. No switch adds a HARD STOP or an unbounded loop.
+C_GATE_SHORT = True                 # G-15: paper gate SHORT (disclosure only), hard_missed computed, uncensored paper rule
+C_WORKER_TURN_LOG = True            # G-15 step 4: a worker_turn timing event after every worker turn (report only)
+C_JOBPACK = True                    # G-14: one reviewer job per reviewer per round up to review_qs_per_job_fallback
+C_ADJ_WITH_REWRITE = True           # G-12: an eligible agreed key is adjudicated in the wave that reviews its rewrite
+C_SETTLE_OR_REVERT = True           # G-13: no rung-2/3 climb while a clean version exists — settle on the best clean one
+C_SETTLE_REPAIR = True              # G-19: one rung-free repair of a rung-1 text above every clean version but broken
+C_EARLY_WRITE = True                # G-11: a READY standby drafts batch b+1 while batch b is reviewed (drafts file only)
+R15_SWITCHES = ('C_GATE_SHORT', 'C_WORKER_TURN_LOG', 'C_JOBPACK', 'C_ADJ_WITH_REWRITE', 'C_SETTLE_OR_REVERT',
+                'C_SETTLE_REPAIR', 'C_EARLY_WRITE')
+
+
+def r15_flags_now():
+    """The R1.5b switch values to FREEZE into a new paper's batch_state['r15_flags'] (Create S3-16). Pure."""
+    return {n: bool(globals().get(n)) for n in R15_SWITCHES}
+
+
+def r15_on(flags, name):
+    """True only when the paper's FROZEN flags (batch_state['r15_flags']) hold `name` as True. A paper without the
+    record (None / not a dict) reads every R1.5b switch as OFF. Pure; never raises."""
+    return bool(isinstance(flags, dict) and flags.get(name) is True)
+
+
+def r15_inside_band(placement, cuts=None):
+    """G-15 step 6 — True when one placement MEASURES the item: it is valid, has a numeric p_new and its bracket lies
+    inside ONE band (no cut strictly inside the bracket). A bracket across a cut only BOUNDS the level (an item ranked
+    between the far anchor near 0.05 and a cut anchor near 0.74 reads p_new ~ 0.395 whatever its real level). Pure."""
+    try:
+        pl = placement if isinstance(placement, dict) else {}
+        if not pl.get('valid') or not isinstance(pl.get('p_new'), (int, float)) or isinstance(pl.get('p_new'), bool):
+            return False
+        br = pl.get('bracket')
+        if not (isinstance(br, (list, tuple)) and len(br) == 2):
+            return False
+        lo, hi = float(min(br)), float(max(br))
+        cs = [float(c) for c in (cuts if cuts is not None else pl.get('cuts') or []) if isinstance(c, (int, float))
+              and not isinstance(c, bool)]
+        return not any(lo < c < hi for c in cs)
+    except (TypeError, ValueError):
+        return False
+
+
+def r15_uncensored_p(grader_meta):
+    """G-15 step 6 — the median p_new of a question's placements that lie inside one band (r15_inside_band), or None
+    when it has none. grader_meta: {grader: {'placement': {...}}}. Pure; never raises."""
+    try:
+        ps = sorted(float(m['placement']['p_new']) for m in (grader_meta or {}).values()
+                    if isinstance(m, dict) and r15_inside_band(m.get('placement')))
+    except (AttributeError, TypeError, ValueError):
+        return None
+    if not ps:
+        return None
+    k = len(ps)
+    return round(ps[k // 2] if k % 2 else (ps[k // 2 - 1] + ps[k // 2]) / 2.0, 4)
+
+
+def r15_gate_short(gate, count_rule=None, paper_rule=None):
+    """G-15 step 1 — the paper gate record with 'status_r15' and 'short_rules' added. status_r15 is 'SHORT' when the
+    gate's own status is 'PASS' but the count rule or the paper rule failed (ok False); otherwise the gate's status.
+    The recorded 'status' is NEVER changed (A-DIFFGATE and every exam's copy of the auditor re-count it). SHORT is
+    disclosure only: it never starts a repair, never stops a run, never blocks delivery (LAW-CERT-1). Pure."""
+    g = dict(gate) if isinstance(gate, dict) else {}
+    fails = [n for n, r in (('count rule', count_rule), ('paper rule', paper_rule))
+             if isinstance(r, dict) and r.get('ok') is False]
+    short = g.get('status') == 'PASS' and bool(fails)
+    g['status_r15'] = 'SHORT' if short else g.get('status')
+    g['short_rules'] = fails if short else []
+    return g
+
+
+def r15_hard_missed(target_plan, concept_map, labels):
+    """G-15 step 3 — slots whose ORIGINAL band is the top band and whose delivered band (concept_map[q]['difficulty'])
+    is lower; last-resort and settled slots included. A slot with no delivered band is not counted (it is reported as
+    unmeasured by the gate). Pure; never raises."""
+    try:
+        labs = _dl_labels(labels)
+        if not labs:
+            return 0
+        top = labs[-1]
+        cm = concept_map if isinstance(concept_map, dict) else {}
+        n = 0
+        for q, b in (target_plan or {}).items() if isinstance(target_plan, dict) else []:
+            if b != top:
+                continue
+            d = (cm.get(str(q)) or {}).get('difficulty') if isinstance(cm.get(str(q)), dict) else None
+            if d in labs and labs.index(d) < labs.index(top):
+                n += 1
+        return n
+    except Exception:                                   # noqa: BLE001
+        return 0
+
+
+def r15_short_line(count_rule=None, paper_rule=None):
+    """G-15 step 2 — the one footer line for a SHORT paper: 'DIFFICULTY SHORT (AMBER): Hard 1/16, Hard+Medium 11/20;
+    Medium median 0.40 vs past 0.57'. Pure; never raises."""
+    parts = []
+    try:
+        for r in ((count_rule or {}).get('rows') or [])[:2]:
+            if isinstance(r, dict) and r.get('need'):
+                parts.append(f"{'+'.join(str(b) for b in r.get('bands') or [])} {r.get('have')}/{r.get('need')}")
+        med = [f"{r.get('band')} median {r.get('median_new')} vs past {r.get('median_real')}"
+               for r in ((paper_rule or {}).get('rows') or []) if isinstance(r, dict) and r.get('ok') is False]
+    except Exception:                                   # noqa: BLE001
+        med = []
+    return 'DIFFICULTY SHORT (AMBER): ' + ', '.join(parts) + (('; ' + '; '.join(med)) if med else '')
+
+# ── R1.5b G-12 ADJ-WITH-REWRITE (R1.4 G-02 code, reused alone; switch C_ADJ_WITH_REWRITE, frozen per paper) ──────────
+# When a text's key is ELIGIBLE (bc_adj_deferrable: three solvers equal the author, all 'high', no second answer / doubt /
+# correctness code, K-PASS failing ONLY on a decisive assumption the item does not state; never a stimulus member or a
+# restored text) and its other open problems already force a rewrite whatever the verdict (a level miss, or a finding
+# named by 2+ reviewers or computed), the rewrite is asked NOW and the old version is marked 'adj_pending_parallel': the
+# next round holds the new text's reviewer jobs AND the old version's adjudicator job (final_assembly writes it from the
+# version's own record, with a snapshot of its own figures). author_correct + single answer: the old version is certified
+# 'adjudicated' (a candidate again). Any other verdict, no usable result after BC_PARALLEL_ASKS asks, no round left, or
+# the question settling first: the old version is unconfirmed — never delivered or restored. A defect verdict reaches the
+# next rewrite brief (rung-free) and every later text of the question has its key adjudicated (r15_adj_force). A choice
+# that involves a pending version (B-2, SETTLE-OR-REVERT, R5b) waits for the verdict (action 'hold'); no key is ever
+# delivered before its verdict. Every adjudication that runs today still runs, on the same text; only its wave changes.
+BC_PARALLEL_ASKS = 2               # asks of an old version's adjudicator (a no_result re-ask); then the version is unconfirmed
+
+
+def _bc_parallel_pending(bvs, sha):
+    """G-12 — True when an EARLIER text of this question still waits for its parallel adjudication. Pure."""
+    vs = bvs.get('versions') if isinstance(bvs, dict) else None
+    return any(isinstance(v, dict) and v.get('adj_pending_parallel') and v.get('content_sha') != sha
+               for v in (vs if isinstance(vs, list) else []))
+
+
+def bc_parallel_pending_shas(bvs):
+    """G-12 — [content_sha] of the versions of one question whose parallel adjudication is still to come. Pure."""
+    vs = bvs.get('versions') if isinstance(bvs, dict) else None
+    return [v.get('content_sha') for v in (vs if isinstance(vs, list) else [])
+            if isinstance(v, dict) and v.get('adj_pending_parallel')]
+
+
+def bc_parallel_verdict(bvs, version_sha, result):
+    """G-12 — apply an old version's adjudication (its result.json) to that version of the question record bvs (changed
+    in place). Returns 'none' (no such pending version), 'no_result' (unusable result), 'confirmed' or 'defect'. A defect
+    (question_defective, another key, a two-answer call, a confirmed claim) makes the version unconfirmed — never
+    delivered or restored — queues the verdict for the next rewrite brief (rung-free) and makes every later text of the
+    question adjudicated (r15_adj_force). Never raises."""
+    try:
+        v = next((x for x in ((bvs or {}).get('versions') or []) if isinstance(x, dict)
+                  and x.get('content_sha') == version_sha and x.get('adj_pending_parallel')), None)
+        if v is None:
+            return 'none'
+        a = bc_read_adjudication(result)
+        if a is None:
+            v['adj_parallel_asks'] = _qf_int(v.get('adj_parallel_asks'), 0) + 1
+            if v['adj_parallel_asks'] >= BC_PARALLEL_ASKS:
+                bc_parallel_giveup(bvs, version_sha)
+            return 'no_result'
+        v.pop('adj_pending_parallel', None)
+        v['adjudication'] = a
+        ok = (a['verdict'] == 'author_correct' and not str(a.get('single_answer') or '').lower().startswith('no')
+              and not any(isinstance(c, dict) and c.get('confirmed') for c in a.get('claims') or []))
+        if ok:
+            v['certified_by'] = 'adjudicated'
+            v['adj_parallel'] = 'confirmed'
+            return 'confirmed'
+        v.update({'confirmed': False, 'confirmed_key': None, 'support': 0, 'adj_parallel': 'defect'})
+        bvs.setdefault('parallel_notes', []).append({'content_sha': version_sha, 'verdict': a['verdict'],
+                                                      'missing_condition': a.get('missing_condition') or '',
+                                                      'reason': a.get('reason') or ''})
+        bvs['rung_free_next'] = 'adj_parallel'
+        bvs['r15_adj_force'] = True
+        return 'defect'
+    except Exception:                                   # noqa: BLE001
+        return 'none'
+
+
+def bc_parallel_giveup(bvs, version_sha, why='no adjudicator result'):
+    """G-12 — a pending old version whose adjudicator returned nothing BC_PARALLEL_ASKS times, whose figure snapshot is
+    missing, with no round left, or whose question settled (moot): never delivered or restored (unconfirmed), never a
+    wait. Never raises."""
+    for v in ((bvs or {}).get('versions') or []):
+        if isinstance(v, dict) and v.get('content_sha') == version_sha and v.get('adj_pending_parallel'):
+            v.pop('adj_pending_parallel', None)
+            v.update({'confirmed': False, 'confirmed_key': None, 'support': 0, 'adj_parallel': f'unrun: {why}'})
+
+
+def _bc_hold(e, bvs, why):
+    """G-12 — this text's decision waits for an earlier version's parallel adjudication of the SAME round: the results
+    ingested now are kept (state 'hold', not a decided state), no role is asked for this text, the next step decides it
+    again. Bounded: the earlier version gets a verdict or is made unconfirmed (bc_parallel_verdict / bc_parallel_giveup,
+    BC_PARALLEL_ASKS, no round left, moot). Pure."""
+    bvs['state'] = 'hold'
+    e['bv'] = bvs
+    return {'entry': e, 'action': 'hold', 'roles': [], 'band': None, 'why': why}
+
+
+# ── R1.5b G-13 SETTLE-OR-REVERT (C_SETTLE_OR_REVERT) and G-19 REPAIR (C_SETTLE_REPAIR), both frozen per paper ──────────
+# From rung 1 on, at the point where the ladder would climb to rung 2 (REPLACE) or rung 3, the slot first gets its one
+# REPAIR when G-19's trigger holds (r15_repair_ok), then settles on its best CLEAN version (r15_revert_candidates): the
+# current text settles (open computed / single-reviewer findings disclosed) or an earlier version is delivered through
+# the existing restore path (restore_kind 'revert', restored_shas, its own key certification, re-rendered and re-bound at
+# STEP A3). No new review round; the climb happens only when no clean version exists. Rung 0 -> 1 is unchanged.
+R15_REPAIR_CODES = ('D-SECOND-ANSWER', 'D-AMBIGUOUS', 'D-DATA-INCONSISTENT', 'D-FIG-CONTRADICTS-ASK', 'D-KEY-WRONG')
+R15_REPAIR_BRIEF = (
+    "REPAIR the same question (R1.5b G-19 — rung-free, once): keep the reaction or system, the decisive step and the "
+    "distractor mechanisms; change ONLY the stem conditions, the data, the figure or the options that the defects below "
+    "name, so that exactly one option is defensible. Never make it easier, never change the slot, the ask format or the "
+    "key position, and never fix an ambiguity by stating the step the solver must find.")
+
+
+def r15_version_mean_p(version):
+    """G-13 — the mean p_new of a version's valid placements (its own meta), or None. Pure; never raises."""
+    try:
+        ps = [float(m['placement']['p_new']) for m in ((version or {}).get('meta') or {}).values()
+              if isinstance(m, dict) and isinstance(m.get('placement'), dict) and m['placement'].get('valid')
+              and isinstance(m['placement'].get('p_new'), (int, float)) and not isinstance(m['placement'].get('p_new'), bool)]
+    except (AttributeError, TypeError, ValueError):
+        return None
+    return (sum(ps) / len(ps)) if ps else None
+
+
+def r15_pick_key(version, slot, labels):
+    """G-13 pick order of one version: (band index, mean p_new) — higher is better; a version with no measured band
+    or no placement counts lowest on that part. Pure."""
+    labs = _dl_labels(labels)
+    b = bc_version_band(version, slot, labs)
+    mp = r15_version_mean_p(version)
+    return (labs.index(b) if b in labs else -1, mp if mp is not None else -1.0)
+
+
+def r15_revert_candidates(versions, slot, labels, exclude=None, prefer_figure=False):
+    """G-13 — [(index, version)] the slot may settle on: bc_version_clean (key confirmed with >= 2 solvers, figures
+    proven, no blocking code named by >= 2 reviewers, not found defective by its own adjudicator), gate-clean when it was
+    decided (r15_gate_clean: no deterministic GATE failure and no correctness finding), not restored before (exclude =
+    restored_shas), no pending parallel adjudication, not dropped by a filter, with a measured band, and on a figure slot
+    with its figure and no figure-located defect (as bc_best_level_version). Pure; never raises."""
+    try:
+        labs = _dl_labels(labels)
+        ex = set(exclude or [])
+        out = []
+        for i, v in enumerate(versions or []):
+            if not isinstance(v, dict) or v.get('content_sha') in ex:
+                continue
+            if v.get('adj_pending_parallel') or v.get('pre_rank_dropped') or v.get('r15_gate_clean') is not True:
+                continue
+            if not bc_version_clean(v):
+                continue
+            if prefer_figure:
+                _fig = v.get('has_figure') if 'has_figure' in v else bool((v.get('entry') or {}).get('figure_files')
+                                                                           or (v.get('entry') or {}).get('figure_dicts'))
+                if not _fig or v.get('figure_defect'):
+                    continue
+            if bc_version_band(v, slot, labs) not in labs:
+                continue
+            out.append((i, v))
+        return out
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def _r15_prefer_figure(versions):
+    return any(isinstance(v, dict) and (v.get('has_figure') or (v.get('entry') or {}).get('figure_files')
+                                        or (v.get('entry') or {}).get('figure_dicts')) for v in (versions or []))
+
+
+def r15_repair_ok(e, bvs, rung, problems, chk, sha, tgt, labels, left):
+    """G-19 trigger — True when the rung-1 text `sha` is broken by a NAMED correctness defect (a blocking code in
+    R15_REPAIR_CODES named by >= 2 reviewers, or an adjudicator verdict question_defective / solver_correct carrying a
+    missing condition or a reason), carries no figure-proof problem, stands above every clean version of the slot in the
+    G-13 pick order (or the slot has no clean version), was never repaired before (r15_repair_used, never cleared), is not
+    a stimulus member, and a review round (+ adjudication) is still left. Pure; never raises."""
+    try:
+        labs = _dl_labels(labels)
+        if _qf_int(rung, 0) != 1 or tgt is None or (bvs or {}).get('r15_repair_used') \
+                or (e or {}).get('stimulus_group_id') not in (None, ''):
+            return False
+        ps = set(problems or [])
+        if 'figure' in ps or not (ps & {'key', 'finding'}) or _qf_int(left, 0) < BC_ROUNDS_PER_RUNG:
+            return False
+        adj = bvs.get('adj') if isinstance(bvs.get('adj'), dict) else {}
+        named = any(str(x).split(' ', 1)[0] in R15_REPAIR_CODES for x in (chk or [])) or (
+            adj.get('verdict') in ('question_defective', 'solver_correct')
+            and bool(str(adj.get('missing_condition') or '').strip() or str(adj.get('reason') or '').strip()))
+        if not named:
+            return False
+        vers = [v for v in (bvs.get('versions') or []) if isinstance(v, dict)]
+        cur = next((v for v in vers if v.get('content_sha') == sha), None)
+        if cur is None or (bc_version_clean(cur) and cur.get('r15_gate_clean') is True):
+            return False
+        cands = r15_revert_candidates(vers, tgt, labs, set(bvs.get('restored_shas') or []) | {sha},
+                                      _r15_prefer_figure(vers))
+        if cands and not r15_pick_key(cur, tgt, labs) > max(r15_pick_key(v, tgt, labs) for _, v in cands):
+            return False
+        return True
+    except Exception:                                   # noqa: BLE001
+        return False
 
 def bc_adj_deferrable(author_key, solvers, qtype='mcq', tolerance=None, item_text=None):
     """R1.3 T1 — True when the adjudication K-PASS asks for may wait for the delivered text: an MCQ, three solver
@@ -33241,8 +33809,10 @@ def bc_r5b_pick(versions, prefer_figure=False, slot=None, labels=None):
 def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', tolerance=None, results=None,
              findings=None, vision_compare=None, figure_proof=None, asked=None, allow_recount=True,
              max_asks=BC_ROLE_ASKS, rounds_left=None, figure_intrinsic=False, family_engine=False,
-             terminal=None, figure_texts=None):
+             terminal=None, figure_texts=None, r15=None):
     """ONE step of the BATCH-COMPLETE decision of ONE question — see _bc_apply_core for the whole contract.
+    R1.5b: r15 = the paper's FROZEN batch_state['r15_flags'] (None = every R1.5b switch off = release 2026.12.21).
+    G-12 (C_ADJ_WITH_REWRITE): an eligible agreed key whose rewrite is certain is adjudicated beside the new text's review.
     R1.3 T1 (C_ADJ_DEFER_TO_DELIVERED — SHIPPED False: one _bc_apply_core call, exactly release 2026.12.14). When
     True, the step is first decided with a bc_adj_deferrable key taken as agreed; that
     decision is kept ONLY when it rewrites the text (the adjudication would be spent on a text that is replaced — the
@@ -33251,7 +33821,29 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
     kw = dict(results=results, findings=findings, vision_compare=vision_compare, figure_proof=figure_proof,
               asked=asked, allow_recount=allow_recount, max_asks=max_asks, rounds_left=rounds_left,
               figure_intrinsic=figure_intrinsic, family_engine=family_engine, terminal=terminal,
-              figure_texts=figure_texts)
+              figure_texts=figure_texts, r15=r15)
+    if r15_on(r15, 'C_ADJ_WITH_REWRITE') and not C_ADJ_DEFER_TO_DELIVERED:
+        # R1.5b G-12: decide first with the eligible key taken as agreed; kept ONLY when the step rewrites the text and
+        # that rewrite is certain whatever the verdict — the old version's adjudicator then runs beside the new review
+        tr = {}
+        r1 = _bc_apply_core(entry, target, labels, ruler, author_key, qtype, tolerance, _defer=True, _trace=tr, **kw)
+        if not tr.get('deferred'):
+            return r1
+        e0 = entry if isinstance(entry, dict) else {}
+        if isinstance(r1, dict) and r1.get('action') == 'rewrite' and tr.get('certain') \
+                and e0.get('stimulus_group_id') in (None, '') and not ((e0.get('bv') or {}).get('restored')):
+            _b1 = (r1.get('entry') or {}).get('bv') or {}
+            _hit = False
+            for _v in _b1.get('versions') or []:
+                if isinstance(_v, dict) and _v.get('content_sha') == tr.get('sha'):
+                    _v.pop('adj_deferred', None)
+                    _v.update({'adj_pending_parallel': True, 'adj_parallel_asks': 0})
+                    _hit = True
+            if _hit:
+                if isinstance(_b1.get('climb_brief'), dict):
+                    _b1['climb_brief'].pop('claims_pending', None)
+                return dict(r1, adj_parallel=True)
+        return _bc_apply_core(entry, target, labels, ruler, author_key, qtype, tolerance, **kw)
     if not C_ADJ_DEFER_TO_DELIVERED:
         return _bc_apply_core(entry, target, labels, ruler, author_key, qtype, tolerance, **kw)
     tr = {}
@@ -33266,7 +33858,7 @@ def bc_apply(entry, target, labels, ruler=None, author_key=None, qtype='mcq', to
 def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mcq', tolerance=None, results=None,
                    findings=None, vision_compare=None, figure_proof=None, asked=None, allow_recount=True,
                    max_asks=BC_ROLE_ASKS, rounds_left=None, figure_intrinsic=False, family_engine=False,
-                   terminal=None, _defer=False, _trace=None, figure_texts=None):
+                   terminal=None, _defer=False, _trace=None, figure_texts=None, r15=None):
     """ONE step of the BATCH-COMPLETE decision of ONE question (S4-7 STEP A2; GAP §6.4). Same inputs as bv_apply
     plus rounds_left (job rounds the batch may still issue), figure_intrinsic / family_engine (R10, injected by the
     I/O shell) and terminal (BC_TERMINAL). entry['bv'] keeps {'rule': 'BC1', 'rung', 'attempt' (= rung + 1, for the
@@ -33357,7 +33949,7 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
                         'key': dict(({'state': 'settled', 'certified_by': _v.get('certified_by') or 'disclosed',
                                       'decided_key': _v.get('confirmed_key'), 'best_version': True,
                                       'why': 'R0.5b B-2: the clean version that measured the highest band'}
-                                     if _v.get('restore_kind') == 'level' else
+                                     if _v.get('restore_kind') in ('level', 'revert') else
                                      {'state': 'settled', 'certified_by': bc_restore_cert(_v),
                                       'decided_key': _v.get('confirmed_key'),
                                       'why': 'R5b: last version with an adjudicator-confirmed key and >= 2 of 3 solvers',
@@ -33618,12 +34210,21 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
         kd = bc_key_decision(author_key, solvers, (bvs.get('adj') if isinstance(bvs.get('adj'), dict) else None), qt,
                              tolerance, asks_exhausted=solve_exhausted,
                              item_text=bc_assumption_item_text(e, figure_texts))              # R1.2 F-T1
+        if kd['state'] == 'settled' and kd.get('certified_by') == 'unanimous' and bvs.get('r15_adj_force') \
+                and bvs.get('adj') is None and _can('adjudicator') and left >= 1:
+            # R1.5b G-12 step 4: an earlier text of this question was found defective by its parallel adjudication —
+            # every later text's key is adjudicated, even when the three solvers agree (never deferred)
+            kd = dict(kd, state='need_adjudicator', certified_by=None,
+                      why='R1.5b G-12: an earlier text of this question was found defective by its adjudicator — this '
+                          "text's key is adjudicated too")
         if kd['state'] == 'need_adjudicator' and _defer and _kd_hold is None and bvs.get('adj') is None \
+                and not bvs.get('r15_adj_force') \
                 and not (r3_claims(solvers) if r3_entry_mode(e) != R3_MODE_LEGACY else []) \
                 and bc_adj_deferrable(author_key, solvers, qt, tolerance, item_text=bc_assumption_item_text(e, figure_texts)):
             # R1.3 T1: kept only when this step rewrites the text (bc_apply); otherwise decided again without it
             if isinstance(_trace, dict):
                 _trace['deferred'] = True
+                _trace['sha'] = sha                     # R1.5b G-12: the version whose adjudication runs in parallel
             kd = {'state': 'settled', 'certified_by': 'unanimous', 'decided_key': author_key, 'two_reviewers': False,
                   'adj_deferred_now': True,
                   'why': 'author and three solvers agree; adjudication deferred to the delivered text (R1.3 T1): '
@@ -33729,6 +34330,11 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
                                f"below the {tgt} line (it needs {ld_pool_need(_plv['n'])}) — measured {m}, slot {tgt}")
         else:
             brief_parts.append(f'LEVEL: majority {m} != slot {tgt}' if m != tgt else 'LEVEL: band recipe check did not pass at the slot band')
+    if isinstance(_trace, dict):
+        # R1.5b G-12 step 2: a rewrite is CERTAIN whatever the verdict when the text also misses its level or carries a
+        # finding named by 2+ reviewers or computed (the deferred key itself is no problem here)
+        _trace['problems'] = list(problems)
+        _trace['certain'] = bool({'level', 'finding'} & set(problems))
     # the version this text represents (R5b candidates)
     _vrec = bc_version_record(rung, sha, e, author_key, kd if not key_open else None, solvers,
                               bvs.get('adj'), not fig_bad, qt, tolerance, g, bvs['packets'], bvs['meta'],
@@ -33760,6 +34366,10 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
     # 'finding_open'), so a wording note no longer throws away a confirmed figure question at rung 3
     if _vf and not key_open and isinstance(kd, dict) and kd.get('certified_by') == 'unanimous':
         _vf = [x for x in _vf if str(x).split(' ', 1)[0] not in R3_WORDING_CODES]
+    if bvs['versions'] and isinstance(bvs['versions'][-1], dict) and bvs['versions'][-1].get('content_sha') == sha:
+        # R1.5b G-13: a version may be settled on only when, as decided, it had no deterministic GATE failure and no
+        # correctness finding (an objective defect is never delivered by SETTLE-OR-REVERT)
+        bvs['versions'][-1]['r15_gate_clean'] = (not gate_f) and (not _vf)
     if r3_entry_mode(e) != R3_MODE_LEGACY and 'finding' in problems and not ({'key', 'figure'} & set(problems)) \
             and not gate_f and not _vf and rung >= R3_FINDING_MAX_RUNG:
         bvs['finding_open'] = [str(x)[:200] for x in brief_parts if not str(x).startswith('LEVEL:')][:6]
@@ -33787,6 +34397,10 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
     if problems and set(problems) <= {'level', 'repeat'} and tgt is not None and m in labs \
             and e.get('stimulus_group_id') in (None, ''):
         _st2 = bc_next_rung(rung, problems, left, figure_intrinsic, family_engine, settle_rung=_sr1)
+        if _st2.get('next') is None and not _st2.get('terminal') and _st2.get('settle_level') \
+                and _bc_parallel_pending(bvs, sha):
+            return _bc_hold(e, bvs, "R1.5b G-12: the best-version (B-2) choice waits for an earlier text's adjudication "
+                                    "(running in this round)")
         if _st2.get('next') is None and not _st2.get('terminal') and _st2.get('settle_level'):
             _vers2 = [v for v in (bvs.get('versions') or []) if isinstance(v, dict)]
             _pf2 = any(v.get('has_figure') or (v.get('entry') or {}).get('figure_files')
@@ -33825,8 +34439,33 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
     if hard or (problems and not (set(problems) <= {'level', 'repeat'} and rung >= _sr1)):
         step = bc_next_rung(rung, problems, left, figure_intrinsic, family_engine, settle_rung=_sr1)
         if step['next'] is not None:
-            return _bc_climb(e, bvs, rung, problems, brief_parts, kd, step, qt, tgt, left, figure_intrinsic,
-                             family_engine, sha, author_key, tolerance, term, labs, ruler)
+            if _qf_int(step['next'], 0) >= 2 and rung >= 1 and tgt is not None and e.get('stimulus_group_id') in (None, '') \
+                    and (r15_on(r15, 'C_SETTLE_REPAIR') or r15_on(r15, 'C_SETTLE_OR_REVERT')):
+                _r15 = _r15_before_climb(e, bvs, sha, rung, problems, chk, brief_parts, kd, qt, tgt, left,
+                                         figure_intrinsic, family_engine, author_key, tolerance, term, labs, ruler, m,
+                                         rec_ok, repeats, r15)
+                if _r15 is not None:
+                    return _r15
+            _rf = bvs.get('rung_free_next')
+            if bvs.get('parallel_notes'):
+                # R1.5b G-12: an earlier version's parallel adjudication found it defective — its verdict reaches this brief
+                brief_parts = list(brief_parts) + [
+                    f"ADJUDICATOR (earlier text): {x.get('verdict')} — {str(x.get('reason') or '')[:300]}"
+                    + (f"; missing condition: {x['missing_condition']}" if x.get('missing_condition') else '')
+                    for x in bvs['parallel_notes'] if isinstance(x, dict)]
+            _cl = _bc_climb(e, bvs, rung, problems, brief_parts, kd, step, qt, tgt, left, figure_intrinsic,
+                            family_engine, sha, author_key, tolerance, term, labs, ruler)
+            if _rf and isinstance(_cl, dict) and _cl.get('action') == 'rewrite':
+                bvs['rung'], bvs['attempt'] = rung, rung + 1          # R1.5b G-12: this rewrite uses up no rung
+                if isinstance(bvs.get('climb_brief'), dict):
+                    bvs['climb_brief']['rung_free'] = _rf
+                bvs.pop('rung_free_next', None)
+                bvs.pop('parallel_notes', None)
+                e['bv'] = bvs
+                _cl['entry'] = e
+            elif isinstance(_cl, dict) and _cl.get('action') == 'rewrite':
+                bvs.pop('parallel_notes', None)
+            return _cl
         if step['terminal']:
             if 'R10' in str(step.get('why')):
                 bvs['r10_skip'] = True
@@ -33835,6 +34474,67 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
     # ── settle: key decided, label written (at the slot, or at the measured band disclosed) ──
     return _bc_settle(e, bvs, sha, kd, author_key, qt, tolerance, labs, ruler, tgt, m, rec_ok, problems, repeats)
 
+
+def _r15_before_climb(e, bvs, sha, rung, problems, chk, brief_parts, kd, qt, tgt, left, figure_intrinsic, family_engine,
+                      author_key, tolerance, term, labs, ruler, m, rec_ok, repeats, r15):
+    """R1.5b — called where the ladder would climb from rung >= 1 to rung 2 or 3 (never for a stimulus member). G-19:
+    the one REPAIR when its trigger holds (rung-free; the next step reviews the repair, then comes back here with the
+    repair used). G-13: the best CLEAN version — the current text settles (findings disclosed) or an earlier version is
+    restored (restore_kind 'revert'). Returns the step's result, or None when the ladder climbs as today (no clean
+    version, or both switches off). A choice that involves a pending parallel adjudication waits ('hold'). Never raises
+    out (a failure here falls back to today's climb)."""
+    try:
+        if _bc_parallel_pending(bvs, sha):
+            return _bc_hold(e, bvs, "R1.5b G-13: the settle-or-revert choice waits for an earlier text's adjudication "
+                                    "(running in this round)")
+        if r15_on(r15, 'C_SETTLE_REPAIR') and r15_repair_ok(e, bvs, rung, problems, chk, sha, tgt, labs, left):
+            bvs['r15_repair_used'] = {'of': sha}
+            _cl = _bc_climb(e, bvs, rung, problems, brief_parts, kd,
+                            {'next': 1, 'terminal': False, 'settle_level': False, 'why': 'R1.5b G-19 REPAIR (rung-free)'},
+                            qt, tgt, left, figure_intrinsic, family_engine, sha, author_key, tolerance, term, labs, ruler)
+            if isinstance(_cl, dict) and _cl.get('action') == 'rewrite':
+                bvs['rung'], bvs['attempt'] = rung, rung + 1             # the rung is NOT spent
+                _cb = bvs.get('climb_brief')
+                if isinstance(_cb, dict):
+                    _cb.update({'repair': True, 'repair_of': str(sha)[:8], 'rung_free': 'repair',
+                                'constraints': R15_REPAIR_BRIEF})
+                    if isinstance(_cb.get('level'), dict):
+                        _cb['level'].pop('apply_lever', None)       # a repair changes only what the defects name
+                bvs.setdefault('r15_log', []).append({'step': 'repair', 'of': str(sha)[:12]})
+                e['bv'] = bvs
+                _cl['entry'] = e
+                _cl['why'] = 'R1.5b G-19 REPAIR (rung-free, once): ' + '; '.join(str(x) for x in brief_parts)[:360]
+            return _cl
+        if not r15_on(r15, 'C_SETTLE_OR_REVERT'):
+            return None
+        vers = [v for v in (bvs.get('versions') or []) if isinstance(v, dict)]
+        cands = r15_revert_candidates(vers, tgt, labs, set(bvs.get('restored_shas') or []), _r15_prefer_figure(vers))
+        if {'key', 'figure', 'repeat'} & set(problems or []):
+            cands = [c for c in cands if c[1].get('content_sha') != sha]   # the current text cannot settle as it is
+        if not cands:
+            return None
+        _i, pick = max(cands, key=lambda iv: (r15_pick_key(iv[1], tgt, labs), iv[0]))
+        _pb = bc_version_band(pick, tgt, labs)
+        bvs.setdefault('r15_log', []).append({'step': 'settle_or_revert', 'pick': str(pick.get('content_sha'))[:12],
+                                              'band': _pb, 'current': str(sha)[:12], 'rung': rung})
+        if pick.get('content_sha') == sha:
+            if 'finding' in (problems or []):
+                bvs['finding_open'] = [str(x)[:200] for x in brief_parts if not str(x).startswith('LEVEL:')][:6]
+            bvs['r15_settled'] = {'kind': 'settle', 'rung': rung}
+            return _bc_settle(e, bvs, sha, kd, author_key, qt, tolerance, labs, ruler, tgt, m, rec_ok,
+                              [p for p in (problems or []) if p != 'finding'], repeats)
+        bvs['restored_shas'] = sorted(set(bvs.get('restored_shas') or []) | {pick.get('content_sha')})
+        bvs['restore'] = dict(pick, restore_kind='revert')
+        bvs['state'] = 'restore'
+        bvs['r15_settled'] = {'kind': 'revert', 'rung': rung, 'to_rung': pick.get('rung')}
+        e['bv'] = bvs
+        return {'entry': e, 'action': 'restore', 'roles': [], 'band': None, 'restore': {
+                    'rung': pick.get('rung'), 'content_sha': pick.get('content_sha'), 'entry': pick.get('entry'),
+                    'answer': pick.get('confirmed_key')},
+                'why': f"R1.5b G-13 SETTLE-OR-REVERT: deliver the clean rung-{pick.get('rung')} version (measured {_pb}) "
+                       f"instead of a rung-{rung + 1} climb (key confirmed, {pick.get('support')} of 3 solvers; no new review)"}
+    except Exception:                                   # noqa: BLE001
+        return None
 
 def _bc_climb(e, bvs, rung, problems, brief_parts, kd, step, qt, tgt, left, figure_intrinsic, family_engine, sha,
               author_key, tolerance, term, labs, ruler):
@@ -34076,6 +34776,8 @@ def _bc_key_votes(bvs, author_key, decided, sha):
 
 def _bc_terminal(e, bvs, sha, author_key, qt, tolerance, term, labs, ruler, tgt, why, fig_bad):
     """R5b, then BC_TERMINAL (R9): the batch always ends."""
+    if _bc_parallel_pending(bvs, sha):                  # R1.5b G-12: R5b never picks before a pending verdict
+        return _bc_hold(e, bvs, f"R1.5b G-12: R5b waits for an earlier text's adjudication (running in this round) — {why}")
     _vers = [v for v in (bvs.get('versions') or []) if isinstance(v, dict)]
     _pf = any(v.get('has_figure') or (v.get('entry') or {}).get('figure_files') or (v.get('entry') or {}).get('figure_dicts')
               for v in _vers)                        # F2: a figure slot prefers a qualifying figure version

@@ -1,7 +1,7 @@
-# Framework_MockTestOrchestrate v1.24.0
-# v1.24.0 — 2026-12-10 — release 2026.12.20 R1.5a (GAP-2026-12-10 R1.5 rev 2, stage R1.5a): REVIEWERS-FIRST — when a request needs more than
-#   one wave, reviewer folders fill the waves before any _adj folder (G-02). v1.23.0 skipped (withdrawn release
-#   2026.12.19). Entry v1.22.0 moved to SPEC_HISTORY.md.
+# Framework_MockTestOrchestrate v1.25.0
+# v1.25.0 — 2026-12-11 — release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3): O2-10 step 4 EARLY-WRITE (G-11);
+#   O2-5 EARLY DRAFTS prefix; O2-11 worker_turn (G-15); O2-3 JOB-PACK / `q<n>_v<sha8>_adj` (G-14, G-12). Entry v1.24.0
+#   moved to SPEC_HISTORY.md.
 
 ## O0-1 — Why this spec exists
 
@@ -133,7 +133,8 @@ is an earlier turn's and is handled as a turn that ended without that line (belo
   STEP A2: the job folders bootstrap lists — three reviewers, each question's in jobs of SESSION_BUDGET.json
   `review_qs_per_job` questions, so every question is seen by three different fresh reviewers; v1.9.0: the engine
   sizes the jobs so that a round's reviewer jobs and adjudicator jobs together fit in ONE wave of `parallel_jobs_max` —
-  bc.bv_round_job_caps). For each directory in
+  bc.bv_round_job_caps; v1.25.0 G-14: one reviewer job per reviewer up to 10 questions — bc.r15_jobpack_cap; a
+  `q<n>_v<sha8>_adj` folder is an adjudicator, started like any `_adj` folder). For each directory in
   GRADE JOBS start one sub-agent whose prompt is EXACTLY this one line (v1.10.0 — the brief is no longer pasted):
   `Read <job_dir>/JOB_BRIEF.txt and do exactly what it says; reply with its one result line only.` — nothing else,
   never the paper, the plan or a band. v1.10.0 LEAN SUB-AGENTS: when this chat's sub-agent tool offers the agent
@@ -249,6 +250,9 @@ the prefix its line names (`ROOM CHECKED: REUSE …`, `INPUTS RESTORED:`).
 Otherwise: for any message (v1.21.0), the WARM STANDBY when `python3 bootstrap.py --standby-status` prints `STANDBY:
 READY` (O2-10); in every other case a fresh worker (O2-2) with the message: the paper's state is on disk and the worker
 resumes it (O3-7).
+v1.25.0 (G-11): the message for the batch the standby drafted (O2-10 step 4) goes to that standby after its `EARLY
+DRAFTS READY` reply (wait for it). If `python3 bootstrap.py --early-status <K> --exam <E> --paper <N>` prints `READY`,
+prefix it `EARLY DRAFTS ON DISK: ` (after any `ROOM CHECKED:`). The standby then continues as O2-10 step 2 says.
 
 ## O2-6 — The user's messages
 
@@ -337,6 +341,12 @@ READS the batch just delivered, never inside a batch's time:
 3. A standby is never started for `FINAL ASSEMBLY` (it follows in the same response) and never in DIRECT MODE. It
    never shortens a read, a retention proof or a control: it only moves a read that would happen anyway out of the
    batch's time.
+4. v1.25.0 EARLY-WRITE (G-11, frozen per paper). On the standby's `STANDBY READY` reply and after every jobs_start of a
+   GRADE_REQUEST run `python3 bootstrap.py --early-write-check --exam <E> --paper <N>`. On `EARLY-WRITE: START b<K>`,
+   only if your tool can message the standby IN THE BACKGROUND, send it the output of `python3 bootstrap.py
+   --early-write-prompt <K> --exam <E> --paper <N>` and log `--timing-log early_write_start --batch <K>`; else nothing.
+   Continue as O2-3 says. Reply `EARLY DRAFTS READY b<K> ...` -> log `--timing-log early_write_end --batch <K>`. A worker
+   to replace meanwhile: wait for that reply, then step 2. Never in DIRECT MODE.
 
 ## O2-11 — Timing (v1.7.0 — GAP-2026-11-13-STEP7-SPEED G-14)
 
@@ -344,6 +354,9 @@ The orchestrator logs, with `python3 bootstrap.py --timing-log <event>` (one fil
 `run_start` right after O1-1 decided WORKER MODE; `continue` (with `--batch <K+1>`) on each continue trigger;
 `final_assembly` when it sends `FINAL ASSEMBLY`; `jobs_start` / `jobs_return` around reviewer waves (O2-3);
 `delivered` after each delivery call of BATCH_DELIVERED and PAPER_DELIVERED (and after the session-start chat block).
+v1.25.0 (G-15): after EVERY `WORKER DONE <STATE>` line, before acting on it, log `python3 bootstrap.py --timing-log
+worker_turn --reason <STATE> --agent-tokens "worker=<W>"` (W = the tool's total for that turn; none: omit the flag); a
+standby reply likewise with `standby=<W>`. INCOMPLETE token logging is a lower bound, never a stop.
 Workers log `read_start` / `read_end`. `python3 bootstrap.py --timing-show` prints one line per batch and for Final
 Assembly; a window over its SESSION_BUDGET.json target becomes one FRAMEWORK NOTE in the next CHAT BLOCK (the worker
 adds it, O3-4). Never a stop, never a question to the user.
@@ -664,4 +677,4 @@ defect: the paper continues on the PREVIOUS verified production release (Step 0 
 framework incident naming the stop site is recorded in difficulty_state['incidents']. A worker report that is
 missing, stale or for the wrong part is answered with a fresh worker that resumes the saved state.
 
-# END OF Framework_MockTestOrchestrate v1.24.0
+# END OF Framework_MockTestOrchestrate v1.25.0
