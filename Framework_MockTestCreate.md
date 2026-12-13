@@ -1,6 +1,6 @@
-# Framework_MockTestCreate v8.27
-# v8.27 — 2026-12-12 — release 2026.12.23 R1.5c: new papers freeze C_ADJ_GROUP8 ON (LAW-BC-4: up to 8 disputes per
-#   adjudicator job). A paper frozen earlier keeps its own record. Entry v8.26 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.28
+# v8.28 — 2026-12-12 — release 2026.12.24 R1.6: STEP A top-band VARIANT of a real past question; G-VARIANT-COPY.
+#   Entry v8.27 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -700,17 +700,17 @@
          mismatch whose rung 2 and rung 3 cannot both fit goes straight to rung 3 when rung 3 fits. At the cap a
          question is decided with the results that exist (minimum results, R5b, terminal, or LAW-BC-9) — the cap can
          never crash a batch or carry a question.
-         v8.26 (G-13/G-19, frozen per paper in batch_state['r15_flags']): from rung 1, before a climb to rung 2/3
-         (never a stimulus member), the slot settles on its best CLEAN version if one exists (bc._r15_before_climb;
-         restore_kind 'revert', AMBER 'best_version', no new review); first, a rung-1 text above every clean version
-         with only a NAMED defect gets ONE rung-free REPAIR (bc.r15_repair_ok). A pending adjudication -> 'hold'.
+         v8.26 (G-13/G-19, frozen in batch_state['r15_flags']): from rung 1, before a climb to rung 2/3 (never a
+         stimulus member), the slot settles on its best CLEAN version if any (bc._r15_before_climb; restore_kind
+         'revert', AMBER 'best_version'); first, a rung-1 text above every clean version with only a NAMED defect gets
+         ONE rung-free REPAIR (bc.r15_repair_ok). A pending adjudication -> 'hold'.
     LAW-BC-3 THREE SOLVERS (R2). Every reviewer is a solver (bc.BV_ROLES_SOLVE = solver_1..3, bc.C_SOLVERS = 3); the key
          decision uses the author and every returned reviewer answer.
     LAW-BC-4 ADJUDICATION (R1). Any disagreement about the answer — a solver who differs, a decisive assumption (v8.19: one
          the question does not state — bc.bc_assumption_stated), a
          second defensible option, a 'low' confidence, a 'contested' selectivity — goes to ONE fresh adjudicator (job
-         folder `<q>_adj`; 2+ in a round share `g<k>_adj` jobs of up to 4 (v8.27: up to 8 when the paper froze C_ADJ_GROUP8
-         on — bc.r15_adj_per_job), each judged alone — bc.bc_adjudicator_groups; a fresh context, its model as Orchestrate O2-2 says) BEFORE any rewrite. It sees the question as a
+         folder `<q>_adj`; 2+ in a round share `g<k>_adj` jobs (bc.r15_adj_per_job: 4, or 8 with C_ADJ_GROUP8), each judged
+         alone — bc.bc_adjudicator_groups; a fresh context, its model as Orchestrate O2-2 says) BEFORE any rewrite. It sees the question as a
          candidate sees it with its proven structure text, the author's key and solution (concept_map[q].author_moves),
          and each solver's answer, moves and assumptions (Solver A/B/C) — never the band, the plan or the difficulty.
          Its verdict (bc.bc_key_decision): `author_correct` (single answer, confidence not low) -> key settled
@@ -724,9 +724,9 @@
          deviation is disclosed (AMBER).
          MINIMUM RESULTS: with only 2 reviewer answers after bc.BC_ROLE_ASKS asks, the key settles only through the
          adjudicator (AMBER "2 of 3 reviewers available"); fewer than 2 -> LAW-BC-9.
-         v8.26 (G-12, frozen per paper): an ELIGIBLE key (bc.bc_adj_deferrable) on a text rewritten anyway is judged
-         beside the rewrite's review (job `q<n>_v<sha8>_adj`); only author_correct certifies the old version; a defect
-         forces adjudication of later texts (bv.r15_adj_force). No key is delivered before its verdict.
+         v8.26 (G-12): an ELIGIBLE key (bc.bc_adj_deferrable) on a text rewritten anyway is judged beside the rewrite's
+         review (`q<n>_v<sha8>_adj`); only author_correct certifies the old version; a defect forces adjudication of
+         later texts. No key is delivered before its verdict.
     LAW-BC-5 PROVEN STRUCTURE TEXT (R3). Reviewer and adjudicator packets carry, beside each structure figure, the
          SMILES its identity proof certified (bc.bc_proven_structures; packet field `proven_structures`). A reviewer never
          receives it for a file in its own `figures_to_read`, and a vision read-back never receives it — the blind
@@ -5021,6 +5021,8 @@ action: the same paper, the same two files, the same "continue".
            cards of the exam's hardest past questions (abstract features — never their text) and, for a top-band slot,
            the content floor. There is NO count target, NO 'aim inside the band', NO offset and NO self-count: the
            v6.3 / v7.1 (P3, P4) / v7.2 instructions below apply ONLY in mode 'br1'. Do not record author_counts.
+           v8.28 (R1.6): a packet 'variant_source' = write FROM that real past question as its VARIANT line says;
+           record 'variant_of'. G-VARIANT-COPY (hard pre-review gate, fa.bv_variant_copy) sends back a copy.
            Make a top-band question hard with at least one real lever (coupled decisions, a hidden intermediate,
            data to translate, method choice, trap-resistant options) — never by adding rows, statements, species or
            named principles that do not feed one another; three fresh reviewers place it among real past questions
@@ -5066,10 +5068,16 @@ action: the same paper, the same two files, the same "continue".
                    import os as _os_ap
                    _kp_ap = f'/home/claude/{EXAM}_M{N}_answer_key.json'
                    _cm_ap = (json.load(open(_kp_ap, encoding='utf-8')).get('concept_map') or {}) if _os_ap.path.exists(_kp_ap) else {}
+                   # v8.28 (R1.6 C_PYQ_VARIANT, frozen per paper): a top-band slot gets ONE real past question to write from
+                   _var_ap = bc.r15_variant_for(_bs_ap.get('r15_flags'), _lad_ap, _sc_ap,
+                                                {'q': q, 'band': _band_ap, 'subtopic_id': subtopic_id,
+                                                 'ask_format': ask_format, 'shape': _shape_ap,
+                                                 'stimulus': bc.r15_variant_stimulus(_bs_ap, q)}, _labs_ap, _mode_ap,
+                                                bc.r15_variant_used(_cm_ap))
                    _cm_ap = dict(_cm_ap, **{str(q): {'subtopic_id': subtopic_id}})
                    _pk_ap = bc.r3_author_packet({'q': q, 'band': _band_ap, 'qtype': qtype, 'subtopic_id': subtopic_id,
                                                  'ask_format': ask_format, 'subject': _sj_ap, 'shape': _shape_ap},
-                                                _lad_ap, _labs_ap, _mode_ap,
+                                                _lad_ap, _labs_ap, _mode_ap, variant=_var_ap,
                                                 floors=bc.ld_floor_for(_lad_ap, _sc_ap, subtopic_id) if _sc_ap else None,
                                                 used_in_subtopic=bc.rp_prior_skills(_cm_ap, q),   # v8.3 RP-1
                                                 # v8.6 (C-E9): strict maths subject only, else None (packet unchanged)
@@ -15850,7 +15858,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.27
+# END OF Framework_MockTestCreate v8.28
 # The v1.0 → v3.9 version summary that stood here: SPEC_HISTORY.md, section "Framework_MockTestCreate.md"
 #   (moved verbatim at release 2026.12.18 R1.3.3, T-5).
 # Total guard gates: 81 (see the §12 catalogue + §17 DoD, current through v5.70; the

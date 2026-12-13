@@ -18,6 +18,9 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.44.0 — release 2026.12.24 R1.6. G-VARIANT-COPY (C_PYQ_VARIANT, frozen per paper): bv_variant_copy /
+      bv_variant_findings / variant_text_structures; bv_gate_context adds 'variant_findings' (author pre-check and STEP A2
+      pre-review); early_write_brief gives each top-band slot its variant source. Switch off = v1.43.0 behaviour.
     v1.43.0 — release 2026.12.23 R1.5c. bv_batch_step sizes adjudicator group jobs by the paper's frozen flags
       (bc.r15_adj_per_job: 8 with C_ADJ_GROUP8, else 4). Switch off = v1.42.0 behaviour.
     v1.42.0 — release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3). bv_batch_step passes the paper's frozen
@@ -2734,6 +2737,149 @@ def bv_fig_specs_of(home, q):
     return out
 
 
+VARIANT_MIN_HEAVY = 6                # R1.6: structures below this many heavy atoms are never compared (reagents, solvents)
+VARIANT_BIG_HEAVY = 10               # R1.6: ONE shared structure this large is a copy; smaller ones need two shared
+VARIANT_MIN_SAME_OPTIONS = 3         # R1.6: this many SUBSTANTIVE option texts equal to a past question's options is a copy
+_VARIANT_SRC_CACHE = {}
+_VARIANT_FORM_WORDS = {'a', 'b', 'c', 'd', 'e', 'f', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'and', 'only', 'or', 'both', 'none',
+                       'all', 'of', 'the', 'above', 'these', 'neither', 'nor', 'p', 'q', 'r', 's', 'true', 'false'}
+
+
+def _variant_skeleton(smiles):
+    """R1.6 — one SMILES component as its stereo-free canonical form (RDKit), or None when it has fewer than
+    VARIANT_MIN_HEAVY heavy atoms or cannot be read. Without RDKit: the text with stereo marks removed (exact match only,
+    never a false copy). Never raises."""
+    try:
+        sm = str(smiles or '').strip()
+        if not sm or sm == '*':
+            return None
+        try:
+            from rdkit import Chem as _Ch, RDLogger as _RL
+            _RL.DisableLog('rdApp.*')
+            m = _Ch.MolFromSmiles(sm)
+            if m is None:
+                return None
+            if m.GetNumHeavyAtoms() < VARIANT_MIN_HEAVY:
+                return None
+            _Ch.RemoveStereochemistry(m)
+            return (_Ch.MolToSmiles(m), m.GetNumHeavyAtoms())
+        except ImportError:
+            t = sm.replace('@', '').replace('/', '').replace('\\', '')
+            nh = sum(1 for ch in t if ch.isalpha() and ch not in 'Hlr')
+            return (t, nh) if nh >= VARIANT_MIN_HEAVY else None
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def _variant_split(smiles_list):
+    """R1.6 — every component of every SMILES (reaction arrows and dots split). Never raises."""
+    out = []
+    for x in smiles_list or []:
+        for part in str(x or '').replace('>>', '.').replace('>', '.').split('.'):
+            if part.strip():
+                out.append(part.strip())
+    return out
+
+
+def _variant_entry_smiles(entry):
+    """R1.6 — the structures a question draws or names: figure_dicts smiles, starting / given / option / key smiles."""
+    e = entry if isinstance(entry, dict) else {}
+    sm = []
+    for fd in e.get('figure_dicts') or [] if isinstance(e.get('figure_dicts'), list) else []:
+        if isinstance(fd, dict):
+            for k in ('smiles', 'smiles_list'):
+                v = fd.get(k)
+                sm += v if isinstance(v, list) else ([v] if v else [])
+    for k in ('starting_smiles', 'given_smiles', 'option_smiles', 'key_smiles'):
+        v = e.get(k)
+        if isinstance(v, dict):
+            v = list(v.values())
+        sm += [str(x) for x in (v if isinstance(v, list) else ([v] if v else [])) if isinstance(x, (str, int, float))]
+    return _variant_split(sm)
+
+
+def variant_text_structures(text):
+    """R1.6 — the SMILES inside every '[structure: ...]' of a ladder text (bracket atoms such as [C@@H] kept: the tag ends
+    at the bracket that closes IT). Pure; never raises."""
+    out, t, tag = [], str(text or ''), '[structure: '
+    i = t.find(tag)
+    while i >= 0:
+        j, depth = i + len(tag), 1
+        while j < len(t) and depth:
+            depth += 1 if t[j] == '[' else (-1 if t[j] == ']' else 0)
+            j += 1
+        if depth == 0:
+            out.append(t[i + len(tag):j - 1].strip())
+        i = t.find(tag, j)
+    return out
+
+
+def _variant_norm(t):
+    return ' '.join(str(t or '').lower().replace('\u2009', ' ').split())
+
+
+def _variant_substantive(t):
+    """R1.6 — an option text that can carry a copy: not a number and not a combination label ('A and C only', 'ii, iv')
+    — at least three letters outside the form words. Pure."""
+    import re as _re
+    w = [x for x in _re.findall(r'[a-z]+', _variant_norm(t)) if x not in _VARIANT_FORM_WORDS]
+    return sum(len(x) for x in w) >= 3
+
+
+def bv_variant_copy(entry, source_text, source_id=''):
+    """R1.6 — G-VARIANT-COPY findings for one question against ONE past question's text: a shared structure (stereo-free
+    canonical, >= VARIANT_MIN_HEAVY heavy atoms) or >= VARIANT_MIN_SAME_OPTIONS option texts equal to its options. The
+    wording is G-PYQ-DIST's (unchanged). [] = no copy. Never raises."""
+    import re as _re
+    try:
+        src = str(source_text or '')
+        out = []
+        if src not in _VARIANT_SRC_CACHE:               # a past question's own structures are read once per session
+            _VARIANT_SRC_CACHE[src] = frozenset(k for k in (_variant_skeleton(x) for x in _variant_split(
+                variant_text_structures(src))) if k)
+        ss = set(_VARIANT_SRC_CACHE[src])
+        es = {k for k in (_variant_skeleton(x) for x in _variant_entry_smiles(entry)) if k}
+        both = ss & es
+        if any(nh >= VARIANT_BIG_HEAVY for _s, nh in both) or len(both) >= 2 or (both and both == ss):
+            out.append(f"G-VARIANT-COPY: {len(both)} structure(s) of past question {source_id} reused — draw a different "
+                       f"substance (a variant keeps the reasoning, never the structures)")
+        ops = [_variant_norm(o) for o in ((entry or {}).get('option_texts') or []) if _variant_substantive(o)]
+        line = next((ln for ln in src.splitlines() if _re.match(r'\s*\(1\)', ln) and '(2)' in ln), '')
+        sops = [_variant_norm(x) for x in _re.split(r'\(\d\)', line)[1:] if _variant_substantive(x)]
+        same = len(set(ops) & set(sops))
+        if same >= VARIANT_MIN_SAME_OPTIONS:
+            out.append(f"G-VARIANT-COPY: {same} option(s) equal to past question {source_id}'s options — write your own "
+                       f"options")
+        return out
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def bv_variant_findings(bs, home, entry, manifest=None):
+    """R1.6 — G-VARIANT-COPY findings of one question against EVERY writing-pool past question of its ladder scope (the
+    questions a writer is shown — a recorded variant_of is never trusted to name the only one). [] when there is no
+    ladder, scope or pool. Never raises."""
+    try:
+        b = bs if isinstance(bs, dict) else {}
+        exam = b.get('exam_code') or b.get('exam')
+        lad = bv_load_ladder(exam, home) if exam else None
+        if not isinstance(lad, dict):
+            return []
+        e = entry if isinstance(entry, dict) else {}
+        sc = bc.ld_scope_for(lad, e.get('subject') or bc.nf_subject_key(e, manifest or {}), e.get('subtopic_id'))
+        if not sc:
+            return []
+        out = []
+        for i, x in sorted((lad.get('examples') or {}).items()):
+            if isinstance(x, dict) and x.get('scope') == sc:
+                for f in bv_variant_copy(e, x.get('text'), i):
+                    if f not in out:
+                        out.append(f)
+        return out
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
 def bv_gate_context(bs, home, q, entry, manifest=None, figure_plan=None, granted=None):
     """The per-question gate context of the STEP A2 pre-review (release 2026.11.24 onward): figure granted by the
     paper's figure plan (FG-5), the exam's measured ask form (D1), the planned statement count (RP-2), the slot's
@@ -2752,7 +2898,10 @@ def bv_gate_context(bs, home, q, entry, manifest=None, figure_plan=None, granted
     nsm = sf.get('n_statements') if isinstance(sf.get('n_statements'), dict) else {}
     nst = nsm.get(str(q))
     psp = (b.get('shape_plan') or {}).get(str(q)) if isinstance(b.get('shape_plan'), dict) else None
-    return {'figure_granted': str(q) in granted,
+    # R1.6 (C_PYQ_VARIANT, frozen per paper): no question may reuse a writing-pool past question's structure or option set
+    _vf = bv_variant_findings(b, home, e, manifest) if bc.r15_on(b.get('r15_flags'), 'C_PYQ_VARIANT') else []
+    return {**({'variant_findings': _vf} if _vf else {}),
+            'figure_granted': str(q) in granted,
             'ask_form': afm.get(str(e.get('section') or '')) or afm.get('*'),
             'n_statements': nst if isinstance(nst, int) and not isinstance(nst, bool) else None,
             # release 2026.11.25 (P6): the slot's frozen S3-12d shape — pre-review G-SHAPEPLAN (non-blocking)
@@ -3407,7 +3556,10 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
             _rk0 = str(((_e.get('bv') or {}).get('rung')) or 0)
             if int((((_st_bv.get('prereview') or {}).get(_q) or {}).get(_rk0)) or 0) >= int(bc.BC_PREREVIEW_TRIES):
                 _top0 = bool(_labs_bv) and _tgt_bv.get(_q) == _labs_bv[-1]
-                for _hx in [x for x in bc.qg_item_gates(_e, _ans_bv.get(_q), _top0) if bc.r3_hard_gate(x)]:
+                # R1.6: a copy still open after the pre-review tries enters the ladder too (C_PYQ_VARIANT papers only)
+                _vctx = ({'variant_findings': bv_variant_findings(_bs_bv, home, _e, _man_bv)}
+                         if bc.r15_on(_bs_bv.get('r15_flags'), 'C_PYQ_VARIANT') else None)
+                for _hx in [x for x in bc.qg_item_gates(_e, _ans_bv.get(_q), _top0, context=_vctx) if bc.r3_hard_gate(x)]:
                     if 'GATE: ' + _hx not in (_fnd_bv.get(_q) or []):
                         _fnd_bv.setdefault(_q, []).append('GATE: ' + _hx)
         _e.setdefault('subject', bc.nf_subject_key(_e, _man_bv))
@@ -4314,17 +4466,22 @@ def early_write_brief(exam, n, k, home='/home/claude', manifest=None, ladder=Non
         if isinstance(_sec, dict):
             granted |= {str(x) for x in (_sec.get('granted') or [])}
     slots = []
+    _vused = bc.r15_variant_used(cm)                    # R1.6: sources already used in this paper
     for q in qs:
         sid = (bs.get('subtopic_by_qnum') or {}).get(q)
         sj = bc.nf_subject_key({'subtopic_id': sid}, man)
         sc = bc.ld_scope_for(lad, sj, sid) if isinstance(lad, dict) else None
         try:
-            pk = bc.r3_author_packet({'q': q, 'band': tg.get(q), 'qtype': 'mcq', 'subtopic_id': sid, 'ask_format': None,
-                                      'subject': sj, 'shape': (bs.get('shape_plan') or {}).get(q)},
-                                     lad, labs, mode,
+            _sl = {'q': q, 'band': tg.get(q), 'qtype': 'mcq', 'subtopic_id': sid, 'ask_format': None,
+                   'subject': sj, 'shape': (bs.get('shape_plan') or {}).get(q)}
+            _var = bc.r15_variant_for(bs.get('r15_flags'), lad, sc, dict(_sl, stimulus=bc.r15_variant_stimulus(bs, q)),
+                                      labs, mode, _vused)
+            if _var:
+                _vused.append(_var['id'])
+            pk = bc.r3_author_packet(_sl, lad, labs, mode,
                                      floors=bc.ld_floor_for(lad, sc, sid) if sc else None,
                                      used_in_subtopic=bc.rp_prior_skills(dict(cm, **{q: {'subtopic_id': sid}}), q),
-                                     notation=bc.math_notation_for(bs.get('math_typeset'), sj, sid))
+                                     notation=bc.math_notation_for(bs.get('math_typeset'), sj, sid), variant=_var)
         except Exception as _ex:                        # noqa: BLE001 — a slot without a packet is written today's way
             pk = {'unavailable': f'{type(_ex).__name__}'}
         try:
@@ -5864,6 +6021,111 @@ def _r12_fa_self_test(check):
               and _rp15['band_changes'] and all(v[1] == 'Hard' for v in _rp15['band_changes'].values()))
     check('r12_od15_never_raises', od15_rerank_jobs('ZZ', 9, home='/nonexistent', echo=False)['jobs'] == []
           and od15_rerank_report('ZZ', 9, home='/nonexistent', echo=False)['verdict'] == 'not measurable')
+
+
+def _r16_fa_self_test(check):
+    """Release 2026.12.24 R1.6 — G-VARIANT-COPY: structure tags with bracket atoms, copies caught (big structure, two
+    small, all of a source, stereo-only change, 3+ substantive options), new questions passed (one small shared reagent,
+    combination labels, numbers), the gate context only for a paper frozen with C_PYQ_VARIANT, and the early-write brief
+    giving sibling slots different sources."""
+    import tempfile as _tf, os as _os, json as _js
+    src = ("Identify the major product.\n(1)  (2)  (3)  (4) \n(1) [structure: CC(C)[C@@H]1C[C@@H](C)C[C@H](O)[C@@H]1O]\n"
+           "[structure: CC(C)[C@@H]1C[C@@H](C)CC[C@@H]1Cl]\n[structure: CCO]\n[conditions: NaOEt; EtOH]")
+    check('r16_fa_structure_tags', variant_text_structures(src) == ['CC(C)[C@@H]1C[C@@H](C)C[C@H](O)[C@@H]1O',
+                                                                   'CC(C)[C@@H]1C[C@@H](C)CC[C@@H]1Cl', 'CCO']
+          and variant_text_structures('no tags') == [] and variant_text_structures('[structure: C[C@H') == []
+          and variant_text_structures(None) == [])
+    big = {'figure_dicts': [{'smiles': 'CC(C)[C@@H]1C[C@@H](C)CC[C@@H]1Cl'}]}
+    stereo = {'figure_dicts': [{'smiles': 'CC(C)[C@H]1C[C@H](C)CC[C@H]1Cl'}]}
+    rxn = {'figure_dicts': [{'smiles': 'CC(C)[C@@H]1C[C@@H](C)CC[C@@H]1Cl>>CC(C)C1=CC(C)CCC1'}]}
+    newq = {'figure_dicts': [{'smiles': 'CC1CCC(CC1)OS(=O)(=O)c1ccc(C)cc1'}, {'smiles': 'CCO'}], 'option_texts': ['A only', 'B only']}
+    check('r16_fa_copy_caught', bool(bv_variant_copy(big, src, 'P')) and bool(bv_variant_copy(stereo, src, 'P'))
+          and bool(bv_variant_copy(rxn, src, 'P')) and bool(bv_variant_copy({'starting_smiles': 'CC(C)[C@@H]1C[C@@H](C)CC[C@@H]1Cl'}, src, 'P'))
+          and bv_variant_copy(big, src, 'P')[0].startswith('G-VARIANT-COPY'))
+    check('r16_fa_new_question_passes', bv_variant_copy(newq, src, 'P') == [] and bv_variant_copy({}, src, 'P') == []
+          and bv_variant_copy(None, None) == [] and bv_variant_copy(big, 'no structures here', 'P') == [])
+    src2 = "Which reagent?\n(1) Ethyl acetoacetate (2) Diethyl malonate (3) Meldrum's acid (4) Acetone\n[structure: CCO]"
+    check('r16_fa_options', bool(bv_variant_copy({'option_texts': ['Ethyl acetoacetate', 'diethyl  malonate', "Meldrum's acid", 'Butanone']}, src2, 'P'))
+          and bv_variant_copy({'option_texts': ['Ethyl acetoacetate', 'Diethyl malonate', 'Butanone', 'Pentanone']}, src2, 'P') == []
+          and bv_variant_copy({'option_texts': ['A and B only', 'B and C only', 'A, B and C only', 'A and D only']},
+                              "Q\n(1) A and B only (2) B and C only (3) A, B and C only (4) A and D only", 'P') == []
+          and bv_variant_copy({'option_texts': ['7', '3', '4', '8']}, "Q\n(1) 7 (2) 3 (3) 4 (4) 8", 'P') == [])
+    two_small = "Q\n[structure: CC(C)CC(C)=O]\n[structure: CC(C)(C)C=O]\n[structure: CCCCCCCCCCCC]"
+    check('r16_fa_two_small_or_all', bool(bv_variant_copy({'figure_dicts': [{'smiles': 'CC(C)CC(C)=O'}, {'smiles': 'CC(C)(C)C=O'}]}, two_small, 'P'))
+          and bv_variant_copy({'figure_dicts': [{'smiles': 'CC(C)CC(C)=O'}]}, two_small, 'P') == []
+          and bool(bv_variant_copy({'figure_dicts': [{'smiles': 'CC(C)CC(C)=O'}]}, "Q\n[structure: CC(C)CC(C)=O]\n[structure: CCO]", 'P')))
+    lad = {'examples': {'P1': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'ask_format': 'forward_product', 'text': src},
+                        'P2': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'ask_format': 'forward_product', 'text': 'hard two'},
+                        'P9': {'scope': 'ic', 'band': 'Hard', 'subtopic_id': 'ic.x.y', 'text': src}},
+           'scope_of': {'oc': 'oc', 'ic': 'ic'}, 'scopes': {'oc': {}, 'ic': {}}}
+    with _tf.TemporaryDirectory() as _h:
+        _js.dump(lad, open(_os.path.join(_h, 'EX_difficulty_ladder.json'), 'w'))
+        _e = dict(big, subtopic_id='oc.mech.add', subject='oc')
+        _sc = bc.ld_scope_for(lad, 'oc', 'oc.mech.add')
+        _on = bv_gate_context({'exam_code': 'EX', 'r15_flags': {'C_PYQ_VARIANT': True}}, _h, '1', _e)
+        _off = bv_gate_context({'exam_code': 'EX'}, _h, '1', _e)
+        _new = bv_gate_context({'exam_code': 'EX', 'r15_flags': {'C_PYQ_VARIANT': True}}, _h, '1', dict(newq, subtopic_id='oc.mech.add', subject='oc'))
+        _noexam = bv_gate_context({'r15_flags': {'C_PYQ_VARIANT': True}}, _h, '1', _e)
+        check('r16_fa_gate_context', _sc == 'oc' and any(x.startswith('G-VARIANT-COPY') for x in _on.get('variant_findings', []))
+              and 'variant_findings' not in _off and 'variant_findings' not in _new and 'variant_findings' not in _noexam
+              and {k: v for k, v in _on.items() if k != 'variant_findings'} == _off
+              and any(x.startswith('G-VARIANT-COPY') for x in bc.qg_item_gates(_e, None, True, _on)))
+        # early-write brief: two Hard slots of one subtopic get DIFFERENT sources; a Medium slot gets none
+        _bs = {'exam_code': 'EX', 'r15_flags': {'C_EARLY_WRITE': True, 'C_PYQ_VARIANT': True}, 'difficulty_mode': 'ladder',
+               'batch_plan': [{'batch_id': '1', 'q_start': 1, 'q_end': 3}], 'difficulty_labels': ['Easy', 'Medium', 'Hard'],
+               'difficulty_plan_target': {'1': 'Hard', '2': 'Hard', '3': 'Medium'},
+               'subtopic_by_qnum': {'1': 'oc.mech.add', '2': 'oc.mech.add', '3': 'oc.mech.add'}}
+        _js.dump(_bs, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _js.dump({'concept_map': {}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _br = early_write_brief('EX', 1, 1, home=_h, ladder=lad, manifest={'subject_of': {}})
+        _vs = [((x.get('packet') or {}).get('variant_source') or {}).get('id') for x in _br.get('slots') or []]
+        _bs2 = dict(_bs, r15_flags={'C_EARLY_WRITE': True})
+        _js.dump(_bs2, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _br2 = early_write_brief('EX', 1, 1, home=_h, ladder=lad)
+        check('r16_fa_early_brief_sources', _br.get('ok') and len(_vs) == 3 and _vs[0] and _vs[1] and _vs[0] != _vs[1]
+              and _vs[2] is None and all('variant_source' not in (x.get('packet') or {}) for x in _br2.get('slots') or []))
+    # STEP A2 shell: a copy is sent back BC_PREREVIEW_TRIES times, then reviewed with the copy as a HARD finding — the
+    # review is followed by a rung-1 rewrite naming it (a paper without the switch: reviewed at once, no finding)
+    _src = "Identify the product.\n(1) [structure: CC(C)[C@@H]1C[C@@H](C)CC[C@@H]1Cl]\n"
+    _ld = {'examples': {'P1': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'ask_format': 'forward_product',
+                               'text': _src}}, 'anchors': {}, 'scope_of': {'oc': 'oc'}, 'scopes': {'oc': {}}}
+
+    def _shell(flags):
+        _h = _tf.mkdtemp()
+        _js.dump(_ld, open(_os.path.join(_h, 'EX_difficulty_ladder.json'), 'w'))
+        _cm = {'1': {'stem_text': 'Identify the major product formed when the substrate shown reacts with NaOEt in hot ethanol.',
+                     'option_texts': ['alkene A', 'alkene B', 'ether C', 'alcohol D'], 'subtopic_id': 'oc.mech.add',
+                     'qtype': 'mcq', 'subject': 'oc', 'figure_dicts': [{'smiles': 'CC(C)[C@@H]1C[C@@H](C)CC[C@@H]1Cl', 'role': 'stem'}]}}
+        _js.dump({'concept_map': _cm, 'answers': {'1': 1}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _b = {'exam_code': 'EX', 'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 1}], 'current_batch': 1,
+              'difficulty_mode': 'ladder', 'difficulty_labels': ['Easy', 'Medium', 'Hard'], 'difficulty_plan_target': {'1': 'Hard'}}
+        if flags is not None:
+            _b['r15_flags'] = flags
+        _js.dump(_b, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _st = []
+        for _k in range(4):
+            _r = bv_batch_step('EX', 1, home=_h, echo=False)
+            _st.append(_r.get('status'))
+            if _r.get('status') == 'jobs_out':
+                break
+        for _d in _r.get('jobs') or []:
+            _it = {x['q']: {'band': 'Medium', 'answer': 1, 'confidence': 'high', 'assumptions': [], 'single_answer': 'yes',
+                            'leak_or_paraphrase': 'none', 'distractor_existence_and_class': 'ok', 'consistency_and_names': 'ok',
+                            'selectivity_basis': 'clean', 'moves': ['m'], 'decisions': 3, 'rationale': 'r'}
+                   for x in _js.load(open(_os.path.join(_d, 'packet.json')))['items']}
+            _js.dump({'items': _it}, open(_os.path.join(_d, 'result.json'), 'w'))
+        open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'a').write(
+            '\n'.join(_d + ' REVIEW DONE' for _d in _r.get('jobs') or []) + '\n')
+        _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _it1 = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']['items']['1']
+        return _st, _r2.get('status'), _it1
+    _st_on, _s2_on, _i_on = _shell(bc.r15_flags_now())
+    _st_off, _s2_off, _i_off = _shell(None)
+    _rs_on = ' '.join((_i_on.get('climb_brief') or {}).get('reasons') or [])
+    check('r16_fa_shell_copy_enters_ladder',
+          _st_on == ['rewrite'] * int(bc.BC_PREREVIEW_TRIES) + ['jobs_out'] and _s2_on == 'rewrite' and _i_on.get('rung') == 1
+          and 'G-VARIANT-COPY' in _rs_on and 'finding' in ((_i_on.get('climb_brief') or {}).get('problems') or [])
+          and _st_off == ['jobs_out'] and 'G-VARIANT-COPY' not in ' '.join((_i_off.get('climb_brief') or {}).get('reasons') or []))
 
 
 def _r15c_fa_self_test(check):
@@ -9171,6 +9433,7 @@ def self_test():
     _r131_fa_self_test(check)                # release 2026.12.16 R1.3.1 B3 / B4 / B6.4 (GAP-2026-12-07-R1.3.1-PLAN rev 2)
     _r15b_fa_self_test(check)                # release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3)
     _r15c_fa_self_test(check)                # release 2026.12.23 R1.5c
+    _r16_fa_self_test(check)                 # release 2026.12.24 R1.6 (PYQ variant, G-VARIANT-COPY)
     _r132_fa_self_test(check)                # release 2026.12.17 R1.3.2 R2-2 / R2-3 (GAP-2026-12-07-R1.3.2-PLAN rev 2)
     _r133_fa_self_test(check)                # release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")

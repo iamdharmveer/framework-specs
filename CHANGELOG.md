@@ -1,5 +1,45 @@
 # Changelog
 
+## 2026.12.24 — R1.6: Hard questions written as variants of real past Hard questions (owner decision 2026-12-12)
+
+(over release 2026.12.23. blueprint_core v2.27; final_assembly v1.44.0; Framework_MockTestCreate v8.28. No new HARD
+STOP, no new loop, no change to the key rule, the 2-of-3 quorum, adjudication, the ladder, the difficulty measurement,
+rendering, figure proofs, STEP A3 binding or the two delivered files. LEAN_AGENT_DEFS, SKILL, Orchestrate, DeliveryFooter
+and bootstrap unchanged.)
+
+**Why.** Six benches, 248 reviewed texts on Hard slots: 11 reached Hard; first drafts 4 of 101. The texts that reached
+Hard had a chain of about 3+ dependent decisions, never settled by one fact and never given the step in the stem (10 of
+90 such texts reached Hard; 1 of 158 others). The writer is shown the levers and up to 3 past examples as background and
+writes from memory: textbook settings, shorter chains. A writer sent back for content (R0.5a floor) changed nothing in
+34 of 35 cases. Owner: "you have previous year hard questions as reference — make similar hard questions in the first
+instance; just never copy a PYQ as it is."
+
+**Change (switch C_PYQ_VARIANT, frozen per paper in batch_state['r15_flags']; a paper started earlier keeps its record).**
+- STEP A: a top-band slot's author packet carries `variant_source` — ONE real past question of that band from the
+  ladder's WRITING POOL (never a grading anchor), from the slot's own subtopic or its topic only, least used in the paper
+  first, deterministic — and a VARIANT line: keep its chain of decisions and complexity, change the substance / reagents /
+  data so the answer differs, own stem and options, keep the slot's subtopic and planned ask type, prove the key, record
+  'variant_of'. A rung rewrite gets the next source; a PRE-REVIEW fix keeps its source. No source in the subtopic or topic
+  (CSIR organic: 4 of 16 Hard slots) = the packet exactly as before. Early drafts (G-11) get the same sources.
+- G-VARIANT-COPY (hard pre-review gate, R3_HARD_GATES): a question that reuses any writing-pool question's structures
+  (stereo-free canonical: one of 10+ heavy atoms, two smaller, or all of them) or 3+ of its substantive options (not
+  numbers, not combination labels) is sent back before review (BC_PREREVIEW_TRIES per rung); still a copy after that, it
+  is reviewed with the copy as a HARD finding and rewritten at the next rung from the next source. Only a writer that
+  copies at every rung ends the slot as the ladder ends any unresolved hard gate: delivered with the finding disclosed
+  (AMBER). Wording copies stay with G-PYQ-DIST (unchanged); reviewers still check D-PARAPHRASE.
+
+**Verified.** Final check (2026-12-13) found and fixed one defect before release: the STEP A2 step that turns a hard gate
+still open after the pre-review tries into a ladder finding read the gates without the copy findings (a copy would have
+been reviewed and settled like a clean text); it now passes them (shell-level self-test r16_fa_shell_copy_enters_ladder).
+On the six benches' 309 reviewed texts the gate flags 0 (no false copy); a copy of each of the 35
+writing-pool questions with structures is caught 33 times (the 2 others hold only CO2 / water / EtI — their copies are
+G-PYQ-DIST's). On the R1.5b paper 12 of 16 Hard slots get a source. Engine self-tests; differential against 2026.12.23
+with the switch off; full CI (validate.yml) green.
+
+**Correction to the R1.5c analysis.** The molecule-size figures quoted on 2026-12-12 (~10 vs ~17 heavy atoms, r = 0.56)
+came from a parser that dropped every structure with bracket atoms. Measured correctly: past organic questions average
+about 15 heavy atoms at every level (r = 0.16), drafts about 11. Decision depth is the measure that separates Hard.
+
 ## 2026.12.23 — R1.5c (safe scope, owner decision 2026-12-12): room-estimate fix, adjudicator groups of 8, worker token-log backfill; difficulty and correctness unchanged — every exam
 
 (over release 2026.12.22. blueprint_core v2.26; final_assembly v1.43.0; bootstrap; Framework_MockTestCreate v8.27;

@@ -2387,6 +2387,13 @@ History moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN
 #              stem_format. No new gate/rule — pure closure.
 ```
 
+Entry v8.27 moved at framework release 2026.12.24 R1.6 (v8.28 supersedes).
+
+```
+# v8.27 — 2026-12-12 — release 2026.12.23 R1.5c: new papers freeze C_ADJ_GROUP8 ON (LAW-BC-4: up to 8 disputes per
+#   adjudicator job). A paper frozen earlier keeps its own record. Entry v8.26 moved to SPEC_HISTORY.md.
+```
+
 Entry v8.26 moved at framework release 2026.12.23 R1.5c (v8.27 supersedes).
 
 ```

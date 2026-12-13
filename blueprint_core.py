@@ -42,6 +42,10 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.27 (2026-12-12) — release 2026.12.24 R1.6. NEW frozen switch C_PYQ_VARIANT: ld_variant_source / r15_variant_for /
+      r15_variant_used choose ONE writing-pool past question of the slot's band, subtopic or topic, least used first;
+      r3_author_packet(variant=) adds 'variant_source' and the VARIANT_GUIDANCE line (no variant = packet unchanged);
+      G-VARIANT-COPY joins R3_HARD_GATES and qg_item_gates reads context 'variant_findings'.
     v2.26 (2026-12-12) — release 2026.12.23 R1.5c. NEW frozen switch C_ADJ_GROUP8 (G-18): r15_adj_per_job ->
       BC_ADJ_PER_JOB_R15C 8, else BC_ADJ_PER_JOB 4. A paper frozen earlier keeps its record. No new HARD STOP, no loop.
     v2.25 (2026-12-11) — release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3). NEW switches frozen per paper
@@ -11434,6 +11438,74 @@ def _r15b_self_test(check):
                 break
     check('r15b_fuzz_400_lives_invariants', not _bad and not _div)
 
+def _r16_self_test(check):
+    """Release 2026.12.24 R1.6 — C_PYQ_VARIANT: source choice (top band only, subtopic / topic only, writing pool only,
+    least used first, deterministic, every switch / mode off path), the packet (byte-identical without a variant), the
+    used list, and the G-VARIANT-COPY gate hook."""
+    L3 = ['Easy', 'Medium', 'Hard']
+    lad = {'examples': {
+        'P1': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'ask_format': 'forward_product', 'text': 'hard one'},
+        'P2': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'ask_format': 'intermediate', 'text': 'hard two'},
+        'P3': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.path', 'ask_format': 'forward_product', 'text': 'topic'},
+        'P4': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.stereo.x', 'ask_format': 'forward_product', 'text': 'other'},
+        'P5': {'scope': 'oc', 'band': 'Medium', 'subtopic_id': 'oc.mech.add', 'ask_format': 'forward_product', 'text': 'med'},
+        'P6': {'scope': 'ic', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'ask_format': 'forward_product', 'text': 'scope'},
+        'P7': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'ask_format': 'forward_product', 'text': '  '}},
+        'anchors': {'A1': {'scope': 'oc', 'p': 0.9, 'subtopic_id': 'oc.mech.add', 'text': 'anchor'}}}
+    F = {'C_PYQ_VARIANT': True}
+    sl = {'q': '3', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'shape': 'forward_product'}
+    v1 = r15_variant_for(F, lad, 'oc', sl, L3, R3_MODE_LADDER, [])
+    check('r16_variant_same_subtopic_same_format_first', v1 is not None and v1['id'] == 'P1' and v1['text'] == 'hard one')
+    v2 = r15_variant_for(F, lad, 'oc', sl, L3, R3_MODE_LADDER, ['P1'])
+    v3 = r15_variant_for(F, lad, 'oc', sl, L3, R3_MODE_LADDER, ['P1', 'P2'])
+    v4 = r15_variant_for(F, lad, 'oc', sl, L3, R3_MODE_LADDER, ['P1', 'P2', 'P3'])
+    check('r16_variant_least_used_then_topic_never_other_topic',
+          v2['id'] == 'P2' and v3['id'] == 'P3' and v4['id'] == 'P1'
+          and all(r15_variant_for(F, lad, 'oc', sl, L3, R3_MODE_LADDER, u)['id'] != 'P4' for u in ([], ['P1'], ['P1', 'P2', 'P3'])))
+    check('r16_variant_deterministic', r15_variant_for(F, lad, 'oc', sl, L3, R3_MODE_LADDER, []) == v1
+          and ld_variant_source(lad, 'oc', 'oc.mech.add', 'Hard', None, '7', []) == ld_variant_source(lad, 'oc', 'oc.mech.add', 'Hard', None, '7', []))
+    check('r16_variant_off_paths',
+          r15_variant_for({}, lad, 'oc', sl, L3, R3_MODE_LADDER) is None
+          and r15_variant_for(None, lad, 'oc', sl, L3, R3_MODE_LADDER) is None
+          and r15_variant_for({'C_PYQ_VARIANT': 'yes'}, lad, 'oc', sl, L3, R3_MODE_LADDER) is None
+          and r15_variant_for(F, lad, 'oc', dict(sl, band='Medium'), L3, R3_MODE_LADDER) is None
+          and r15_variant_for(F, lad, 'oc', sl, L3, R3_MODE_LEGACY) is None
+          and r15_variant_for(F, lad, None, sl, L3, R3_MODE_LADDER) is None
+          and r15_variant_for(F, None, 'oc', sl, L3, R3_MODE_LADDER) is None
+          and r15_variant_for(F, {'examples': 'x'}, 'oc', sl, L3, R3_MODE_LADDER) is None
+          and r15_variant_for(F, lad, 'oc', dict(sl, subtopic_id='oc.nomen.y'), L3, R3_MODE_LADDER) is None
+          and r15_variant_for(F, lad, 'oc', sl, [], R3_MODE_LADDER) is None
+          and r15_variant_for(F, lad, 'oc', 'bad', L3, R3_MODE_LADDER) is None
+          and r15_variant_for(F, lad, 'oc', sl, L3, R3_MODE_COUNTED)['id'] == 'P1')
+    _cm = {'1': {'variant_of': 'P1'}, '2': {}, '3': {'variant_of': 'P2'}, '4': 'x'}
+    check('r16_variant_used', r15_variant_used(_cm) == ['P1', 'P2'] and r15_variant_used(None) == [] and r15_variant_used({}) == [])
+    _slot = {'q': '3', 'band': 'Hard', 'qtype': 'mcq', 'subtopic_id': 'oc.mech.add', 'ask_format': None, 'subject': None, 'shape': None}
+    _p0 = r3_author_packet(_slot, lad, L3, R3_MODE_LADDER)
+    _p1 = r3_author_packet(_slot, lad, L3, R3_MODE_LADDER, variant=v1)
+    _pm = r3_author_packet(dict(_slot, band='Medium'), lad, L3, R3_MODE_LADDER, variant=v1)
+    check('r16_packet_unchanged_without_variant',
+          _p0 == r3_author_packet(_slot, lad, L3, R3_MODE_LADDER, variant=None) == r3_author_packet(_slot, lad, L3, R3_MODE_LADDER, variant={})
+          and 'variant_source' not in _p0 and 'variant_source' not in _pm
+          and r3_author_packet(_slot, lad, L3, R3_MODE_LADDER, variant={'id': 'P1', 'text': ' '}) == _p0)
+    check('r16_packet_with_variant', _p1['variant_source']['id'] == 'P1' and _p1['variant_source']['text'] == 'hard one'
+          and _p1['guidance'][0].startswith('VARIANT:') and "'variant_of': 'P1'" in _p1['guidance'][0]
+          and _p1['guidance'][1:] == _p0['guidance'] and {k: v for k, v in _p1.items() if k not in ('variant_source', 'guidance')}
+          == {k: v for k, v in _p0.items() if k != 'guidance'})
+    _e = {'option_texts': ['a', 'b']}
+    check('r16_gate_hook_hard', 'G-VARIANT-COPY' in R3_HARD_GATES and r3_hard_gate('G-VARIANT-COPY: 1 structure(s) …')
+          and any(x.startswith('G-VARIANT-COPY') for x in qg_item_gates(_e, None, True, {'variant_findings': ['G-VARIANT-COPY: x', 'junk']}))
+          and not any('junk' in x for x in qg_item_gates(_e, None, True, {'variant_findings': ['G-VARIANT-COPY: x', 'junk']}))
+          and qg_item_gates(_e, None, True, {}) == qg_item_gates(_e, None, True, None)
+          and not any(x.startswith('G-VARIANT-COPY') for x in qg_item_gates(_e, None, True, {})))
+    check('r16_switch_frozen', 'C_PYQ_VARIANT' in R15_SWITCHES and r15_flags_now()['C_PYQ_VARIANT'] is True)
+    check('r16_stimulus_member_gets_none', r15_variant_for(F, lad, 'oc', dict(sl, stimulus=True), L3, R3_MODE_LADDER) is None
+          and r15_variant_stimulus({'passage_linked_qs': [3, 4]}, '3') and r15_variant_stimulus({'cloze_linked_qs': ['5']}, 5)
+          and r15_variant_stimulus({'stimulus_groups': {'g1': {'qnums': [7, 8]}}}, '8')
+          and r15_variant_stimulus({'stimulus_groups': {'g1': {'members': ['9']}}}, 9)
+          and not r15_variant_stimulus({'stimulus_groups': {}, 'passage_linked_qs': []}, '3')
+          and not r15_variant_stimulus(None, '3') and r15_variant_stimulus({'stimulus_groups': 'bad'}, '3') is False)
+
+
 def _r131_self_test(check):
     """Release 2026.12.16 R1.3.1 (GAP-2026-12-07-R1.3.1-PLAN rev 2) — B5: the stated-assumption lookup on the R1.3 bench's
     failing quotes (separators, dash forms, figure text); OD-1: K-PAT counts a 3- or 4-key cycle over 2p keys."""
@@ -17283,6 +17355,7 @@ PYQ_IMAGE_ANALYSIS:
     _r13_self_test(check)                    # release 2026.12.15 R1.3 (R1.3-TOKEN-SPEED-PLAN, owner Q2-B)
     _r131_self_test(check)                   # release 2026.12.16 R1.3.1 B5 / OD-1 (GAP-2026-12-07-R1.3.1-PLAN rev 2)
     _r15b_self_test(check)                   # release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3)
+    _r16_self_test(check)                    # release 2026.12.24 R1.6 (PYQ variant for top-band slots)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -32952,11 +33025,15 @@ C_SETTLE_OR_REVERT = True           # G-13: no rung-2/3 climb while a clean vers
 C_SETTLE_REPAIR = True              # G-19: one rung-free repair of a rung-1 text above every clean version but broken
 #                                    (R1.5b bench: Q19's repair delivered Medium where the clean fallback was Easy — kept)
 C_EARLY_WRITE = True                # G-11: a READY standby drafts batch b+1 while batch b is reviewed (drafts file only)
+C_PYQ_VARIANT = True                # R1.6 (release 2026.12.24): a top-band slot is written as a VARIANT of ONE real past
+#                                     top-band question of its subtopic (or topic) from the ladder's WRITING POOL — same
+#                                     chain of decisions and complexity, new structures / data / wording; G-VARIANT-COPY
+#                                     sends back a question that reuses a writing-pool question's structure or options
 C_ADJ_GROUP8 = True                 # R1.5c G-18 (release 2026.12.23): 2+ disputed questions of a round share adjudicator
 #                                     jobs of up to BC_ADJ_PER_JOB_R15C (8) instead of BC_ADJ_PER_JOB (4) — each row is
 #                                     still judged alone (same brief, packet rows, per-row sha, failed-row re-ask)
 R15_SWITCHES = ('C_GATE_SHORT', 'C_WORKER_TURN_LOG', 'C_JOBPACK', 'C_ADJ_WITH_REWRITE', 'C_SETTLE_OR_REVERT',
-                'C_SETTLE_REPAIR', 'C_EARLY_WRITE', 'C_ADJ_GROUP8')
+                'C_SETTLE_REPAIR', 'C_EARLY_WRITE', 'C_ADJ_GROUP8', 'C_PYQ_VARIANT')
 
 
 def r15_flags_now():
@@ -36053,7 +36130,7 @@ def bc_shortcut_notes(solvers):
 
 
 def r3_author_packet(slot, ladder=None, labels=None, mode=None, examples=None, floors=None, used_in_subtopic=None,
-                     menu=None, notation=None):
+                     menu=None, notation=None, variant=None):
     """The writer's packet under modes 'ladder' and 'counted' (§6.7): the slot band IN WORDS, the archetype cards of
     the slot's scope (abstract features only), the levers H1-H7, up to 3 WRITING-POOL examples (never a grading
     anchor; release 2026.11.24 F1: taken from the ladder — ld_examples_for — when the caller passes none), the
@@ -36102,7 +36179,96 @@ def r3_author_packet(slot, ladder=None, labels=None, mode=None, examples=None, f
            else RUBRIC_RULE_R21}
     if isinstance(notation, str) and notation:      # v2.12 (C-E9): strict items only (bc.math_notation_for); else absent
         out['notation'] = notation
+    # R1.6 (C_PYQ_VARIANT): a top-band slot with a variant source (r15_variant_for) is written FROM that real past
+    # question; variant None = the packet exactly as before
+    if top and isinstance(variant, dict) and variant.get('id') and str(variant.get('text') or '').strip():
+        out['variant_source'] = {'id': str(variant['id']), 'text': str(variant['text']),
+                                 'subtopic_id': variant.get('subtopic_id'), 'ask_format': variant.get('ask_format')}
+        out['guidance'] = [VARIANT_GUIDANCE.replace('<ID>', str(variant['id']))] + list(out['guidance'])
     return out
+
+
+VARIANT_GUIDANCE = (
+    "VARIANT: write this question FROM the real past question in 'variant_source' (it measured at this level in the real "
+    "exam). Keep what makes it hard: the same chain of dependent decisions (at least as many) and a substance, data set "
+    "or scenario at least as complex (size, rings, stereocentres, steps). Make it a NEW question: change the specific "
+    "substance, reagents / conditions, data or scenario so the answer is different, and write your own stem and options "
+    "— never reuse its wording, any of its structures or its option set (G-VARIANT-COPY sends a copy back). Keep this "
+    "slot's subtopic and planned ask type; prove the key on YOUR question. Record quality 'variant_of': '<ID>'.")
+
+
+def ld_variant_source(ladder, scope, subtopic_id, band, ask_format=None, slot=None, used=None):
+    """R1.6 — ONE writing-pool question (never a grading anchor) of `band` for a variant, from the slot's own subtopic or
+    its topic only (a source of another topic would pull the question out of its subtopic): least used in this paper
+    first (`used`: the variant_of ids already recorded), then the same subtopic before the topic, then the same ask-format
+    family, then a hash of the slot (slots of one subtopic get different sources). {'id', 'text', 'subtopic_id',
+    'ask_format'} or None. Pure; never raises."""
+    try:
+        lad = ladder if isinstance(ladder, dict) else {}
+        ex = lad.get('examples') if isinstance(lad.get('examples'), dict) else {}
+        lv = _ld_levels(subtopic_id)[:2]                 # [the subtopic, its topic]
+        if not lv or not band:
+            return None
+        cnt = {}
+        for u in used or []:
+            cnt[str(u)] = cnt.get(str(u), 0) + 1
+        fam = fmt_family(ask_format) if ask_format else None
+        pool = []
+        for i, x in ex.items():
+            if not (isinstance(x, dict) and x.get('scope') == scope and x.get('band') == band
+                    and str(x.get('text') or '').strip()):
+                continue
+            sid = str(x.get('subtopic_id') or '')
+            lvl = next((n for n, l in enumerate(lv) if l and (sid == l or sid.startswith(l + '.'))), None)
+            if lvl is None:
+                continue
+            pool.append(((cnt.get(str(i), 0), lvl, 0 if (fam is None or fmt_family(x.get('ask_format')) == fam) else 1,
+                          _bv_sha([str(subtopic_id), str(slot), str(i)])[:12]), i, x))
+        if not pool:
+            return None
+        _k, i, x = sorted(pool, key=lambda t: t[0])[0]
+        return {'id': str(i), 'text': str(x['text']), 'subtopic_id': x.get('subtopic_id'), 'ask_format': x.get('ask_format')}
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def r15_variant_for(flags, ladder, scope, slot, labels, mode, used=None):
+    """R1.6 — the variant source for one slot ({'q', 'band', 'subtopic_id', 'ask_format' / 'shape'}) of a paper whose
+    FROZEN flags have C_PYQ_VARIANT on: top band only, ladder / counted mode only (never 'br1'), else None. Pure."""
+    try:
+        s = slot if isinstance(slot, dict) else {}
+        labs = _dl_labels(labels)
+        if s.get('stimulus'):                           # a passage / stimulus member is written with its set (today)
+            return None
+        if not r15_on(flags, 'C_PYQ_VARIANT') or not labs or s.get('band') != labs[-1] or not scope \
+                or str(mode or '') not in (R3_MODE_LADDER, R3_MODE_COUNTED):
+            return None
+        return ld_variant_source(ladder, scope, s.get('subtopic_id'), s.get('band'),
+                                 s.get('ask_format') or s.get('shape'), s.get('q'), used)
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def r15_variant_stimulus(batch_state, q):
+    """R1.6 — True when slot q belongs to a passage / cloze / stimulus set of the paper (passage_linked_qs,
+    cloze_linked_qs, stimulus_groups[g]['qnums'] / ['members']): such a slot gets no variant source. Pure; never raises."""
+    try:
+        b = batch_state if isinstance(batch_state, dict) else {}
+        qs = {str(x) for k in ('passage_linked_qs', 'cloze_linked_qs') for x in (b.get(k) or []) if not isinstance(x, (dict, list))}
+        for g in (b.get('stimulus_groups') or {}).values() if isinstance(b.get('stimulus_groups'), dict) else []:
+            if isinstance(g, dict):
+                for k in ('qnums', 'members'):
+                    qs |= {str(x) for x in (g.get(k) or []) if not isinstance(x, (dict, list))}
+        return str(q) in qs
+    except Exception:                                   # noqa: BLE001
+        return True
+
+
+def r15_variant_used(concept_map):
+    """R1.6 — every variant_of id recorded in this paper's concept_map, the slot being rewritten included (a rewrite of a
+    slot then takes a DIFFERENT source while one is left). Pure."""
+    return [str(e['variant_of']) for _q, e in sorted((concept_map or {}).items()) if isinstance(e, dict) and e.get('variant_of')] \
+        if isinstance(concept_map, dict) else []
 
 
 def _r3_family(ladder, scope, slot):
@@ -36756,7 +36922,7 @@ def qg_figure_share(items_by_subject, pyq_share_by_subject):
     return out
 
 
-R3_HARD_GATES = ('G-DEADROW', 'G-NUMERIC-RESOLVE', 'G-OPTION-SPACING', 'D-APPROX-COLLISION')   # still failing after the pre-review tries -> a hard finding (rung ladder);
+R3_HARD_GATES = ('G-DEADROW', 'G-NUMERIC-RESOLVE', 'G-OPTION-SPACING', 'D-APPROX-COLLISION', 'G-VARIANT-COPY')   # still failing after the pre-review tries -> a hard finding (rung ladder);
                                           # every other gate finding is disclosed AMBER, never a rung
 
 
@@ -36836,6 +37002,9 @@ def qg_item_gates(entry, key=None, top_band=False, context=None):
                    f"{canonical_shape(e.get('shape'))!r} — write the planned shape (or record shape_drift "
                    f"{{planned, delivered, reason}} when the fallback cannot keep it)")
     out += fig_stereo_check(e) + fig_scale_check(ctx.get('figure_specs'))       # release 2026.11.25 (F4)
+    # R1.6 (C_PYQ_VARIANT, frozen per paper): a question that reuses a writing-pool past question's structure or option
+    # set (final_assembly.bv_variant_copy) — a HARD gate (R3_HARD_GATES): sent back before review, then the rung ladder
+    out += [str(x) for x in (ctx.get('variant_findings') or []) if str(x).startswith('G-VARIANT-COPY')]
     if ctx.get('figure_granted') and not e.get('figure_files') \
             and not isinstance(e.get('bc_fallback'), dict):
         _fdf = [str(d.get('file')) for d in (e.get('figure_dicts') or []) if isinstance(d, dict) and d.get('file')]
