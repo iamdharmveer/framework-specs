@@ -1,5 +1,46 @@
 # Changelog
 
+## 2026.12.25 — R1.7: early drafting starts, no Medium level rewrites, variants on every Hard slot (owner decision 2026-12-13)
+
+(over release 2026.12.24. blueprint_core v2.28; final_assembly v1.45.0; bootstrap (early-write ask);
+Framework_MockTestCreate v8.29; Framework_MockTestOrchestrate v1.26.0. No new HARD STOP, no new loop, no change to the key
+rule, the 2-of-3 quorum, adjudication, the difficulty measurement, rendering, figure proofs, STEP A3 binding or the two
+delivered files. DeliveryFooter, SKILL and LEAN_AGENT_DEFS unchanged.)
+
+**Why (R1.6 bench, 2026-12-13, and 7 benches since R1.2).**
+1. EARLY-WRITE never started. The standby's token total was not logged, so the room test priced it at ROOM_UNKNOWN_READ:
+   440,000 + 130,000 + 94,000 + 60,000 = 724,000 > 660,000 -> NOT NEEDED every time. Batch-2 writing then took 11.7 min
+   in the batch's own time (R1.5b, where it ran: 6.4 min). Orchestrate O2-10 step 1 also said the STANDBY READY reply
+   "needs no action", against step 4 and O2-11.
+2. Medium slots: 28 of 28 across 7 benches were delivered Easy; their level rewrites lifted a level 0 times in 41.
+3. Variants: 3 of the 11 Hard slots offered a past question (Q4, Q11, Q13) recorded no variant_of, and rewrites reused
+   the first source ("use the SAME author packet") — the R1.6 note "a rung rewrite gets the next source" was not true
+   for the rewrite path. Variant first drafts placed at p 0.60 vs 0.45; all 3 Hard results were variant slots.
+
+**Change (three switches, frozen per paper in batch_state['r15_flags']; a paper started earlier keeps its record).**
+- C_EARLY_TOKEN_ASK: with no standby total logged, `--early-write-check` prints `EARLY-WRITE: TOKENS NEEDED b<K>` ONCE per
+  standby — log the standby's total, run the check again. Any logged standby reply (with or without a total) ends the
+  ask; the decision is then exactly R1.6's. Orchestrate O2-10 steps 1 and 4 say so.
+- C_MEDIUM_SETTLE: a miss whose ONLY open problem is the level, on the middle band of a 3-band ladder, settles at its
+  measured band at rung 0 (disclosed AMBER 'level_off_slot', exactly as after rung 1 today). Key, figure, finding and
+  repeat problems keep their full ladder; Hard slots and stimulus members are unchanged.
+- C_VARIANT_ALL (with C_PYQ_VARIANT): a top-band rung-0 text that records no variant_of is sent back ONCE
+  (G-VARIANT-MISSING, its own count — never a gate try, never a finding; the source is kept on bv 'variant_offer'). A
+  level-only rung-1 rewrite of a top-band slot gets the NEXT unused past question in its climb_brief ('variant_source',
+  'variant_line'); none left = the R1.6 brief. Used sources count rewrites (bv 'variant_ids'), so slots spread.
+
+**Final check (2026-12-13) found and fixed three defects before release.** (1) bootstrap turn_backfill copied the
+worker's total onto a standby reply logged without one (now asked for by O2-10 step 1), which made the room estimate
+count the next jobs_start as an unlogged turn (+60,000 phantom; test r17_standby_reply_never_backfilled). (2) A
+re-issued rewrite order (F8) would have given the brief a SECOND source each time; the source is now fixed per order
+(test r17_fa_reissue_keeps_source; STEP A2 shell: P2 kept over two re-issues). (3) A re-opened question could be asked
+G-VARIANT-MISSING again; bv 'variant_offer' now marks it asked.
+
+**Verified.** Engine self-tests (blueprint_core, final_assembly incl. STEP A2 shell runs: asked once then reviewed; the
+rewrite names P2 after P1 was offered; a Medium slot measured Easy settles at rung 0, the R1.6 switches rewrite it);
+every switch off = R1.6; full CI (validate.yml) green; read growth within tolerance (Create v8.28 and Orchestrate
+v1.25.0 entries moved verbatim to SPEC_HISTORY.md).
+
 ## 2026.12.24 — R1.6: Hard questions written as variants of real past Hard questions (owner decision 2026-12-12)
 
 (over release 2026.12.23. blueprint_core v2.27; final_assembly v1.44.0; Framework_MockTestCreate v8.28. No new HARD

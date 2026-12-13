@@ -1,6 +1,6 @@
-# Framework_MockTestCreate v8.28
-# v8.28 — 2026-12-12 — release 2026.12.24 R1.6: STEP A top-band VARIANT of a real past question; G-VARIANT-COPY.
-#   Entry v8.27 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.29
+# v8.29 — 2026-12-13 — release 2026.12.25 R1.7: variant asked once / next source on a level rewrite; Medium settle.
+#   Entry v8.28 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -675,7 +675,8 @@
          at most bc.BC_FALLBACK_FIGURE_ORDERS times per question (never reset); then R5b restores a qualifying FIGURE
          version once; else the reviewed text is kept WITH its figure, 'disclosed', AMBER 'fallback_figure_kept' (its
          figure record is put back). Bounded: it always ends settled / disclosed.
-         v8.19 (F-D3): a level-only miss of any band settles after rung 1 (bc.bc_level_settle_rung; B-2 applies).
+         v8.19 (F-D3): a level-only miss of any band settles after rung 1 (bc.bc_level_settle_rung; B-2 applies);
+         v8.29: a 3-band MIDDLE slot's level-only miss settles at rung 0 (bc.r15_medium_settle).
          A level miss alone settles at its
          measured band after rung 2 — after rung 1 for a top-band slot one band short (bc.bc_level_settle_rung) —
          (disclosed) and never takes rung 3; a top-band first draft whose only findings are computed shallowness gets
@@ -5021,8 +5022,8 @@ action: the same paper, the same two files, the same "continue".
            cards of the exam's hardest past questions (abstract features — never their text) and, for a top-band slot,
            the content floor. There is NO count target, NO 'aim inside the band', NO offset and NO self-count: the
            v6.3 / v7.1 (P3, P4) / v7.2 instructions below apply ONLY in mode 'br1'. Do not record author_counts.
-           v8.28 (R1.6): a packet 'variant_source' = write FROM that real past question as its VARIANT line says;
-           record 'variant_of'. G-VARIANT-COPY (hard pre-review gate, fa.bv_variant_copy) sends back a copy.
+           v8.28-29: a packet or climb_brief 'variant_source', or PRE-REVIEW G-VARIANT-MISSING (bv 'variant_offer') =
+           write FROM that past question as VARIANT says; record 'variant_of'. G-VARIANT-COPY sends back a copy.
            Make a top-band question hard with at least one real lever (coupled decisions, a hidden intermediate,
            data to translate, method choice, trap-resistant options) — never by adding rows, statements, species or
            named principles that do not feed one another; three fresh reviewers place it among real past questions
@@ -15858,7 +15859,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.28
+# END OF Framework_MockTestCreate v8.29
 # The v1.0 → v3.9 version summary that stood here: SPEC_HISTORY.md, section "Framework_MockTestCreate.md"
 #   (moved verbatim at release 2026.12.18 R1.3.3, T-5).
 # Total guard gates: 81 (see the §12 catalogue + §17 DoD, current through v5.70; the

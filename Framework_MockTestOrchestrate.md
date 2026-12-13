@@ -1,7 +1,6 @@
-# Framework_MockTestOrchestrate v1.25.0
-# v1.25.0 — 2026-12-11 — release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3): O2-10 step 4 EARLY-WRITE (G-11);
-#   O2-5 EARLY DRAFTS prefix; O2-11 worker_turn (G-15); O2-3 JOB-PACK / `q<n>_v<sha8>_adj` (G-14, G-12). Entry v1.24.0
-#   moved to SPEC_HISTORY.md.
+# Framework_MockTestOrchestrate v1.26.0
+# v1.26.0 — 2026-12-13 — release 2026.12.25 R1.7: O2-10 steps 1 / 4 — the standby's total is logged; TOKENS NEEDED.
+#   Entry v1.25.0 moved to SPEC_HISTORY.md.
 
 ## O0-1 — Why this spec exists
 
@@ -329,8 +328,7 @@ READS the batch just delivered, never inside a batch's time:
    a session start report or a GRADE_REQUEST, carry on with it at once (the standby never delays a job wave and is not
    one of its `parallel_jobs_max` jobs). v1.14.0: right before starting it, log
    `python3 bootstrap.py --timing-log worker_start --agent standby` (O2-11). The standby reads under its own role (it never touches the
-   current worker's read or any paper file), proves its read, and replies `STANDBY READY`; that reply needs no action
-   and nothing is printed for it.
+   current worker's read or any paper file), proves its read, and replies `STANDBY READY`: log it (O2-11), then step 4.
 2. On the next message O2-5 does not send to the current worker: `python3 bootstrap.py --standby-status`. `STANDBY:
    READY` -> log `standby_used` (O2-11, v1.14.0), then send the ORCHESTRATOR MESSAGE to the standby (the resume tool);
    it promotes its read and continues as a
@@ -344,7 +342,8 @@ READS the batch just delivered, never inside a batch's time:
 4. v1.25.0 EARLY-WRITE (G-11, frozen per paper). On the standby's `STANDBY READY` reply and after every jobs_start of a
    GRADE_REQUEST run `python3 bootstrap.py --early-write-check --exam <E> --paper <N>`. On `EARLY-WRITE: START b<K>`,
    only if your tool can message the standby IN THE BACKGROUND, send it the output of `python3 bootstrap.py
-   --early-write-prompt <K> --exam <E> --paper <N>` and log `--timing-log early_write_start --batch <K>`; else nothing.
+   --early-write-prompt <K> --exam <E> --paper <N>` and log `--timing-log early_write_start --batch <K>`; v1.26.0:
+   `TOKENS NEEDED` -> do what it says (once per standby); else nothing.
    Continue as O2-3 says. Reply `EARLY DRAFTS READY b<K> ...` -> log `--timing-log early_write_end --batch <K>`. A worker
    to replace meanwhile: wait for that reply, then step 2. Never in DIRECT MODE.
 
@@ -677,4 +676,4 @@ defect: the paper continues on the PREVIOUS verified production release (Step 0 
 framework incident naming the stop site is recorded in difficulty_state['incidents']. A worker report that is
 missing, stale or for the wrong part is answered with a fresh worker that resumes the saved state.
 
-# END OF Framework_MockTestOrchestrate v1.25.0
+# END OF Framework_MockTestOrchestrate v1.26.0

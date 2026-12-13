@@ -1625,6 +1625,16 @@ def early_write_decide(bs, events, standby_ready, status, standby_tokens=None):
             return no(f"already started for batch {k}", k)
         if str(status or "NONE").startswith("READY"):
             return no(f"drafts for batch {k} are on disk ({status})", k)
+        if standby_tokens is None and _r15_on(bs.get("r15_flags"), "C_EARLY_TOKEN_ASK") \
+                and not _early_total_asked(evs):
+            # R1.7: the R1.6 bench logged no standby total, so the room test priced the standby at ROOM_UNKNOWN_READ
+            # (440,000 + 130,000 + 94,000 + 60,000 > 660,000) and EARLY-WRITE never started. Asked ONCE per standby:
+            # the next check (logged with or without a total) decides exactly as R1.6 does.
+            return {"decision": "ASK", "batch": k,
+                    "line": f"EARLY-WRITE: TOKENS NEEDED b{k} — log `python3 bootstrap.py --timing-log worker_turn "
+                            f"--reason STANDBY_READY --agent-tokens \"standby=<W>\"` (W = the standby's total your tool "
+                            f"reported; none reported: omit --agent-tokens), then run `python3 bootstrap.py "
+                            f"--early-write-check --exam <E> --paper <N>` once more"}
         bud = _session_budget()
         rot = int(bud.get("rotate_tokens", 660000) or 660000)
         fa = int(bud.get("fa_work_unit_tokens", 60000) or 60000) if i + 2 == len(ids) else 0
@@ -1639,6 +1649,21 @@ def early_write_decide(bs, events, standby_ready, status, standby_tokens=None):
                         f"--batch {k}` (room {need:,} <= {rot:,})"}
     except Exception as ex:                             # noqa: BLE001
         return no(f"not decided: {type(ex).__name__}")
+
+
+def _early_total_asked(events):
+    """R1.7 — True when a standby reply (worker_turn, reason STANDBY_*) was logged after the newest standby
+    worker_start of this run, with or without a total: the TOKENS NEEDED ask is never repeated for that standby. Pure."""
+    try:
+        evs = [e for e in (events or []) if isinstance(e, dict)]
+        last = max([j for j, e in enumerate(evs) if e.get("event") == "run_start"], default=-1)
+        st = max([j for j, e in enumerate(evs) if j > last and e.get("event") == "worker_start"
+                  and str(e.get("agent")) == "standby"], default=last)
+        return any(e.get("event") == "worker_turn"
+                   and str(e.get("reason") or "").upper().replace(" ", "_").startswith("STANDBY")
+                   for e in evs[st + 1:])
+    except Exception:                                   # noqa: BLE001
+        return True
 
 
 def _early_standby_tokens(events):
@@ -1942,6 +1967,8 @@ def turn_backfill(events, ev):
         last = events[-1]
         if last.get("event") != "worker_turn" or last.get("agents"):
             return False
+        if not _room_worker_turn(last):
+            return False                                # R1.7: a standby / early-draft reply never takes the worker's total
         age = _ev_age_s(last, _ev_epoch(ev.get("t")))
         if age is None or age < 0 or age > TURN_BACKFILL_MAX_S:
             return False
@@ -6005,6 +6032,34 @@ def self_test():
           and "on disk" in early_write_decide(_bs15, [], True, "READY 10 of 10", 1)["line"]
           and "room" in early_write_decide(_bs15, [], True, "NONE", 600000)["line"]
           and early_write_decide(None, None, True, None)["decision"] == "NOT NEEDED")
+    # R1.7 C_EARLY_TOKEN_ASK: no standby total -> ask ONCE; after a logged reply (total or none) -> R1.6 decision
+    _bs17 = dict(_bs15, r15_flags=dict(_fl15, C_EARLY_TOKEN_ASK=True))
+    _ev17 = [{"event": "run_start"}, {"event": "worker_start", "agent": "standby"}]
+    _a17 = early_write_decide(_bs17, _ev17, True, "NONE", None)
+    _ev17b = _ev17 + [{"event": "worker_turn", "reason": "STANDBY_READY"}]
+    _ev17c = _ev17 + [{"event": "worker_turn", "reason": "STANDBY_READY", "agents": [["standby", 300000]]}]
+    check("r17_early_token_ask_once",
+          _a17["decision"] == "ASK" and _a17["batch"] == "2" and "TOKENS NEEDED b2" in _a17["line"]
+          and "--early-write-check" in _a17["line"]
+          and early_write_decide(_bs17, _ev17b, True, "NONE", None)["decision"] == "NOT NEEDED"
+          and "room" in early_write_decide(_bs17, _ev17b, True, "NONE", None)["line"]
+          and early_write_decide(_bs17, _ev17c, True, "NONE", _early_standby_tokens(_ev17c))["decision"] == "START"
+          and early_write_decide(_bs15, _ev17, True, "NONE", None)["decision"] == "NOT NEEDED"
+          and early_write_decide(_bs17, _ev17, False, "NONE", None)["decision"] == "NOT NEEDED"
+          and early_write_decide(_bs17, _ev17 + [{"event": "early_write_start", "batch": "2"}], True, "NONE", None)[
+              "decision"] == "NOT NEEDED"
+          and _early_total_asked(_ev17b) and not _early_total_asked(_ev17)
+          and not _early_total_asked(_ev17b + [{"event": "worker_start", "agent": "standby"}])
+          and _early_total_asked(None) is False)
+    _bf17 = [{"event": "run_start"}, {"event": "worker_turn", "reason": "GRADE_REQUEST", "agents": [["worker", 420000]]},
+             {"event": "jobs_start", "agents": [["worker", 420000]]}, {"event": "worker_start", "agent": "standby"},
+             {"t": "2026-12-13T08:00:00Z", "event": "worker_turn", "reason": "STANDBY_READY"}]
+    _js17 = {"t": "2026-12-13T08:00:05Z", "event": "jobs_start", "agents": [["worker", 470000]]}
+    _ok17 = turn_backfill(_bf17, _js17)
+    _er17 = [{"t": "2026-12-13T08:00:00Z", "event": "worker_turn", "reason": "EARLY DRAFTS READY"}]
+    check("r17_standby_reply_never_backfilled",
+          not _ok17 and "agents" not in _bf17[-1] and worker_room_estimate(_bf17 + [_js17])[1:3] == (0, 470000)
+          and not turn_backfill(_er17, _js17) and "agents" not in _er17[0])
     check("r15b_g11_standby_tokens_from_log",
           _early_standby_tokens([{"event": "run_start"}, {"event": "jobs_return", "agents": [["standby", 297758]]}]) == 297758
           and _early_standby_tokens([{"event": "run_start"}]) is None)

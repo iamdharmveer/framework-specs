@@ -37,10 +37,10 @@
     },
     "Framework_MockTestCreate.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
-      "lines": 15915,
-      "sha256": "bdfd5f04fd75a645160a58725c9bc5d5ee431e1a553c366f3f6ff3ef7327e9cf",
-      "size_bytes": 1127943,
-      "version_header": "# Framework_MockTestCreate v8.28"
+      "lines": 15916,
+      "sha256": "d74b03e98b113bc712d56b214b4ed2d5fd8f1695d47bed532fad04f9c59c45e2",
+      "size_bytes": 1128051,
+      "version_header": "# Framework_MockTestCreate v8.29"
     },
     "Framework_MockTestExplain.md": {
       "end_sentinel": "# ════════════════════════════════════════════════════════════════════════",
@@ -50,11 +50,11 @@
       "version_header": "# Framework_MockTestExplain v1.57.1"
     },
     "Framework_MockTestOrchestrate.md": {
-      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.25.0",
-      "lines": 680,
-      "sha256": "1f97fda9e707e9b5899d70e2739ab1f5c62a04fbd54b19a9c556bf8fab5d345b",
-      "size_bytes": 60105,
-      "version_header": "# Framework_MockTestOrchestrate v1.25.0"
+      "end_sentinel": "# END OF Framework_MockTestOrchestrate v1.26.0",
+      "lines": 679,
+      "sha256": "76213f2a37efc3c6359d88855476c307c66db4315961c8a2fd6fcdf91ba32985",
+      "size_bytes": 60034,
+      "version_header": "# Framework_MockTestOrchestrate v1.26.0"
     },
     "Framework_NotesAudit.md": {
       "end_sentinel": "# END OF Framework_NotesAudit v3.9.0",
@@ -247,9 +247,9 @@
     },
     "blueprint_core.py": {
       "end_sentinel": "    print(\"blueprint_core.py — shared allocation core. Run with --self-test.\")",
-      "lines": 41444,
-      "sha256": "c0ac6b10c3730ac26d33178fb3a7c346b2ffb8916768a4ba949580bb95cce7c1",
-      "size_bytes": 2581351,
+      "lines": 41595,
+      "sha256": "b04ae6cf0e0ad5285d01af296a5c99d2e10e0a1690db5d60c83183ea20852f9a",
+      "size_bytes": 2592657,
       "version_header": "\"\"\""
     },
     "build_spec_manifest.py": {
@@ -317,9 +317,9 @@
     },
     "final_assembly.py": {
       "end_sentinel": "    print(\"final_assembly.py — Step 7 Final Assembly engine. Run with --self-test.\")",
-      "lines": 9496,
-      "sha256": "618afc65a6b9527282954606c8c139e1cd5e0d18812a87bac0394208bc5dc2dc",
-      "size_bytes": 655219,
+      "lines": 9669,
+      "sha256": "8bbc20ebc91d2b0c34d95fe3c396753986bea55608f5a1f94f8a0bf99dcffc06",
+      "size_bytes": 668634,
       "version_header": "\"\"\""
     },
     "frequency_xlsx.py": {

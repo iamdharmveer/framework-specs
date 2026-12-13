@@ -42,6 +42,10 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.28 (2026-12-13) — release 2026.12.25 R1.7. NEW frozen switches: C_MEDIUM_SETTLE (r15_medium_settle — a level-only
+      miss of a 3-band MIDDLE slot settles at rung 0 in bc_apply), C_VARIANT_ALL (ld_variant_source / r15_variant_for
+      exclude=; r15_variant_used counts bv['variant_ids']; r15_variant_slot_ids; VARIANT_REWRITE_LINE /
+      VARIANT_MISSING_LINE) and C_EARLY_TOKEN_ASK (read by bootstrap). Every switch off = v2.27.
     v2.27 (2026-12-12) — release 2026.12.24 R1.6. NEW frozen switch C_PYQ_VARIANT: ld_variant_source / r15_variant_for /
       r15_variant_used choose ONE writing-pool past question of the slot's band, subtopic or topic, least used first;
       r3_author_packet(variant=) adds 'variant_source' and the VARIANT_GUIDANCE line (no variant = packet unchanged);
@@ -11438,6 +11442,86 @@ def _r15b_self_test(check):
                 break
     check('r15b_fuzz_400_lives_invariants', not _bad and not _div)
 
+def _r17_self_test(check):
+    """Release 2026.12.25 R1.7 — C_MEDIUM_SETTLE (a level-only miss of the middle band settles at rung 0; every other
+    problem and every other band keeps its ladder; switch off = R1.6) and C_VARIANT_ALL's pure helpers (exclude,
+    used-with-rewrites, slot ids)."""
+    L3, C3 = ['Easy', 'Medium', 'Hard'], [0.4, 0.75]
+    F = {k: True for k in R15_SWITCHES}
+    F0 = {k: True for k in R15_SWITCHES if k != 'C_MEDIUM_SETTLE'}
+
+    def PL(p):
+        _w = 2 if p >= C3[0] else 0                     # an on-slot text beats the anchors below its line
+        return {'valid': True, 'rule': 'far', 'below_wins': _w, 'below_n': 2, 'median_wins': _w // 2, 'median_n': 2,
+                'upper_wins': 0, 'upper_n': 0, 'p_new': p, 'bracket': [max(0.0, p - 0.1), p + 0.1], 'cuts': C3}
+
+    def RR(call, p, ans=(2, 2, 2)):
+        out = {}
+        for k in (1, 2, 3):
+            out[f'grader_{k}'] = {'result': {'band': call, 'band_call': call, 'placement': PL(p), 'decisions': 3,
+                                             'rationale': 'ok', 'class': 'c', 'computation_generic': False,
+                                             'concept': 'c'}, 'sha256': f'g{k}', 'context': 'fresh'}
+            out[f'solver_{k}'] = {'result': {'answer': ans[k - 1], 'confidence': 'high', 'single_answer': 'yes',
+                                             'assumptions': [], 'defects': []}, 'sha256': f's{k}', 'context': 'fresh'}
+        return out
+
+    def run(tgt, res, flags, item=None):
+        e = dict(item or {'q': '2', 'stem_text': 'The major product P is v0', 'option_texts': ['a', 'b', 'c', 'd'],
+                          'qtype': 'mcq', 'answer': 2, 'difficulty_mode': 'ladder'})
+        r0 = bc_apply(e, tgt, L3, {}, 2, 'mcq', results=None, rounds_left=8, r15=flags)
+        return bc_apply(r0['entry'], tgt, L3, {}, 2, 'mcq', results=res, rounds_left=8, r15=flags)
+    _on = run('Medium', RR('Easy', 0.2), F)
+    _off = run('Medium', RR('Easy', 0.2), F0)
+    _none = run('Medium', RR('Easy', 0.2), None)
+    check('r17_medium_level_only_settles_at_rung0',
+          _on['action'] in BC_STATES and _on['entry']['bv']['rung'] == 0 and _on['entry']['difficulty'] == 'Easy'
+          and 'level_off_slot' in (_on['entry']['bv'].get('amber') or [])
+          and verify_difficulty_label(_on['entry'], L3, strict=True)[0])
+    check('r17_switch_off_is_r16', _off['action'] == 'rewrite' and _off['entry']['bv']['rung'] == 1
+          and _none['action'] == 'rewrite' and _none['entry']['bv']['rung'] == 1)
+    _hard = run('Hard', RR('Easy', 0.2), F)                 # a top-band level miss: rung 1 exactly as R1.6
+    _keyd = run('Medium', RR('Easy', 0.2, ans=(2, 3, 2)), F)
+    _ok = run('Medium', RR('Medium', 0.57), F)
+    check('r17_other_cases_keep_their_ladder',
+          _hard['action'] == 'rewrite' and _hard['entry']['bv']['rung'] == 1
+          and _keyd['action'] != 'disclosed' and _keyd['entry']['bv'].get('rung', 0) == 0
+          and _ok['action'] in BC_STATES and _ok['entry']['difficulty'] == 'Medium')
+    check('r17_medium_settle_truth_table',
+          r15_medium_settle(F, ['level'], 'Medium', 'Easy', L3, False, R3_MODE_LADDER)
+          and not r15_medium_settle(F, ['level'], 'Hard', 'Medium', L3, False, R3_MODE_LADDER)
+          and not r15_medium_settle(F, ['level'], 'Hard', 'Easy', L3, False, R3_MODE_LADDER)
+          and not r15_medium_settle(F, ['level', 'key'], 'Medium', 'Easy', L3, False, R3_MODE_LADDER)
+          and not r15_medium_settle(F, ['level', 'finding'], 'Medium', 'Easy', L3, False, R3_MODE_LADDER)
+          and not r15_medium_settle(F, ['level', 'repeat'], 'Medium', 'Easy', L3, False, R3_MODE_LADDER)
+          and not r15_medium_settle(F, ['level'], 'Medium', 'Easy', L3, True, R3_MODE_LADDER)
+          and not r15_medium_settle(F, ['level'], 'Medium', 'Easy', L3, False, R3_MODE_COUNTED)
+          and not r15_medium_settle(F, ['level'], 'Medium', 'Easy', ['Easy', 'Medium', 'Hard', 'VeryHard'], False,
+                                    R3_MODE_LADDER)
+          and not r15_medium_settle(F, ['level'], 'Medium', 'Medium', L3, False, R3_MODE_LADDER)
+          and not r15_medium_settle(F0, ['level'], 'Medium', 'Easy', L3, False, R3_MODE_LADDER)
+          and not r15_medium_settle({'C_MEDIUM_SETTLE': 'yes'}, ['level'], 'Medium', 'Easy', L3, False, R3_MODE_LADDER)
+          and not r15_medium_settle(None, None, None, None, None, None, None))
+    lad = {'examples': {'P1': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'text': 'one'},
+                        'P2': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'text': 'two'}}}
+    _a = ld_variant_source(lad, 'oc', 'oc.mech.add', 'Hard', None, '1', [])
+    _b = ld_variant_source(lad, 'oc', 'oc.mech.add', 'Hard', None, '1', [], [_a['id']])
+    check('r17_exclude_never_chosen', _a and _b and _a['id'] != _b['id']
+          and ld_variant_source(lad, 'oc', 'oc.mech.add', 'Hard', None, '1', [], ['P1', 'P2']) is None
+          and ld_variant_source(lad, 'oc', 'oc.mech.add', 'Hard', None, '1', [], None) == _a
+          and r15_variant_for(F, lad, 'oc', {'q': '1', 'band': 'Hard', 'subtopic_id': 'oc.mech.add'}, L3, R3_MODE_LADDER,
+                              [], ['P1', 'P2']) is None)
+    _cm = {'1': {'variant_of': 'P1', 'bv': {'variant_ids': ['P1', 'P2']}}, '2': {'variant_of': 'P2'},
+           '3': {'bv': {'variant_ids': ['P1']}}, '4': {'bv': {'variant_ids': 'P1'}}, '5': 'x'}
+    check('r17_used_counts_rewrites_once_per_slot', r15_variant_used(_cm) == ['P1', 'P2', 'P2', 'P1']
+          and r15_variant_used({'1': {'variant_of': 'P1'}, '2': {'variant_of': 'P1'}}) == ['P1', 'P1']
+          and r15_variant_used(None) == [] and r15_variant_used({}) == [])
+    check('r17_slot_ids', r15_variant_slot_ids({'variant_of': 'P3', 'bv': {'versions': [{'entry': {'variant_of': 'P1'}},
+                                                                               {'entry': {}}, 'x'], 'variant_ids': ['P2']}})
+          == ['P1', 'P2', 'P3'] and r15_variant_slot_ids(None) == [] and r15_variant_slot_ids({'bv': 'x'}) == [])
+    check('r17_lines_name_the_source', '<ID>' in VARIANT_REWRITE_LINE and '<ID>' in VARIANT_MISSING_LINE
+          and 'variant_offer' in VARIANT_MISSING_LINE and len(VARIANT_MISSING_LINE) < 400)
+
+
 def _r16_self_test(check):
     """Release 2026.12.24 R1.6 — C_PYQ_VARIANT: source choice (top band only, subtopic / topic only, writing pool only,
     least used first, deterministic, every switch / mode off path), the packet (byte-identical without a variant), the
@@ -17356,6 +17440,7 @@ PYQ_IMAGE_ANALYSIS:
     _r131_self_test(check)                   # release 2026.12.16 R1.3.1 B5 / OD-1 (GAP-2026-12-07-R1.3.1-PLAN rev 2)
     _r15b_self_test(check)                   # release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3)
     _r16_self_test(check)                    # release 2026.12.24 R1.6 (PYQ variant for top-band slots)
+    _r17_self_test(check)                    # release 2026.12.25 R1.7 (Medium settle, variant on every top slot)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -33032,8 +33117,15 @@ C_PYQ_VARIANT = True                # R1.6 (release 2026.12.24): a top-band slot
 C_ADJ_GROUP8 = True                 # R1.5c G-18 (release 2026.12.23): 2+ disputed questions of a round share adjudicator
 #                                     jobs of up to BC_ADJ_PER_JOB_R15C (8) instead of BC_ADJ_PER_JOB (4) — each row is
 #                                     still judged alone (same brief, packet rows, per-row sha, failed-row re-ask)
+C_EARLY_TOKEN_ASK = True            # R1.7 (release 2026.12.25): an unlogged standby total asks ONCE for the log instead of
+#                                     pricing the standby at ROOM_UNKNOWN_READ (R1.6 bench: EARLY-WRITE never started)
+C_MEDIUM_SETTLE = True              # R1.7: a level-only miss of the MIDDLE band of a 3-band ladder settles at rung 0 (7
+#                                     benches: 28 of 28 Medium slots delivered Easy; their level rewrites lifted 0 of 41)
+C_VARIANT_ALL = True                # R1.7: a top-band first draft offered a variant but recording none is asked once to
+#                                     write from it; a top-band level-only rewrite is written from the NEXT unused source
 R15_SWITCHES = ('C_GATE_SHORT', 'C_WORKER_TURN_LOG', 'C_JOBPACK', 'C_ADJ_WITH_REWRITE', 'C_SETTLE_OR_REVERT',
-                'C_SETTLE_REPAIR', 'C_EARLY_WRITE', 'C_ADJ_GROUP8', 'C_PYQ_VARIANT')
+                'C_SETTLE_REPAIR', 'C_EARLY_WRITE', 'C_ADJ_GROUP8', 'C_PYQ_VARIANT', 'C_EARLY_TOKEN_ASK',
+                'C_MEDIUM_SETTLE', 'C_VARIANT_ALL')
 
 
 def r15_flags_now():
@@ -34494,6 +34586,8 @@ def _bc_apply_core(entry, target, labels, ruler=None, author_key=None, qtype='mc
     # R1 S-1: the rung after which a level-only miss settles (top band, one band short: rung 1; else rung 2)
     _sr1 = (bc_level_settle_rung(problems, tgt, m, labs, stimulus_member=e.get('stimulus_group_id') not in (None, ''))
             if r3_entry_mode(e) == R3_MODE_LADDER else BC_LEVEL_SETTLE_RUNG)     # measured on ladder benches only
+    if r15_medium_settle(r15, problems, tgt, m, labs, e.get('stimulus_group_id') not in (None, ''), r3_entry_mode(e)):
+        _sr1 = 0                                        # R1.7 C_MEDIUM_SETTLE: no level-only rewrite of a middle slot
     if problems and set(problems) <= {'level', 'repeat'} and tgt is not None and m in labs \
             and e.get('stimulus_group_id') in (None, ''):
         _st2 = bc_next_rung(rung, problems, left, figure_intrinsic, family_engine, settle_rung=_sr1)
@@ -36197,15 +36291,16 @@ VARIANT_GUIDANCE = (
     "slot's subtopic and planned ask type; prove the key on YOUR question. Record quality 'variant_of': '<ID>'.")
 
 
-def ld_variant_source(ladder, scope, subtopic_id, band, ask_format=None, slot=None, used=None):
+def ld_variant_source(ladder, scope, subtopic_id, band, ask_format=None, slot=None, used=None, exclude=None):
     """R1.6 — ONE writing-pool question (never a grading anchor) of `band` for a variant, from the slot's own subtopic or
     its topic only (a source of another topic would pull the question out of its subtopic): least used in this paper
     first (`used`: the variant_of ids already recorded), then the same subtopic before the topic, then the same ask-format
     family, then a hash of the slot (slots of one subtopic get different sources). {'id', 'text', 'subtopic_id',
-    'ask_format'} or None. Pure; never raises."""
+    'ask_format'} or None. R1.7: `exclude` (ids) are never chosen (None = R1.6 exactly). Pure; never raises."""
     try:
         lad = ladder if isinstance(ladder, dict) else {}
         ex = lad.get('examples') if isinstance(lad.get('examples'), dict) else {}
+        _xs = {str(x) for x in (exclude or [])}
         lv = _ld_levels(subtopic_id)[:2]                 # [the subtopic, its topic]
         if not lv or not band:
             return None
@@ -36216,7 +36311,7 @@ def ld_variant_source(ladder, scope, subtopic_id, band, ask_format=None, slot=No
         pool = []
         for i, x in ex.items():
             if not (isinstance(x, dict) and x.get('scope') == scope and x.get('band') == band
-                    and str(x.get('text') or '').strip()):
+                    and str(x.get('text') or '').strip()) or str(i) in _xs:
                 continue
             sid = str(x.get('subtopic_id') or '')
             lvl = next((n for n, l in enumerate(lv) if l and (sid == l or sid.startswith(l + '.'))), None)
@@ -36232,7 +36327,7 @@ def ld_variant_source(ladder, scope, subtopic_id, band, ask_format=None, slot=No
         return None
 
 
-def r15_variant_for(flags, ladder, scope, slot, labels, mode, used=None):
+def r15_variant_for(flags, ladder, scope, slot, labels, mode, used=None, exclude=None):
     """R1.6 — the variant source for one slot ({'q', 'band', 'subtopic_id', 'ask_format' / 'shape'}) of a paper whose
     FROZEN flags have C_PYQ_VARIANT on: top band only, ladder / counted mode only (never 'br1'), else None. Pure."""
     try:
@@ -36244,7 +36339,7 @@ def r15_variant_for(flags, ladder, scope, slot, labels, mode, used=None):
                 or str(mode or '') not in (R3_MODE_LADDER, R3_MODE_COUNTED):
             return None
         return ld_variant_source(ladder, scope, s.get('subtopic_id'), s.get('band'),
-                                 s.get('ask_format') or s.get('shape'), s.get('q'), used)
+                                 s.get('ask_format') or s.get('shape'), s.get('q'), used, exclude)
     except Exception:                                   # noqa: BLE001
         return None
 
@@ -36266,9 +36361,65 @@ def r15_variant_stimulus(batch_state, q):
 
 def r15_variant_used(concept_map):
     """R1.6 — every variant_of id recorded in this paper's concept_map, the slot being rewritten included (a rewrite of a
-    slot then takes a DIFFERENT source while one is left). Pure."""
-    return [str(e['variant_of']) for _q, e in sorted((concept_map or {}).items()) if isinstance(e, dict) and e.get('variant_of')] \
-        if isinstance(concept_map, dict) else []
+    slot then takes a DIFFERENT source while one is left). R1.7: plus each id a slot's rewrites were given
+    (bv['variant_ids'], C_VARIANT_ALL), once per slot; a paper without them reads exactly as R1.6. Pure."""
+    if not isinstance(concept_map, dict):
+        return []
+    out = []
+    for _q, e in sorted(concept_map.items()):
+        if not isinstance(e, dict):
+            continue
+        ids = [str(e['variant_of'])] if e.get('variant_of') else []
+        _b = e.get('bv') if isinstance(e.get('bv'), dict) else {}
+        for x in (_b.get('variant_ids') or []) if isinstance(_b.get('variant_ids'), list) else []:
+            if x and str(x) not in ids:
+                ids.append(str(x))
+        out += ids
+    return out
+
+
+def r15_variant_slot_ids(entry):
+    """R1.7 — every source one slot has been written from or given: its variant_of, its versions' variant_of and its
+    bv['variant_ids']. Never chosen again for that slot. Pure; never raises."""
+    try:
+        e = entry if isinstance(entry, dict) else {}
+        b = e.get('bv') if isinstance(e.get('bv'), dict) else {}
+        ids = {str(e['variant_of'])} if e.get('variant_of') else set()
+        for v in (b.get('versions') or []):
+            ve = (v.get('entry') or {}) if isinstance(v, dict) and isinstance(v.get('entry'), dict) else {}
+            if ve.get('variant_of'):
+                ids.add(str(ve['variant_of']))
+        ids |= {str(x) for x in (b.get('variant_ids') or []) if x} if isinstance(b.get('variant_ids'), list) else set()
+        return sorted(ids)
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def r15_medium_settle(flags, problems, slot, measured, labels, stimulus_member=False, mode=None):
+    """R1.7 C_MEDIUM_SETTLE — True when a level-only miss settles at rung 0 (no rewrite): the paper froze the switch on;
+    ladder mode; the open problems are exactly {'level'}; the ladder has exactly 3 bands; the slot is the MIDDLE band and
+    the measured band is below it; not a stimulus-group member. Key / figure / finding / repeat problems never qualify
+    (their ladder is unchanged). Pure; never raises."""
+    try:
+        labs = [str(x) for x in (labels or [])]
+        return bool(r15_on(flags, 'C_MEDIUM_SETTLE') and str(mode) == R3_MODE_LADDER and set(problems or []) == {'level'}
+                    and not stimulus_member and len(labs) == 3 and str(slot) == labs[1] and str(measured) == labs[0])
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
+VARIANT_REWRITE_LINE = (
+    "VARIANT REWRITE (R1.7): this rewrite is a NEW question written FROM the real past question in climb_brief "
+    "'variant_source' (it measured at this slot's level in the real exam), exactly as STEP A's VARIANT line says — keep "
+    "its chain of dependent decisions and its complexity, change the substance / data / scenario so the answer differs, "
+    "never reuse its wording, structures or option set; same slot, subtopic and ask type; record quality 'variant_of': "
+    "'<ID>'. It replaces the 'fix' constraint for this rung only.")
+
+
+VARIANT_MISSING_LINE = (
+    "G-VARIANT-MISSING (R1.7, asked once): this top-band slot's packet offered past question <ID> as 'variant_source' "
+    "and the text records no 'variant_of': write it FROM that past question (text: concept_map[q]['bv']['variant_offer']) "
+    "as the VARIANT line says, record quality 'variant_of': '<ID>' (already written from it: just record it).")
 
 
 def _r3_family(ladder, scope, slot):

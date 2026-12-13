@@ -18,6 +18,10 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.45.0 — release 2026.12.25 R1.7 (C_VARIANT_ALL with C_PYQ_VARIANT, frozen per paper): bv_variant_offer /
+      bv_variant_resource / bv_variant_missing — a top-band first draft recording no variant_of is sent back ONCE
+      (G-VARIANT-MISSING, own count, never a gate try or a finding; source on bv 'variant_offer'); a level-only rung-1
+      rewrite of a top-band slot gets the NEXT unused source in its climb_brief. Switch off = v1.44.0 behaviour.
     v1.44.0 — release 2026.12.24 R1.6. G-VARIANT-COPY (C_PYQ_VARIANT, frozen per paper): bv_variant_copy /
       bv_variant_findings / variant_text_structures; bv_gate_context adds 'variant_findings' (author pre-check and STEP A2
       pre-review); early_write_brief gives each top-band slot its variant source. Switch off = v1.43.0 behaviour.
@@ -2880,6 +2884,72 @@ def bv_variant_findings(bs, home, entry, manifest=None):
         return []
 
 
+def bv_variant_offer(bs, ladder, q, entry, labels, target, mode, concept_map, manifest=None, rewrite=False):
+    """R1.7 C_VARIANT_ALL (with C_PYQ_VARIANT; both frozen per paper) — the writing-pool past question a top-band slot is
+    offered: rewrite False = the source its first-draft packet offered (used = the OTHER slots' sources, exactly the
+    packet's input); rewrite True = the NEXT source, never one this slot already used (bc.r15_variant_slot_ids). None
+    when either switch is off, the slot is not top band, a stimulus member, not ladder / counted mode, or no source is
+    left. Never raises."""
+    try:
+        b = bs if isinstance(bs, dict) else {}
+        fl = b.get('r15_flags')
+        if not (bc.r15_on(fl, 'C_VARIANT_ALL') and bc.r15_on(fl, 'C_PYQ_VARIANT') and isinstance(ladder, dict)):
+            return None
+        e = entry if isinstance(entry, dict) else {}
+        cm = concept_map if isinstance(concept_map, dict) else {}
+        sc = bc.ld_scope_for(ladder, e.get('subject') or bc.nf_subject_key(e, manifest or {}), e.get('subtopic_id'))
+        slot = {'q': str(q), 'band': target, 'subtopic_id': e.get('subtopic_id'), 'ask_format': e.get('ask_format'),
+                'shape': (b.get('shape_plan') or {}).get(str(q)) if isinstance(b.get('shape_plan'), dict) else None,
+                'stimulus': bc.r15_variant_stimulus(b, q) or e.get('stimulus_group_id') not in (None, '')}
+        if rewrite:
+            return bc.r15_variant_for(fl, ladder, sc, slot, labels, mode, bc.r15_variant_used(cm),
+                                      bc.r15_variant_slot_ids(e))
+        return bc.r15_variant_for(fl, ladder, sc, slot, labels, mode,
+                                  bc.r15_variant_used({k: v for k, v in cm.items() if str(k) != str(q)}))
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def bv_variant_resource(bs, ladder, q, entry, labels, target, mode, concept_map, manifest=None):
+    """R1.7 C_VARIANT_ALL — on a REWRITE order whose only open problem is the level of a top-band slot (rung 1 'fix', no
+    repair, no fallback), the climb brief gets the NEXT unused past question ('variant_source' + 'variant_line') and the
+    id joins bv['variant_ids']. Returns the id or None (the brief is then exactly R1.6's). Never raises."""
+    try:
+        e = entry if isinstance(entry, dict) else {}
+        bv = e.get('bv') if isinstance(e.get('bv'), dict) else {}
+        cb = bv.get('climb_brief') if isinstance(bv.get('climb_brief'), dict) else None
+        if not cb or cb.get('repair') or cb.get('kind') != 'fix' or set(cb.get('problems') or []) != {'level'}:
+            return None
+        if isinstance(cb.get('variant_source'), dict):     # a re-issued order (F8) keeps its source: never a second one
+            return str(cb['variant_source'].get('id') or '') or None
+        src = bv_variant_offer(bs, ladder, q, e, labels, target, mode, concept_map, manifest, rewrite=True)
+        if not (isinstance(src, dict) and src.get('id')):
+            return None
+        cb['variant_source'] = dict(src)
+        cb['variant_line'] = bc.VARIANT_REWRITE_LINE.replace('<ID>', str(src['id']))
+        bv['variant_ids'] = list(bv.get('variant_ids') or []) + [str(src['id'])]
+        return str(src['id'])
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def bv_variant_missing(bs, ladder, q, entry, labels, target, mode, concept_map, manifest=None):
+    """R1.7 C_VARIANT_ALL — ([line], source) for a top-band RUNG-0 text whose packet offered a variant source and that
+    records no variant_of; ([], None) otherwise. Advice only: never a hard gate, never a ladder finding; STEP A2 sends it
+    back at most once per question (its own count) and keeps the source on bv['variant_offer']. Never raises."""
+    try:
+        e = entry if isinstance(entry, dict) else {}
+        _b = e.get('bv') if isinstance(e.get('bv'), dict) else {}
+        if e.get('variant_of') or bc._qf_int(_b.get('rung'), 0) != 0 or _b.get('variant_offer'):
+            return [], None                             # asked already (a re-opened question is never asked twice)
+        src = bv_variant_offer(bs, ladder, q, e, labels, target, mode, concept_map, manifest)
+        if not (isinstance(src, dict) and src.get('id')):
+            return [], None
+        return [bc.VARIANT_MISSING_LINE.replace('<ID>', str(src['id']))], dict(src)
+    except Exception:                                   # noqa: BLE001
+        return [], None
+
+
 def bv_gate_context(bs, home, q, entry, manifest=None, figure_plan=None, granted=None):
     """The per-question gate context of the STEP A2 pre-review (release 2026.11.24 onward): figure granted by the
     paper's figure plan (FG-5), the exam's measured ask form (D1), the planned statement count (RP-2), the slot's
@@ -3637,6 +3707,11 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                     except Exception as _tle:          # noqa: BLE001
                         _say(f"TELEMETRY: floor_advice not recorded ({type(_tle).__name__})")
                 _pgs = _st_bv.setdefault('prereview', {}).setdefault(_q, {})
+                # R1.7 C_VARIANT_ALL: a top-band first draft that ignored its variant source is asked ONCE (own count,
+                # never a try of the gates' count, never a ladder finding)
+                _pvm, _pvs = (bv_variant_missing(_bs_bv, _lad_bv, _q, _r['entry'], _labs_bv, _tgt_bv.get(_q), _mode_bv,
+                                                 _cm_bv, _man_bv) if not (_st_bv.get('prereview_variant') or {}).get(_q)
+                              else ([], None))
                 _fgm = any(str(x).startswith('G-FIG-MISSING') for x in (_pg or []))
                 _pgf = _st_bv.setdefault('prereview_fig', {}).setdefault(_q, {}) if _fgm else {}
                 if _pg and int(_pgs.get(_rk) or 0) < int(bc.BC_PREREVIEW_TRIES):
@@ -3650,10 +3725,19 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                     # while it lasts; then reviewed as it stands (FG-3 discloses a slot that settles without a figure)
                     _pgf[_rk] = int(_pgf.get(_rk) or 0) + 1
                     _pre_back[_q] = {'gaps': _pg, 'try_no': _pgf[_rk], 'of': bc.BC_FIG_MISSING_TRIES}
+                if _pvm and isinstance(_r['entry'].get('bv'), dict):
+                    _st_bv.setdefault('prereview_variant', {})[_q] = 1
+                    _r['entry']['bv']['variant_offer'] = _pvs           # the writer reads the source here
+                    _r['entry']['bv']['variant_ids'] = sorted(set(_r['entry']['bv'].get('variant_ids') or [])
+                                                              | {str(_pvs['id'])})
+                    if _q in _pre_back:                     # rides on the gates' send-back: no extra try is spent
+                        _pre_back[_q]['gaps'] = list(_pvm) + list(_pre_back[_q]['gaps'])     # first: never cut at 900
+                    else:
+                        _pre_back[_q] = {'gaps': list(_pvm), 'try_no': 1, 'of': 1}
                 if _q in _pre_back:
                     try:                                    # R0.5a T5: every pre-review gap text is kept (measurement only)
                         _st_bv.setdefault('prereview_log', {}).setdefault(_q, {}).setdefault(_rk, []).append(
-                            {'try': _pre_back[_q]['try_no'], 'gaps': [str(x)[:600] for x in _pg]})
+                            {'try': _pre_back[_q]['try_no'], 'gaps': [str(x)[:600] for x in (_pg or []) + (_pvm or [])]})
                     except Exception as _tle:              # noqa: BLE001
                         _say(f"TELEMETRY: prereview_log not recorded ({type(_tle).__name__})")
         if _r.get('adj_parallel') and _r['action'] == 'rewrite':
@@ -3665,6 +3749,8 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                     bc.bc_parallel_giveup(_b6, _s6, 'no proven snapshot of its figures')
                     _say(f"STEP A2: Q{_q} earlier text's figures could not be proved — its parallel adjudication is "
                          f"not asked; that version will not be delivered (R1.5b G-12)")
+        if _r['action'] == 'rewrite':                    # R1.7 C_VARIANT_ALL: a level-only top-band rewrite gets a NEW source
+            bv_variant_resource(_bs_bv, _lad_bv, _q, _r['entry'], _labs_bv, _tgt_bv.get(_q), _mode_bv, _cm_bv, _man_bv)
         _cm_bv[_q] = _r['entry']
         _st_bv.setdefault('items', {})[_q] = _r['entry'].get('bv')
         _acts_bv.setdefault(_r['action'], []).append(_q)
@@ -6126,6 +6212,92 @@ def _r16_fa_self_test(check):
           _st_on == ['rewrite'] * int(bc.BC_PREREVIEW_TRIES) + ['jobs_out'] and _s2_on == 'rewrite' and _i_on.get('rung') == 1
           and 'G-VARIANT-COPY' in _rs_on and 'finding' in ((_i_on.get('climb_brief') or {}).get('problems') or [])
           and _st_off == ['jobs_out'] and 'G-VARIANT-COPY' not in ' '.join((_i_off.get('climb_brief') or {}).get('reasons') or []))
+
+
+def _r17_fa_self_test(check):
+    """Release 2026.12.25 R1.7 — STEP A2 shell: (1) a top-band first draft with no variant_of is sent back ONCE with
+    G-VARIANT-MISSING (bv.variant_offer holds the source), never again, never a ladder finding; (2) its level-only rung-1
+    rewrite is given the NEXT source (climb_brief variant_source != the offered one); (3) a Medium slot measured Easy
+    settles at rung 0 (no rewrite); every switch off = R1.6 exactly."""
+    import tempfile as _tf, os as _os, json as _js
+    _ld = {'examples': {'P1': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'text': 'Past question one.'},
+                        'P2': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'text': 'Past question two.'}},
+           'anchors': {}, 'scope_of': {'oc': 'oc'}, 'scopes': {'oc': {}}}
+
+    def _shell(flags, tgt='Hard', band='Medium'):
+        _h = _tf.mkdtemp()
+        _js.dump(_ld, open(_os.path.join(_h, 'EX_difficulty_ladder.json'), 'w'))
+        _cm = {'1': {'stem_text': 'Which statement about the rate of the reaction of 2-bromobutane with NaOEt in ethanol is '
+                                  'correct?', 'option_texts': ['it doubles', 'it halves', 'it is unchanged', 'it triples'],
+                     'subtopic_id': 'oc.mech.add', 'qtype': 'mcq', 'subject': 'oc'}}
+        _js.dump({'concept_map': _cm, 'answers': {'1': 1}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _b = {'exam_code': 'EX', 'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 1}], 'current_batch': 1,
+              'difficulty_mode': 'ladder', 'difficulty_labels': ['Easy', 'Medium', 'Hard'], 'difficulty_plan_target': {'1': tgt}}
+        if flags is not None:
+            _b['r15_flags'] = flags
+        _js.dump(_b, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _st, _offer = [], None
+        for _k in range(4):
+            _r = bv_batch_step('EX', 1, home=_h, echo=False)
+            _st.append(_r.get('status'))
+            _offer = _offer or ((_js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']['items'].get('1') or {})
+                                .get('variant_offer'))
+            if _r.get('status') == 'jobs_out':
+                break
+        for _d in _r.get('jobs') or []:
+            _it = {x['q']: {'band': band, 'answer': 1, 'confidence': 'high', 'assumptions': [], 'single_answer': 'yes',
+                            'leak_or_paraphrase': 'none', 'distractor_existence_and_class': 'ok', 'consistency_and_names': 'ok',
+                            'selectivity_basis': 'clean', 'moves': ['m'], 'decisions': 3, 'rationale': 'r'}
+                   for x in _js.load(open(_os.path.join(_d, 'packet.json')))['items']}
+            _js.dump({'items': _it}, open(_os.path.join(_d, 'result.json'), 'w'))
+        open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'a').write(
+            '\n'.join(_d + ' REVIEW DONE' for _d in _r.get('jobs') or []) + '\n')
+        _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _it1 = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']['items']['1']
+        return _st, _r2.get('status'), _it1, _offer
+    _st, _s2, _i, _of = _shell(bc.r15_flags_now())
+    _cb = _i.get('climb_brief') or {}
+    check('r17_fa_variant_missing_asked_once',
+          _st == ['rewrite', 'jobs_out'] and isinstance(_of, dict) and _of.get('id') in ('P1', 'P2')
+          and _of.get('text', '').startswith('Past question'))
+    check('r17_fa_rewrite_gets_next_source',
+          _s2 == 'rewrite' and _i.get('rung') == 1 and set(_cb.get('problems') or []) == {'level'}
+          and (_cb.get('variant_source') or {}).get('id') in ('P1', 'P2')
+          and _cb['variant_source']['id'] != _of.get('id') and str(_cb.get('variant_line', '')).count(_cb['variant_source']['id'])
+          and sorted(_i.get('variant_ids') or []) == ['P1', 'P2']
+          and not any('G-VARIANT-MISSING' in str(x) for x in _cb.get('reasons') or []))
+    _e9 = {'subject': 'oc', 'subtopic_id': 'oc.mech.add', 'bv': {'climb_brief': {'kind': 'fix', 'problems': ['level'],
+           'variant_source': {'id': 'P2', 'text': 't'}}, 'variant_ids': ['P1', 'P2']}}
+    _b9 = {'r15_flags': bc.r15_flags_now()}
+    check('r17_fa_reissue_keeps_source', bv_variant_resource(_b9, _ld, '1', _e9, ['Easy', 'Medium', 'Hard'], 'Hard',
+          bc.R3_MODE_LADDER, {'1': _e9}) == 'P2' and _e9['bv']['variant_ids'] == ['P1', 'P2']
+          and _e9['bv']['climb_brief']['variant_source']['id'] == 'P2'
+          and bv_variant_missing(_b9, _ld, '1', {'subject': 'oc', 'subtopic_id': 'oc.mech.add',
+                                                 'bv': {'rung': 0, 'variant_offer': {'id': 'P1'}}},
+                                 ['Easy', 'Medium', 'Hard'], 'Hard', bc.R3_MODE_LADDER, {}) == ([], None)
+          and bv_variant_missing(_b9, _ld, '1', {'subject': 'oc', 'subtopic_id': 'oc.mech.add', 'bv': {'rung': 0}},
+                                 ['Easy', 'Medium', 'Hard'], 'Hard', bc.R3_MODE_LADDER, {})[1]['id'] in ('P1', 'P2')
+          and bv_variant_missing(_b9, _ld, '1', {'subject': 'oc', 'subtopic_id': 'oc.mech.add', 'bv': {'rung': 0}},
+                                 ['Easy', 'Medium', 'Hard'], 'Medium', bc.R3_MODE_LADDER, {}) == ([], None)
+          and bv_variant_missing(_b9, _ld, '1', {'subject': 'oc', 'subtopic_id': 'oc.mech.add', 'variant_of': 'P1',
+                                                 'bv': {'rung': 0}}, ['Easy', 'Medium', 'Hard'], 'Hard',
+                                 bc.R3_MODE_LADDER, {}) == ([], None)
+          and bv_variant_missing(None, None, None, None, None, None, None, None) == ([], None)
+          and bv_variant_resource(None, None, None, None, None, None, None, None) is None)
+    _st0, _s20, _i0, _of0 = _shell(None)
+    _f6 = {k: True for k in ('C_GATE_SHORT', 'C_WORKER_TURN_LOG', 'C_JOBPACK', 'C_ADJ_WITH_REWRITE', 'C_SETTLE_OR_REVERT',
+                             'C_SETTLE_REPAIR', 'C_EARLY_WRITE', 'C_ADJ_GROUP8', 'C_PYQ_VARIANT')}
+    _st6, _s26, _i6, _of6 = _shell(_f6)
+    check('r17_fa_switch_off_is_r16',
+          _st0 == ['jobs_out'] and _of0 is None and 'variant_source' not in (_i0.get('climb_brief') or {})
+          and _st6 == ['jobs_out'] and _of6 is None and _s26 == 'rewrite'
+          and 'variant_source' not in (_i6.get('climb_brief') or {}) and not _i6.get('variant_ids'))
+    _stm, _s2m, _im, _ofm = _shell(bc.r15_flags_now(), tgt='Medium', band='Easy')
+    _stm0, _s2m0, _im0, _ofm0 = _shell(_f6, tgt='Medium', band='Easy')
+    check('r17_fa_medium_settles_at_rung0',
+          _stm == ['jobs_out'] and _ofm is None and _s2m != 'rewrite' and _im.get('state') in bc.BC_STATES
+          and int(_im.get('rung') or 0) == 0
+          and _s2m0 == 'rewrite' and _im0.get('rung') == 1)
 
 
 def _r15c_fa_self_test(check):
@@ -9434,6 +9606,7 @@ def self_test():
     _r15b_fa_self_test(check)                # release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3)
     _r15c_fa_self_test(check)                # release 2026.12.23 R1.5c
     _r16_fa_self_test(check)                 # release 2026.12.24 R1.6 (PYQ variant, G-VARIANT-COPY)
+    _r17_fa_self_test(check)                 # release 2026.12.25 R1.7 (variant ask once, next source, Medium settle)
     _r132_fa_self_test(check)                # release 2026.12.17 R1.3.2 R2-2 / R2-3 (GAP-2026-12-07-R1.3.2-PLAN rev 2)
     _r133_fa_self_test(check)                # release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")

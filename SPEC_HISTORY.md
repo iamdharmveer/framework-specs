@@ -2387,6 +2387,13 @@ History moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN
 #              stem_format. No new gate/rule — pure closure.
 ```
 
+Entry v8.28 moved at framework release 2026.12.25 R1.7 (v8.29 supersedes).
+
+```
+# v8.28 — 2026-12-12 — release 2026.12.24 R1.6: STEP A top-band VARIANT of a real past question; G-VARIANT-COPY.
+#   Entry v8.27 moved to SPEC_HISTORY.md.
+```
+
 Entry v8.27 moved at framework release 2026.12.24 R1.6 (v8.28 supersedes).
 
 ```
@@ -8612,6 +8619,14 @@ text. Two controls follow: (1) READ-RETENTION — every read is proved
 present at fixed points (O3-3); (2) WORKER MODE — the paper is written by worker sub-agents whose size
 the orchestrator sees and replaces before compaction; the user's chat stays small for any paper size
 and the run finishes in the chat where it started (owner requirement R-ONE, OD-2026-11-06).
+```
+
+Entry v1.25.0 moved at framework release 2026.12.25 R1.7 (v1.26.0 supersedes).
+
+```
+# v1.25.0 — 2026-12-11 — release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3): O2-10 step 4 EARLY-WRITE (G-11);
+#   O2-5 EARLY DRAFTS prefix; O2-11 worker_turn (G-15); O2-3 JOB-PACK / `q<n>_v<sha8>_adj` (G-14, G-12). Entry v1.24.0
+#   moved to SPEC_HISTORY.md.
 ```
 
 Entry v1.24.0 moved at framework release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3; v1.25.0 supersedes).
