@@ -18,6 +18,13 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.46.0 — release 2026.12.26 R1.8 (C_PYQ_CHEM, frozen per paper): bv_pyq_index / bv_pyq_copy / bv_pyq_reuse /
+      bv_pyq_findings / bv_pyq_advice — every question is compared with EVERY past question of the exam's difficulty
+      profile (not only the writing pool): G-PYQ-COPY (a shared starting structure AND a shared answer structure, 3+
+      equal option structures, or every structure of a past question drawing 2+) is a HARD gate on G-VARIANT-COPY's path (pre-review send-back, then the bounded rung
+      ladder); G-PYQ-REUSE (a shared structure of 10+ heavy atoms, or a variant whose structures resemble its source at
+      Tanimoto >= 0.55) is advice sent back ONCE per question at PRE-REVIEW (own count, never a gate try or a finding).
+      Switch off = v1.45.0 behaviour.
     v1.45.0 — release 2026.12.25 R1.7 (C_VARIANT_ALL with C_PYQ_VARIANT, frozen per paper): bv_variant_offer /
       bv_variant_resource / bv_variant_missing — a top-band first draft recording no variant_of is sent back ONCE
       (G-VARIANT-MISSING, own count, never a gate try or a finding; source on bv 'variant_offer'); a level-only rung-1
@@ -2950,6 +2957,228 @@ def bv_variant_missing(bs, ladder, q, entry, labels, target, mode, concept_map, 
         return [], None
 
 
+# ── R1.8 C_PYQ_CHEM (release 2026.12.26, owner decision 2026-12-14) ──────────────────────────────────────────────────
+# Every question against EVERY past question of the exam's difficulty profile (the writing pool alone is G-VARIANT-COPY's).
+# G-PYQ-COPY is HARD (R3_HARD_GATES: pre-review send-back, then the bounded rung ladder); G-PYQ-REUSE is advice asked ONCE
+# per question. Nothing here is a stop; every function returns [] / None on any problem.
+PYQ_COPY_MIN_SAME_OPTIONS = 3        # this many option STRUCTURES equal to one past question's option structures is a copy
+PYQ_REUSE_MIN_HEAVY = 10             # a shared structure this large is reported once (advice) — same size as VARIANT_BIG_HEAVY
+PYQ_VARIANT_SIM_ADVISE = 0.55        # a variant whose structures resemble its source's at or above this (Morgan r2) is advised
+PYQ_ADVICE_MAX_LINES = 2             # advice lines per question (the send-back text is cut at 900 characters)
+_PYQ_INDEX_CACHE = {}
+
+
+def _pyq_skeleton(smiles):
+    """R1.8 — _variant_skeleton with isotope labels removed as well (a 14C-labelled past structure is the same
+    substance). Without RDKit: _variant_skeleton unchanged (exact text only, never a false copy). Never raises."""
+    try:
+        sm = str(smiles or '').strip()
+        if not sm or sm == '*':
+            return None
+        try:
+            from rdkit import Chem as _Ch, RDLogger as _RL
+            _RL.DisableLog('rdApp.*')
+            m = _Ch.MolFromSmiles(sm)
+            if m is None:
+                return None
+            for _a in m.GetAtoms():
+                _a.SetIsotope(0)
+            return _variant_skeleton(_Ch.MolToSmiles(m))
+        except ImportError:
+            return _variant_skeleton(sm)
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def _pyq_skels(smiles_list):
+    """R1.8 — {stereo- and isotope-free canonical SMILES: heavy atoms} of every component of every SMILES (reaction arrows
+    and dots split; below VARIANT_MIN_HEAVY skipped). Never raises."""
+    out = {}
+    try:
+        for x in _variant_split([str(v) for v in (smiles_list or []) if isinstance(v, (str, int, float))]):
+            k = _pyq_skeleton(x)
+            if k:
+                out[k[0]] = k[1]
+    except Exception:                                   # noqa: BLE001
+        pass
+    return out
+
+
+def _pyq_reactants(smiles):
+    """R1.8 — the reactant side of a reaction SMILES ('A.B>agent>C' -> 'A.B'); a plain SMILES unchanged. Pure."""
+    s = str(smiles or '')
+    return s.split('>')[0] if '>' in s else s
+
+
+def bv_pyq_index(exam, home='/home/claude'):
+    """R1.8 — [{'id', 'start', 'answer', 'options', 'all'}] for every past question of [ExamCode]_difficulty_profile.json
+    (the input tray /tmp/fw_inputs first, then home), each a {skeleton: heavy atoms} map: 'start' = the reactant side of
+    its problem structures, 'answer' = answer_smiles, 'options' = option_smiles, 'all' = every structure. Read once per
+    file version (path, size, mtime). [] when there is no profile or it cannot be read. Never raises."""
+    import json as _js18, os as _os18
+    try:
+        for _p in (f'/tmp/fw_inputs/{exam}_difficulty_profile.json', _os18.path.join(home, f'{exam}_difficulty_profile.json')):
+            if not exam or not _os18.path.exists(_p):
+                continue
+            _st = _os18.stat(_p)
+            _key = (_p, _st.st_size, _st.st_mtime)
+            if _key in _PYQ_INDEX_CACHE:
+                return _PYQ_INDEX_CACHE[_key]
+            _d = _js18.load(open(_p, encoding='utf-8'))
+            _out = []
+            _papers = _d.get('papers') if isinstance(_d, dict) and isinstance(_d.get('papers'), dict) else {}
+            for _pk, _pv in sorted(_papers.items(), key=lambda kv: str(kv[0])):
+                _qs = _pv.get('questions') if isinstance(_pv, dict) and isinstance(_pv.get('questions'), dict) else {}
+                for _q, _x in sorted(_qs.items(), key=lambda kv: str(kv[0])):
+                    if not isinstance(_x, dict):
+                        continue
+                    _objs = [o for o in (_x.get('content_objects') or []) if isinstance(o, dict)
+                             and isinstance(o.get('canonical'), str)]
+                    _ops = [v for v in ((_x.get('option_smiles') or {}).values() if isinstance(_x.get('option_smiles'), dict)
+                                        else []) if isinstance(v, str)]
+                    _ans = _x.get('answer_smiles') if isinstance(_x.get('answer_smiles'), str) else ''
+                    _out.append({'id': f'{_pk}:Q{_q}',
+                                 'start': _pyq_skels([_pyq_reactants(o['canonical']) for o in _objs if o.get('role') == 'problem']),
+                                 'answer': _pyq_skels([_ans]), 'options': _pyq_skels(_ops),
+                                 'all': _pyq_skels([o['canonical'] for o in _objs] + _ops + [_ans])})
+            _PYQ_INDEX_CACHE[_key] = _out
+            return _out
+        return []
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def _pyq_entry_sets(entry):
+    """R1.8 — (start, key, options, all) skeleton maps of one question: start = given / starting smiles and the reactant
+    side of its stem / problem figures; key = key_smiles; options = option_smiles and option_text_smiles; all = every
+    structure it draws or names (_variant_entry_smiles). Never raises."""
+    try:
+        e = entry if isinstance(entry, dict) else {}
+
+        def _ls(v):
+            if isinstance(v, dict):
+                v = list(v.values())
+            out = []
+            for x in (v if isinstance(v, list) else ([v] if v else [])):
+                out += x if isinstance(x, list) else [x]
+            return [str(x) for x in out if isinstance(x, (str, int, float))]
+        st = _ls(e.get('given_smiles')) + _ls(e.get('starting_smiles'))
+        for fd in (e.get('figure_dicts') or []) if isinstance(e.get('figure_dicts'), list) else []:
+            if isinstance(fd, dict) and fd.get('role') in ('stem', 'problem'):
+                st += [_pyq_reactants(x) for x in _ls(fd.get('smiles')) + _ls(fd.get('smiles_list'))]
+        return (_pyq_skels(st), _pyq_skels(_ls(e.get('key_smiles'))),
+                _pyq_skels(_ls(e.get('option_smiles')) + _ls(e.get('option_text_smiles'))),
+                _pyq_skels(_variant_entry_smiles(e)))
+    except Exception:                                   # noqa: BLE001
+        return {}, {}, {}, {}
+
+
+def bv_pyq_copy(entry, index):
+    """R1.8 — G-PYQ-COPY findings of one question against a past-question index (bv_pyq_index): (a) a shared starting
+    structure AND a shared answer structure, (b) >= PYQ_COPY_MIN_SAME_OPTIONS option structures equal to one past
+    question's option structures, or (c) EVERY structure of a past question that draws two or more (6+ heavy atoms each)
+    reappears in the question. [] = no copy. Never raises."""
+    try:
+        se, ke, oe, ae = _pyq_entry_sets(entry)
+        out = []
+        for p in index or []:
+            if not isinstance(p, dict):
+                continue
+            if set(se) & set(p.get('start') or {}) and set(ke) & set(p.get('answer') or {}):
+                f = (f"G-PYQ-COPY: the starting material and the answer of past question {p.get('id')} are both reused "
+                     f"— write a new substance and reaction (a mock question never repeats a past question's chemistry)")
+                if f not in out:
+                    out.append(f)
+            n = len(set(oe) & set(p.get('options') or {}))
+            if n >= PYQ_COPY_MIN_SAME_OPTIONS:
+                f = f"G-PYQ-COPY: {n} option structures equal to past question {p.get('id')}'s — draw your own options"
+                if f not in out:
+                    out.append(f)
+            pa = set(p.get('all') or {})
+            if len(pa) >= 2 and pa <= set(ae):
+                f = (f"G-PYQ-COPY: all {len(pa)} structures of past question {p.get('id')} are reused — draw different "
+                     f"substances (keep the reasoning, never the structures)")
+                if f not in out:
+                    out.append(f)
+        return out
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def _pyq_variant_similarity(entry, source_text):
+    """R1.8 — the largest Morgan (radius 2, 2048 bits) Tanimoto between a structure of the question and one of its variant
+    source (structures of >= VARIANT_MIN_HEAVY heavy atoms); None without RDKit or structures. Never raises."""
+    try:
+        from rdkit import Chem as _Ch, DataStructs as _DS, RDLogger as _RL
+        from rdkit.Chem import AllChem as _AC
+        _RL.DisableLog('rdApp.*')
+
+        def _fps(sms):
+            out = []
+            for x in sms:
+                m = _Ch.MolFromSmiles(x)
+                if m is not None and m.GetNumHeavyAtoms() >= VARIANT_MIN_HEAVY:
+                    out.append(_AC.GetMorganFingerprintAsBitVect(m, 2, 2048))
+            return out
+        a = _fps(_variant_split(_variant_entry_smiles(entry)))
+        b = _fps(_variant_split(variant_text_structures(source_text)))
+        if not a or not b:
+            return None
+        return max(_DS.TanimotoSimilarity(x, y) for x in a for y in b)
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def bv_pyq_reuse(entry, index, ladder=None):
+    """R1.8 — G-PYQ-REUSE advice lines (at most PYQ_ADVICE_MAX_LINES): a structure of >= PYQ_REUSE_MIN_HEAVY heavy atoms
+    that a past question also draws, or a recorded variant_of whose source (the ladder's writing pool) the question's
+    structures resemble at Tanimoto >= PYQ_VARIANT_SIM_ADVISE. Advice only: never a gate, never a finding. Never
+    raises."""
+    try:
+        e = entry if isinstance(entry, dict) else {}
+        _se, _ke, _oe, ae = _pyq_entry_sets(e)
+        out = []
+        vid = str(e.get('variant_of') or '')
+        ex = ((ladder or {}).get('examples') or {}) if isinstance(ladder, dict) else {}
+        src = ex.get(vid) if vid and isinstance(ex, dict) else None
+        if isinstance(src, dict) and src.get('text'):
+            t = _pyq_variant_similarity(e, src.get('text'))
+            if t is not None and t >= PYQ_VARIANT_SIM_ADVISE:
+                out.append(f"G-PYQ-REUSE (advice, asked once): your structures resemble variant source {vid} "
+                           f"(similarity {t:.2f}) — keep its reasoning, change the substrate further")
+        for p in index or []:
+            if not isinstance(p, dict) or len(out) >= PYQ_ADVICE_MAX_LINES:
+                continue
+            big = sorted(s for s in set(ae) & set(p.get('all') or {}) if int(ae.get(s) or 0) >= PYQ_REUSE_MIN_HEAVY)
+            if big:
+                out.append(f"G-PYQ-REUSE (advice, asked once): structure {big[0][:60]} is also drawn in past question "
+                           f"{p.get('id')} — use a different compound unless this topic needs exactly it")
+        return out[:PYQ_ADVICE_MAX_LINES]
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def bv_pyq_findings(bs, home, entry):
+    """R1.8 — G-PYQ-COPY findings of one question against its exam's whole past-question index (bv_pyq_index). []
+    without an exam code or a profile. Never raises."""
+    try:
+        b = bs if isinstance(bs, dict) else {}
+        exam = b.get('exam_code') or b.get('exam')
+        return bv_pyq_copy(entry, bv_pyq_index(exam, home)) if exam else []
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def bv_pyq_advice(bs, home, ladder, entry):
+    """R1.8 — G-PYQ-REUSE advice lines of one question (bv_pyq_reuse against its exam's index and ladder). Never raises."""
+    try:
+        b = bs if isinstance(bs, dict) else {}
+        exam = b.get('exam_code') or b.get('exam')
+        return bv_pyq_reuse(entry, bv_pyq_index(exam, home) if exam else [], ladder)
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
 def bv_gate_context(bs, home, q, entry, manifest=None, figure_plan=None, granted=None):
     """The per-question gate context of the STEP A2 pre-review (release 2026.11.24 onward): figure granted by the
     paper's figure plan (FG-5), the exam's measured ask form (D1), the planned statement count (RP-2), the slot's
@@ -2970,6 +3199,9 @@ def bv_gate_context(bs, home, q, entry, manifest=None, figure_plan=None, granted
     psp = (b.get('shape_plan') or {}).get(str(q)) if isinstance(b.get('shape_plan'), dict) else None
     # R1.6 (C_PYQ_VARIANT, frozen per paper): no question may reuse a writing-pool past question's structure or option set
     _vf = bv_variant_findings(b, home, e, manifest) if bc.r15_on(b.get('r15_flags'), 'C_PYQ_VARIANT') else []
+    # R1.8 (C_PYQ_CHEM, frozen per paper): no question may repeat ANY past question's chemistry (G-PYQ-COPY, hard)
+    if bc.r15_on(b.get('r15_flags'), 'C_PYQ_CHEM'):
+        _vf = list(_vf) + [x for x in bv_pyq_findings(b, home, e) if x not in _vf]
     return {**({'variant_findings': _vf} if _vf else {}),
             'figure_granted': str(q) in granted,
             'ask_form': afm.get(str(e.get('section') or '')) or afm.get('*'),
@@ -3629,6 +3861,12 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 # R1.6: a copy still open after the pre-review tries enters the ladder too (C_PYQ_VARIANT papers only)
                 _vctx = ({'variant_findings': bv_variant_findings(_bs_bv, home, _e, _man_bv)}
                          if bc.r15_on(_bs_bv.get('r15_flags'), 'C_PYQ_VARIANT') else None)
+                if bc.r15_on(_bs_bv.get('r15_flags'), 'C_PYQ_CHEM'):     # R1.8: a G-PYQ-COPY still open enters it too
+                    _pcf = bv_pyq_findings(_bs_bv, home, _e)
+                    if _pcf:
+                        _vctx = dict(_vctx or {})
+                        _vctx['variant_findings'] = list(_vctx.get('variant_findings') or []) + [
+                            x for x in _pcf if x not in (_vctx.get('variant_findings') or [])]
                 for _hx in [x for x in bc.qg_item_gates(_e, _ans_bv.get(_q), _top0, context=_vctx) if bc.r3_hard_gate(x)]:
                     if 'GATE: ' + _hx not in (_fnd_bv.get(_q) or []):
                         _fnd_bv.setdefault(_q, []).append('GATE: ' + _hx)
@@ -3734,10 +3972,24 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                         _pre_back[_q]['gaps'] = list(_pvm) + list(_pre_back[_q]['gaps'])     # first: never cut at 900
                     else:
                         _pre_back[_q] = {'gaps': list(_pvm), 'try_no': 1, 'of': 1}
+                # R1.8 C_PYQ_CHEM: a text reusing a past question's large structure, or close to its variant source, is
+                # told ONCE per question (own count; advice — never a gate try, never a ladder finding)
+                _ppa = (bv_pyq_advice(_bs_bv, home, _lad_bv, _r['entry'])
+                        if bc.r15_on(_bs_bv.get('r15_flags'), 'C_PYQ_CHEM')
+                        and not (_st_bv.get('prereview_pyq') or {}).get(_q) else [])
+                if _ppa:
+                    _st_bv.setdefault('prereview_pyq', {})[_q] = 1
+                    if _q in _pre_back:                     # rides on the send-back: no extra try is spent
+                        _k18 = len(_pvm) if (_pvm and isinstance(_r['entry'].get('bv'), dict)) else 0
+                        _g18 = list(_pre_back[_q]['gaps'])
+                        _pre_back[_q]['gaps'] = _g18[:_k18] + list(_ppa) + _g18[_k18:]
+                    else:
+                        _pre_back[_q] = {'gaps': list(_ppa), 'try_no': 1, 'of': 1}
                 if _q in _pre_back:
                     try:                                    # R0.5a T5: every pre-review gap text is kept (measurement only)
                         _st_bv.setdefault('prereview_log', {}).setdefault(_q, {}).setdefault(_rk, []).append(
-                            {'try': _pre_back[_q]['try_no'], 'gaps': [str(x)[:600] for x in (_pg or []) + (_pvm or [])]})
+                            {'try': _pre_back[_q]['try_no'], 'gaps': [str(x)[:600] for x in (_pg or []) + (_pvm or [])
+                                                                       + (_ppa or [])]})
                     except Exception as _tle:              # noqa: BLE001
                         _say(f"TELEMETRY: prereview_log not recorded ({type(_tle).__name__})")
         if _r.get('adj_parallel') and _r['action'] == 'rewrite':
@@ -6298,6 +6550,140 @@ def _r17_fa_self_test(check):
           _stm == ['jobs_out'] and _ofm is None and _s2m != 'rewrite' and _im.get('state') in bc.BC_STATES
           and int(_im.get('rung') or 0) == 0
           and _s2m0 == 'rewrite' and _im0.get('rung') == 1)
+
+
+def _r18_fa_self_test(check):
+    """Release 2026.12.26 R1.8 — C_PYQ_CHEM: (1) isotope- and stereo-free skeletons; (2) G-PYQ-COPY catches a shared
+    starting structure WITH a shared answer, or 3+ equal option structures, and passes a shared start alone, a shared
+    answer alone, 2 equal options and small molecules; (3) bv_pyq_index reads the profile (cached, absent = []);
+    (4) G-PYQ-REUSE advice: a shared structure of 10+ heavy atoms, a variant close to its source, at most 2 lines;
+    (5) the gate context carries G-PYQ-COPY only when the paper froze C_PYQ_CHEM, as a HARD gate; (6) STEP A2 shell: a
+    copy is sent back BC_PREREVIEW_TRIES times, then reviewed and rewritten at rung 1 naming G-PYQ-COPY; advice is sent
+    back ONCE and is never a finding; the switch off = R1.7 exactly."""
+    import tempfile as _tf, os as _os, json as _js
+    _lab = '[14CH3]C(=C)C[14CH2]OP(=O)(O)OP(=O)(O)O'
+    check('r18_fa_skeleton_isotope_free', _pyq_skeleton(_lab) is not None
+          and _pyq_skeleton(_lab) == _pyq_skeleton('CC(=C)CCOP(=O)(O)OP(=O)(O)O')
+          and _pyq_skeleton('CC(C)[C@@H]1C[C@@H](C)CC[C@@H]1Cl') == _pyq_skeleton('CC(C)C1CC(C)CCC1Cl')
+          and _pyq_skeleton('CCO') is None and _pyq_skeleton(None) is None and _pyq_skeleton('not a smiles') is None
+          and _pyq_reactants('CCO.CC(C)Cl>[Na+]>CCOC(C)C') == 'CCO.CC(C)Cl' and _pyq_reactants('CCO') == 'CCO')
+    _start, _ans = 'CC(C)[C@@H]1C[C@@H](C)CC[C@@H]1Cl', 'CC(C)C1=CC(C)CCC1'
+    _o = ['CC(C)C1=CC(C)CCC1', 'CC(C)=C1CCC(C)CC1', 'CC1CCC(C(C)C)C(O)C1', 'CC1CCC(C(C)C)C(OC)C1']
+    _idx = [{'id': 'P:Q5', 'start': _pyq_skels([_start]), 'answer': _pyq_skels([_ans]), 'options': _pyq_skels(_o),
+             'all': _pyq_skels([_start, _ans] + _o)}]
+    _copy = {'figure_dicts': [{'smiles': _start + '>>' + _ans, 'role': 'stem'}], 'key_smiles': _ans}
+    _opts3 = {'option_smiles': {'1': _o[0], '2': _o[1], '3': _o[2], '4': 'c1ccccc1CCCC'}}
+    _opts2 = {'option_smiles': {'1': _o[0], '2': _o[1], '3': 'CCCCCCCO', '4': 'c1ccccc1CCCC'}}
+    check('r18_fa_copy_caught', bool(bv_pyq_copy(_copy, _idx)) and bv_pyq_copy(_copy, _idx)[0].startswith('G-PYQ-COPY')
+          and 'P:Q5' in bv_pyq_copy(_copy, _idx)[0]
+          and bool(bv_pyq_copy({'starting_smiles': _start, 'key_smiles': [_ans]}, _idx))
+          and bool(bv_pyq_copy(_opts3, _idx)) and '3 option structures' in bv_pyq_copy(_opts3, _idx)[0])
+    _all2 = {'figure_dicts': [{'smiles': 'CC1CCC(C(C)C)C(O)C1', 'role': 'stem'}, {'smiles': 'CC1CCC(C(C)C)C(=O)C1'}]}
+    _ix2 = [{'id': 'P:Q9', 'start': {}, 'answer': {}, 'options': {},
+             'all': _pyq_skels(['CC1CCC(C(C)C)C(O)C1', 'CC1CCC(C(C)C)C(=O)C1'])},
+            {'id': 'P:Q8', 'start': {}, 'answer': {}, 'options': {}, 'all': _pyq_skels(['CC1CCC(C(C)C)C(O)C1'])}]
+    check('r18_fa_copy_all_structures', len(bv_pyq_copy(_all2, _ix2)) == 1 and 'all 2 structures of past question P:Q9'
+          in bv_pyq_copy(_all2, _ix2)[0]
+          and bv_pyq_copy({'figure_dicts': [{'smiles': 'CC1CCC(C(C)C)C(O)C1'}]}, _ix2) == [])
+    check('r18_fa_not_a_copy', bv_pyq_copy({'starting_smiles': _start, 'key_smiles': 'CCCCCCCCO'}, _idx) == []
+          and bv_pyq_copy({'starting_smiles': 'CCCCCCCCCl', 'key_smiles': _ans}, _idx) == []
+          and bv_pyq_copy(_opts2, _idx) == [] and bv_pyq_copy({'starting_smiles': 'CCO', 'key_smiles': 'CC=O'},
+          [{'id': 'S', 'start': {'CCO': 3}, 'answer': {'CC=O': 3}, 'options': {}, 'all': {}}]) == []
+          and bv_pyq_copy(None, _idx) == [] and bv_pyq_copy(_copy, None) == [] and bv_pyq_copy(_copy, ['junk']) == [])
+    _prof = {'papers': {'P': {'date': '2025-07-28', 'questions': {
+        '5': {'content_objects': [{'role': 'problem', 'kind': 'STRUCTURE', 'canonical': _start + '>>' + _ans}],
+              'answer_smiles': _ans, 'option_smiles': {str(i + 1): x for i, x in enumerate(_o)}},
+        '6': {'content_objects': [], 'answer_smiles': None, 'option_smiles': None}, '7': 'junk'}}, 'bad': 'x'}}
+    with _tf.TemporaryDirectory() as _h:
+        check('r18_fa_index_absent', bv_pyq_index('EX18', _h) == [] and bv_pyq_index(None, _h) == []
+              and bv_pyq_findings({'exam_code': 'EX18'}, _h, _copy) == [] and bv_pyq_findings({}, _h, _copy) == [])
+        _js.dump(_prof, open(_os.path.join(_h, 'EX18_difficulty_profile.json'), 'w'))
+        _ix = bv_pyq_index('EX18', _h)
+        check('r18_fa_index_read', [x['id'] for x in _ix] == ['P:Q5', 'P:Q6'] and _ix[0]['start'] == _pyq_skels([_start])
+              and _ix[0]['answer'] == _pyq_skels([_ans]) and len(_ix[0]['options']) == 4 and _ix[1]['all'] == {}
+              and bv_pyq_index('EX18', _h) is _ix
+              and bool(bv_pyq_findings({'exam_code': 'EX18'}, _h, _copy)))
+        _reuse = {'starting_smiles': _start, 'key_smiles': 'CCCCCCCCO'}
+        _adv = bv_pyq_advice({'exam_code': 'EX18'}, _h, None, _reuse)
+        _lad = {'examples': {'V1': {'scope': 'oc', 'band': 'Hard', 'text': 'Q\n[structure: ' + _start + ']'}}}
+        _var = {'variant_of': 'V1', 'starting_smiles': 'CC(C)[C@@H]1C[C@@H](C)CC[C@@H]1Br', 'key_smiles': 'CCCCCCCCO'}
+        _av = bv_pyq_reuse(_var, [], _lad)
+        check('r18_fa_reuse_advice', len(_adv) == 1 and _adv[0].startswith('G-PYQ-REUSE') and 'P:Q5' in _adv[0]
+              and bv_pyq_reuse({'starting_smiles': 'CCCCCCCCCl', 'key_smiles': 'CCCCCCCCO'}, _ix, None) == []
+              and len(_av) == 1 and 'V1' in _av[0] and 'similarity' in _av[0]
+              and bv_pyq_reuse(dict(_var, variant_of='NOPE'), [], _lad) == []
+              and len(bv_pyq_reuse(dict(_reuse, variant_of='V1', starting_smiles=_start), _ix * 5, _lad)) == PYQ_ADVICE_MAX_LINES
+              and bv_pyq_reuse(None, None, None) == [] and bv_pyq_advice(None, None, None, None) == [])
+        _e = dict(_copy, subtopic_id='oc.mech.add', subject='oc')
+        _on = bv_gate_context({'exam_code': 'EX18', 'r15_flags': {'C_PYQ_CHEM': True}}, _h, '1', _e)
+        _off = bv_gate_context({'exam_code': 'EX18', 'r15_flags': {'C_PYQ_VARIANT': True}}, _h, '1', _e)
+        _g = bc.qg_item_gates(_e, None, True, _on)
+        check('r18_fa_gate_context', any(x.startswith('G-PYQ-COPY') for x in _on.get('variant_findings', []))
+              and 'variant_findings' not in _off
+              and any(x.startswith('G-PYQ-COPY') and bc.r3_hard_gate(x) for x in _g)
+              and 'G-PYQ-COPY' in bc.R3_HARD_GATES and 'C_PYQ_CHEM' in bc.R15_SWITCHES
+              and bc.r15_flags_now().get('C_PYQ_CHEM') is True)
+    _ld = {'examples': {'P1': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.add',
+                               'text': 'Past question one.\n[structure: c1ccc2ccccc2c1CCCC]'}},
+           'anchors': {}, 'scope_of': {'oc': 'oc'}, 'scopes': {'oc': {}}}
+
+    def _shell(flags, entry, tgt='Hard', band='Medium'):
+        _h = _tf.mkdtemp()
+        _js.dump(_ld, open(_os.path.join(_h, 'EX_difficulty_ladder.json'), 'w'))
+        _js.dump(_prof, open(_os.path.join(_h, 'EX_difficulty_profile.json'), 'w'))
+        _cm = {'1': dict({'stem_text': 'Identify the major product formed when the substrate shown reacts with NaOEt in hot '
+                                       'ethanol.', 'option_texts': ['alkene A', 'alkene B', 'ether C', 'alcohol D'],
+                          'subtopic_id': 'oc.mech.add', 'qtype': 'mcq', 'subject': 'oc'}, **entry)}
+        _js.dump({'concept_map': _cm, 'answers': {'1': 1}}, open(_os.path.join(_h, 'EX_M1_answer_key.json'), 'w'))
+        _b = {'exam_code': 'EX', 'batch_plan': [{'batch_id': 1, 'q_start': 1, 'q_end': 1}], 'current_batch': 1,
+              'difficulty_mode': 'ladder', 'difficulty_labels': ['Easy', 'Medium', 'Hard'], 'difficulty_plan_target': {'1': tgt}}
+        if flags is not None:
+            _b['r15_flags'] = flags
+        _js.dump(_b, open(_os.path.join(_h, 'EX_M1_batch_state.json'), 'w'))
+        _st = []
+        for _k in range(5):
+            _r = bv_batch_step('EX', 1, home=_h, echo=False)
+            _st.append(_r.get('status'))
+            if _r.get('status') == 'jobs_out':
+                break
+        for _d in _r.get('jobs') or []:
+            _it = {x['q']: {'band': band, 'answer': 1, 'confidence': 'high', 'assumptions': [], 'single_answer': 'yes',
+                            'leak_or_paraphrase': 'none', 'distractor_existence_and_class': 'ok', 'consistency_and_names': 'ok',
+                            'selectivity_basis': 'clean', 'moves': ['m'], 'decisions': 3, 'rationale': 'r'}
+                   for x in _js.load(open(_os.path.join(_d, 'packet.json')))['items']}
+            _js.dump({'items': _it}, open(_os.path.join(_d, 'result.json'), 'w'))
+        open(_os.path.join(_h, 'EX_M1_bv', 'returned.txt'), 'a').write(
+            '\n'.join(_d + ' REVIEW DONE' for _d in _r.get('jobs') or []) + '\n')
+        _r2 = bv_batch_step('EX', 1, home=_h, echo=False)
+        _bs2 = _js.load(open(_os.path.join(_h, 'EX_M1_batch_state.json')))['bv']
+        return _st, _r2.get('status'), _bs2['items']['1'], _bs2
+    _f17 = {k: v for k, v in bc.r15_flags_now().items() if k != 'C_PYQ_CHEM'}
+    _cp = {'figure_dicts': [{'smiles': _start + '>>' + _ans, 'role': 'stem'}], 'key_smiles': _ans}
+    _st, _s2, _i, _b = _shell(bc.r15_flags_now(), _cp)
+    _rs = ' '.join((_i.get('climb_brief') or {}).get('reasons') or [])
+    check('r18_fa_shell_copy_enters_ladder',
+          _st.count('rewrite') == int(bc.BC_PREREVIEW_TRIES) and _st[-1] == 'jobs_out' and _s2 == 'rewrite'
+          and _i.get('rung') == 1 and 'G-PYQ-COPY' in _rs and 'finding' in ((_i.get('climb_brief') or {}).get('problems') or []))
+    _st0, _s20, _i0, _b0 = _shell(_f17, _cp)
+    check('r18_fa_shell_switch_off_is_r17', 'G-PYQ-COPY' not in ' '.join((_i0.get('climb_brief') or {}).get('reasons') or [])
+          and not (_b0.get('prereview_pyq') or {}) and _st0.count('rewrite') < int(bc.BC_PREREVIEW_TRIES))
+    _ru = {'starting_smiles': _start, 'key_smiles': 'CCCCCCCCO'}
+    _sta, _s2a, _ia, _ba = _shell(bc.r15_flags_now(), _ru, tgt='Medium', band='Medium')
+    _lg = json_dumps_safe(_ba.get('prereview_log'))
+    _sta0, _s2a0, _ia0, _ba0 = _shell(_f17, _ru, tgt='Medium', band='Medium')
+    check('r18_fa_shell_advice_once',
+          _sta == ['rewrite', 'jobs_out'] and (_ba.get('prereview_pyq') or {}).get('1') == 1 and 'G-PYQ-REUSE' in _lg
+          and _s2a != 'rewrite' and 'G-PYQ' not in ' '.join((_ia.get('climb_brief') or {}).get('reasons') or [])
+          and _sta0 == ['jobs_out'] and not (_ba0.get('prereview_pyq') or {}))
+
+
+def json_dumps_safe(x):
+    """R1.8 self-test helper — json text of x ('' when it cannot be dumped). Pure."""
+    try:
+        import json as _js
+        return _js.dumps(x, default=str)
+    except Exception:                                   # noqa: BLE001
+        return ''
 
 
 def _r15c_fa_self_test(check):
@@ -9607,6 +9993,7 @@ def self_test():
     _r15c_fa_self_test(check)                # release 2026.12.23 R1.5c
     _r16_fa_self_test(check)                 # release 2026.12.24 R1.6 (PYQ variant, G-VARIANT-COPY)
     _r17_fa_self_test(check)                 # release 2026.12.25 R1.7 (variant ask once, next source, Medium settle)
+    _r18_fa_self_test(check)                 # release 2026.12.26 R1.8 (C_PYQ_CHEM: G-PYQ-COPY / G-PYQ-REUSE)
     _r132_fa_self_test(check)                # release 2026.12.17 R1.3.2 R2-2 / R2-3 (GAP-2026-12-07-R1.3.2-PLAN rev 2)
     _r133_fa_self_test(check)                # release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN rev 2)
     print(f"SELF-TEST: {passed}/{total} PASS")

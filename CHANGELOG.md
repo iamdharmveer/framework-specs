@@ -1,5 +1,50 @@
 # Changelog
 
+## 2026.12.26 — R1.8: every question checked against EVERY past question's chemistry; stale token totals said at once (owner decision 2026-12-14)
+
+(over release 2026.12.25. blueprint_core v2.29; final_assembly v1.46.0; bootstrap (USAGE STALE NOW);
+Framework_MockTestCreate v8.30. No new HARD STOP, no new loop, no change to the key rule, the three solvers, adjudication,
+the difficulty measurement, rendering, figure proofs, STEP A3 binding, the rung ladder or the two delivered files.
+Orchestrate, DeliveryFooter, SKILL and LEAN_AGENT_DEFS unchanged.)
+
+**Why (R1.7 bench 2026-12-14; R1.5a-R1.7 papers checked against the 358 past questions of the exam's profile).**
+1. G-VARIANT-COPY compares a question only with the ladder's WRITING POOL (37 organic past questions); the other past
+   questions of the profile (101 organic) were never compared. No delivered question of R1.5a-R1.7 is a copy, but R1.7
+   Q15 drew menthol (28-Jul-2025 Q82; also R1.5b Q1, R1.6 Q7) and Q5 sat at similarity 0.57 to its variant source.
+2. The R1.7 run logged worker 1's total 350,256 at six jobs_start events; the run report said "not refreshed" only at the
+   end, so the run's token total stayed a lower bound.
+
+**Change.**
+- C_PYQ_CHEM (frozen per paper in batch_state['r15_flags']; a paper started earlier keeps its record = R1.7 exactly):
+  final_assembly bv_pyq_index reads [ExamCode]_difficulty_profile.json (input tray, then home). G-PYQ-COPY (HARD, in
+  R3_HARD_GATES, same path as G-VARIANT-COPY: pre-review send-back BC_PREREVIEW_TRIES times, then the bounded rung ladder)
+  = a shared starting structure AND a shared answer structure with one past question, 3+ equal option structures, or
+  every structure of a past question that draws two or more (stereo- and isotope-free canonical SMILES, 6+ heavy
+  atoms). On the profile's own 109 structure-bearing past questions, each submitted as a mock question: 0 flagged
+  against any OTHER past question; resubmitted against itself, 89 are caught (the other 20 draw a single structure
+  with text options — the text clone guard and G-PYQ-REUSE are their only cover). G-PYQ-REUSE = advice sent back ONCE per question at
+  PRE-REVIEW (own count; never a gate try, never a ladder finding): a shared structure of 10+ heavy atoms, or a recorded
+  variant whose structures resemble its source at Morgan Tanimoto >= 0.55. Without RDKit the comparison is exact text
+  (never a false copy); without a profile it is dormant.
+- bootstrap C_STALE_NOW: a jobs_start whose worker total repeats the previous one after sub-agents returned prints
+  `USAGE STALE NOW` at once. Report line only.
+
+**Measured on R1.5a-R1.7 (80 delivered texts, the shipped functions, the real profile and ladder).** G-PYQ-COPY would
+have fired 0 times. G-PYQ-REUSE would have asked 1 (R1.5a), 2 (R1.5b), 5 (R1.6) and 3 (R1.7: Q5 variant similarity 0.57,
+Q6 isopentenyl pyrophosphate, Q15 menthol) questions once each.
+
+**Not in this release (owner decisions 2026-12-14, evidence in the R1.8 gap analysis).** Overlapped batches and a shorter
+spec text are separate releases (each needs its own bench). A lighter first read for worker 1 saves about 1% and changes
+the session-class rule; not done. One source per paper and wider variant sources: the writing pool holds 11 Hard organic
+questions for 16 Hard slots and is already read at subtopic-then-topic level; not done. A writing-time level pre-check
+already exists (author packet self-checks, G-SELFCOUNT in mode br1); not duplicated.
+
+**Verified.** Engine self-tests: final_assembly 421/421 (11 new, incl. STEP A2 shell runs: a copy is sent back twice, then
+reviewed and rewritten at rung 1 naming G-PYQ-COPY; advice is sent back once and never becomes a finding; switch off =
+R1.7), blueprint_core 1999/1999 (1 new), bootstrap 169/169 (2 new); every validate.yml step green; the TestCreate read
+is 183 B SMALLER than R1.7's (Create v8.29 entry and the Appendix A v5.11 note moved verbatim to SPEC_HISTORY.md; R1.7 had
+left 33 B of SPEC-READ-GROWTH headroom); RULE_LEDGER.json carries the R1.8 proof (0 lost, 2 moved, 3 changed).
+
 ## 2026.12.25 — R1.7: early drafting starts, no Medium level rewrites, variants on every Hard slot (owner decision 2026-12-13)
 
 (over release 2026.12.24. blueprint_core v2.28; final_assembly v1.45.0; bootstrap (early-write ask);

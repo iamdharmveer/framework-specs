@@ -223,6 +223,45 @@
      "text": "END OF Framework_MockTestOrchestrate v1.21.0"
     }
    ]
+  },
+  {
+   "spec": "Framework_MockTestCreate.md",
+   "release": "2026.12.26 R1.8",
+   "before": "Framework_MockTestCreate v8.29 (release 2026.12.25)",
+   "before_sha256": "d74b03e98b113bc712d56b214b4ed2d5fd8f1695d47bed532fad04f9c59c45e2",
+   "after_sha256": "f5b06ee75a3c58fa1baffc32c73c4713157f90614f90a9d2422893640d75b08d",
+   "entries": [
+    {
+     "sha12": "507740e24fdd",
+     "kind": "changed",
+     "reason": "T-5 convention: the version header moves to v8.30; the v8.29 entry line is moved verbatim to SPEC_HISTORY.md",
+     "text": "Framework_MockTestCreate v8.29 v8.29 — 2026-12-13 — release 2026.12.25 R1.7: variant asked once / next source on a level rewrite;"
+    },
+    {
+     "sha12": "57d55a6255e3",
+     "kind": "changed",
+     "reason": "T-5 convention: header line 2 now names v8.29 as the entry moved (v8.30 header)",
+     "text": "Entry v8.28 moved to SPEC_HISTORY.md."
+    },
+    {
+     "sha12": "98f8a72a72c7",
+     "kind": "moved",
+     "reason": "R1.8 read growth: Appendix A v5.11 history note moved verbatim to SPEC_HISTORY.md",
+     "text": "v5.11 NOTE: Step 6 (MockBlueprint) v1.20+ now AUTO-GENERATES this script as its 6th output file."
+    },
+    {
+     "sha12": "6a89f4f1bf9e",
+     "kind": "moved",
+     "reason": "R1.8 read growth: Appendix A v5.11 history note moved verbatim to SPEC_HISTORY.md",
+     "text": "See Framework_Blueprint.md §13-7A for generation rules, collision handling, upgrade path, and lifecycle."
+    },
+    {
+     "sha12": "25e05e430d2d",
+     "kind": "changed",
+     "reason": "T-5 convention: the END OF line names v8.30",
+     "text": "END OF Framework_MockTestCreate v8.29 The v1.0 → v3.9 version summary that stood here: SPEC_HISTORY.md, section \"Framework_MockTestCreate.md\" (moved verbatim at release 2026.12.18 R1.3.3, T-5)."
+    }
+   ]
   }
  ]
 }

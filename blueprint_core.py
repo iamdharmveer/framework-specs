@@ -42,6 +42,9 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.29 (2026-12-14) — release 2026.12.26 R1.8. NEW frozen switch C_PYQ_CHEM (final_assembly bv_pyq_*): G-PYQ-COPY
+      joins R3_HARD_GATES and qg_item_gates reads it from context 'variant_findings' beside G-VARIANT-COPY. Switch off
+      = v2.28.
     v2.28 (2026-12-13) — release 2026.12.25 R1.7. NEW frozen switches: C_MEDIUM_SETTLE (r15_medium_settle — a level-only
       miss of a 3-band MIDDLE slot settles at rung 0 in bc_apply), C_VARIANT_ALL (ld_variant_source / r15_variant_for
       exclude=; r15_variant_used counts bv['variant_ids']; r15_variant_slot_ids; VARIANT_REWRITE_LINE /
@@ -11582,6 +11585,13 @@ def _r16_self_test(check):
           and qg_item_gates(_e, None, True, {}) == qg_item_gates(_e, None, True, None)
           and not any(x.startswith('G-VARIANT-COPY') for x in qg_item_gates(_e, None, True, {})))
     check('r16_switch_frozen', 'C_PYQ_VARIANT' in R15_SWITCHES and r15_flags_now()['C_PYQ_VARIANT'] is True)
+    # R1.8 C_PYQ_CHEM: G-PYQ-COPY rides the same context key as a HARD gate; G-PYQ-REUSE (advice) never reaches the gates
+    check('r18_pyq_copy_gate_hook_hard', 'G-PYQ-COPY' in R3_HARD_GATES and r3_hard_gate('G-PYQ-COPY: the starting material …')
+          and not r3_hard_gate('G-PYQ-REUSE (advice, asked once): x')
+          and any(x.startswith('G-PYQ-COPY') for x in qg_item_gates(_e, None, True, {'variant_findings': ['G-PYQ-COPY: x']}))
+          and not any('REUSE' in x for x in qg_item_gates(_e, None, True, {'variant_findings': ['G-PYQ-REUSE: x']}))
+          and 'C_PYQ_CHEM' in R15_SWITCHES and r15_flags_now()['C_PYQ_CHEM'] is True
+          and not r15_on({k: True for k in R15_SWITCHES if k != 'C_PYQ_CHEM'}, 'C_PYQ_CHEM') and not r15_on(None, 'C_PYQ_CHEM'))
     check('r16_stimulus_member_gets_none', r15_variant_for(F, lad, 'oc', dict(sl, stimulus=True), L3, R3_MODE_LADDER) is None
           and r15_variant_stimulus({'passage_linked_qs': [3, 4]}, '3') and r15_variant_stimulus({'cloze_linked_qs': ['5']}, 5)
           and r15_variant_stimulus({'stimulus_groups': {'g1': {'qnums': [7, 8]}}}, '8')
@@ -33123,9 +33133,13 @@ C_MEDIUM_SETTLE = True              # R1.7: a level-only miss of the MIDDLE band
 #                                     benches: 28 of 28 Medium slots delivered Easy; their level rewrites lifted 0 of 41)
 C_VARIANT_ALL = True                # R1.7: a top-band first draft offered a variant but recording none is asked once to
 #                                     write from it; a top-band level-only rewrite is written from the NEXT unused source
+C_PYQ_CHEM = True                   # R1.8 (release 2026.12.26): every question against EVERY past question of the exam's
+#                                     difficulty profile — G-PYQ-COPY (same starting + answer structure, 3+ equal option
+#                                     structures, or all of its 2+ structures) is a HARD gate; G-PYQ-REUSE (a shared structure of 10+ heavy atoms, or a
+#                                     variant close to its source) is advice asked ONCE per question (final_assembly)
 R15_SWITCHES = ('C_GATE_SHORT', 'C_WORKER_TURN_LOG', 'C_JOBPACK', 'C_ADJ_WITH_REWRITE', 'C_SETTLE_OR_REVERT',
                 'C_SETTLE_REPAIR', 'C_EARLY_WRITE', 'C_ADJ_GROUP8', 'C_PYQ_VARIANT', 'C_EARLY_TOKEN_ASK',
-                'C_MEDIUM_SETTLE', 'C_VARIANT_ALL')
+                'C_MEDIUM_SETTLE', 'C_VARIANT_ALL', 'C_PYQ_CHEM')
 
 
 def r15_flags_now():
@@ -37073,7 +37087,7 @@ def qg_figure_share(items_by_subject, pyq_share_by_subject):
     return out
 
 
-R3_HARD_GATES = ('G-DEADROW', 'G-NUMERIC-RESOLVE', 'G-OPTION-SPACING', 'D-APPROX-COLLISION', 'G-VARIANT-COPY')   # still failing after the pre-review tries -> a hard finding (rung ladder);
+R3_HARD_GATES = ('G-DEADROW', 'G-NUMERIC-RESOLVE', 'G-OPTION-SPACING', 'D-APPROX-COLLISION', 'G-VARIANT-COPY', 'G-PYQ-COPY')   # still failing after the pre-review tries -> a hard finding (rung ladder);
                                           # every other gate finding is disclosed AMBER, never a rung
 
 
@@ -37155,7 +37169,8 @@ def qg_item_gates(entry, key=None, top_band=False, context=None):
     out += fig_stereo_check(e) + fig_scale_check(ctx.get('figure_specs'))       # release 2026.11.25 (F4)
     # R1.6 (C_PYQ_VARIANT, frozen per paper): a question that reuses a writing-pool past question's structure or option
     # set (final_assembly.bv_variant_copy) — a HARD gate (R3_HARD_GATES): sent back before review, then the rung ladder
-    out += [str(x) for x in (ctx.get('variant_findings') or []) if str(x).startswith('G-VARIANT-COPY')]
+    out += [str(x) for x in (ctx.get('variant_findings') or []) if str(x).startswith(('G-VARIANT-COPY', 'G-PYQ-COPY'))]
+    #       R1.8 (C_PYQ_CHEM): G-PYQ-COPY (final_assembly.bv_pyq_copy, every past question) rides the same context key
     if ctx.get('figure_granted') and not e.get('figure_files') \
             and not isinstance(e.get('bc_fallback'), dict):
         _fdf = [str(d.get('file')) for d in (e.get('figure_dicts') or []) if isinstance(d, dict) and d.get('file')]

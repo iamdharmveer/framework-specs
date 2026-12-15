@@ -2387,6 +2387,22 @@ History moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN
 #              stem_format. No new gate/rule — pure closure.
 ```
 
+Appendix A v5.11 note moved at framework release 2026.12.26 R1.8 (Step 6 has generated the auditor since v1.20).
+
+```
+# v5.11 NOTE: Step 6 (MockBlueprint) v1.20+ now AUTO-GENERATES this script
+# as its 6th output file. Users no longer need to create it manually.
+# See Framework_Blueprint.md §13-7A for generation rules, collision handling,
+# upgrade path, and lifecycle.
+```
+
+Entry v8.29 moved at framework release 2026.12.26 R1.8 (v8.30 supersedes).
+
+```
+# v8.29 — 2026-12-13 — release 2026.12.25 R1.7: variant asked once / next source on a level rewrite; Medium settle.
+#   Entry v8.28 moved to SPEC_HISTORY.md.
+```
+
 Entry v8.28 moved at framework release 2026.12.25 R1.7 (v8.29 supersedes).
 
 ```

@@ -1941,10 +1941,53 @@ def _timing_log_body(args):
             for _ln in jobs_tokens_check(log.get("events") or []):
                 print(_ln)
         elif ev["event"] == "jobs_start":
+            if C_STALE_NOW:                             # R1.8: say it when it happens, not only in the run report
+                _stl = worker_total_stale_now(log.get("events") or [])
+                if _stl:
+                    print(_stl)
             standby_hint(log.get("events") or [])
     except Exception:                                   # noqa: BLE001
         pass
     return 0
+
+
+C_STALE_NOW = True              # R1.8 (release 2026.12.26): a jobs_start whose worker total repeats the previous jobs_start's
+#                                 after sub-agents returned prints one USAGE STALE NOW line at once (R1.7 bench: 350,256 logged
+#                                 at 6 jobs_start events; the run report saw it only at the end). Report line only.
+
+
+def worker_total_stale_now(events):
+    """R1.8 — one line when the NEWEST event is a jobs_start whose worker total equals the previous jobs_start's total of
+    the same worker life with a jobs_return in between (worker_totals_stale's rule, for the event just logged); else
+    None. Pure; never raises."""
+    try:
+        evs = [e for e in (events or []) if isinstance(e, dict)]
+        if not evs or str(evs[-1].get("event") or "") != "jobs_start":
+            return None
+        w = _room_worker_total(evs[-1])
+        if w is None:
+            return None
+        ret, seen_js = False, False                     # ret: a jobs_return since the PREVIOUS jobs_start (any)
+        for e in reversed(evs[:-1]):
+            ev = str(e.get("event") or "")
+            if ev in ("worker_start", "standby_used", "run_start"):
+                return None
+            if ev == "jobs_return" and not seen_js:
+                ret = True
+                continue
+            if ev == "jobs_start":
+                seen_js = True
+                p = _room_worker_total(e)
+                if p is None:
+                    continue                            # the compared total is the newest one logged (as the report)
+                if p == w and ret:
+                    return (f"USAGE STALE NOW: worker total {w:,} repeats the previous jobs_start's after sub-agents "
+                            f"returned — log the total the tool reported for the worker's LAST turn (Orchestrate O2-3; "
+                            f"kept as logged, never a stop)")
+                return None
+        return None
+    except Exception:                                   # noqa: BLE001
+        return None
 
 
 C_TURN_BACKFILL = True          # R1.5c (release 2026.12.23): a worker_turn logged with no total takes the worker total of
@@ -6060,6 +6103,36 @@ def self_test():
     check("r17_standby_reply_never_backfilled",
           not _ok17 and "agents" not in _bf17[-1] and worker_room_estimate(_bf17 + [_js17])[1:3] == (0, 470000)
           and not turn_backfill(_er17, _js17) and "agents" not in _er17[0])
+    # R1.8 C_STALE_NOW: a jobs_start repeating the previous jobs_start's worker total after returns is said at once
+    _sn = [{"event": "run_start"}, {"event": "jobs_start", "agents": [["worker", 350256]]},
+           {"event": "jobs_return", "agents": [["reviewer", 50000]]}, {"event": "jobs_start", "agents": [["worker", 350256]]}]
+    _sn_ok = [{"event": "run_start"}, {"event": "jobs_start", "agents": [["worker", 350256]]},
+              {"event": "jobs_return"}, {"event": "jobs_start", "agents": [["worker", 380000]]}]
+    _sn_noret = [{"event": "run_start"}, {"event": "jobs_start", "agents": [["worker", 350256]]},
+                 {"event": "jobs_start", "agents": [["worker", 350256]]}]
+    _sn_life = [{"event": "jobs_start", "agents": [["worker", 350256]]}, {"event": "jobs_return"},
+                {"event": "standby_used"}, {"event": "jobs_start", "agents": [["worker", 350256]]}]
+    check("r18_stale_now_said_at_once",
+          C_STALE_NOW is True and "USAGE STALE NOW: worker total 350,256" in (worker_total_stale_now(_sn) or "")
+          and worker_total_stale_now(_sn_ok) is None and worker_total_stale_now(_sn_noret) is None
+          and worker_total_stale_now(_sn_life) is None and worker_total_stale_now(_sn[:-1]) is None
+          and worker_total_stale_now(_sn + [{"event": "jobs_return"}]) is None
+          and worker_total_stale_now([{"event": "jobs_start"}]) is None and worker_total_stale_now(None) is None
+          and worker_total_stale_now(["junk", {"event": "jobs_start", "agents": [["worker", "x"]]}]) is None
+          and bool(worker_totals_stale(_sn)))
+    # the same verdict as the run report (worker_totals_stale) on every prefix of these logs
+    _sn_mid = [{"event": "run_start"}, {"event": "jobs_start", "agents": [["worker", 350256]]}, {"event": "jobs_return"},
+               {"event": "jobs_start"}, {"event": "jobs_start", "agents": [["worker", 350256]]}]
+    _sn_two = _sn + [{"event": "jobs_return"}, {"event": "jobs_start", "agents": [["worker", 350256]]}]
+
+    def _rep_n(evs):
+        _l = worker_totals_stale(evs)
+        return int(_l[0].split("USAGE STALE: ")[1].split(" of")[0]) if _l else 0
+    _agree = all((worker_total_stale_now(L[:i]) is not None) == (_rep_n(L[:i]) > _rep_n(L[:i - 1]))
+                 for L in (_sn, _sn_ok, _sn_noret, _sn_life, _sn_mid, _sn_two) for i in range(1, len(L) + 1)
+                 if str(L[i - 1].get("event")) == "jobs_start")
+    check("r18_stale_now_matches_report", _agree and worker_total_stale_now(_sn_mid) is None
+          and worker_total_stale_now(_sn_two) is not None)
     check("r15b_g11_standby_tokens_from_log",
           _early_standby_tokens([{"event": "run_start"}, {"event": "jobs_return", "agents": [["standby", 297758]]}]) == 297758
           and _early_standby_tokens([{"event": "run_start"}]) is None)

@@ -1,6 +1,6 @@
-# Framework_MockTestCreate v8.29
-# v8.29 — 2026-12-13 — release 2026.12.25 R1.7: variant asked once / next source on a level rewrite; Medium settle.
-#   Entry v8.28 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.30
+# v8.30 — 2026-12-14 — release 2026.12.26 R1.8: G-PYQ-COPY / G-PYQ-REUSE (C_PYQ_CHEM).
+#   Entry v8.29 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -5024,6 +5024,7 @@ action: the same paper, the same two files, the same "continue".
            v6.3 / v7.1 (P3, P4) / v7.2 instructions below apply ONLY in mode 'br1'. Do not record author_counts.
            v8.28-29: a packet or climb_brief 'variant_source', or PRE-REVIEW G-VARIANT-MISSING (bv 'variant_offer') =
            write FROM that past question as VARIANT says; record 'variant_of'. G-VARIANT-COPY sends back a copy.
+           v8.30: G-PYQ-COPY (any past question) sends back a copy; G-PYQ-REUSE is advice, asked once.
            Make a top-band question hard with at least one real lever (coupled decisions, a hidden intermediate,
            data to translate, method choice, trap-resistant options) — never by adding rows, statements, species or
            named principles that do not feed one another; three fresh reviewers place it among real past questions
@@ -15725,11 +15726,6 @@ WORKER MODE: the footer goes into the worker's chat block (Framework_MockTestOrc
 # APPENDIX A — AUDIT SCRIPT BOOTSTRAP (GAP-01 permanent fix)
 # ════════════════════════════════════════════════════════════════════════
 #
-# v5.11 NOTE: Step 6 (MockBlueprint) v1.20+ now AUTO-GENERATES this script
-# as its 6th output file. Users no longer need to create it manually.
-# See Framework_Blueprint.md §13-7A for generation rules, collision handling,
-# upgrade path, and lifecycle.
-#
 # CANONICAL AUDITOR — SINGLE SOURCE OF TRUTH (v5.17)
 # ────────────────────────────────────────────────────────────────────────
 #   The canonical auditor is NO LONGER a separate "minimum-viable" script embedded here.
@@ -15859,7 +15855,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.29
+# END OF Framework_MockTestCreate v8.30
 # The v1.0 → v3.9 version summary that stood here: SPEC_HISTORY.md, section "Framework_MockTestCreate.md"
 #   (moved verbatim at release 2026.12.18 R1.3.3, T-5).
 # Total guard gates: 81 (see the §12 catalogue + §17 DoD, current through v5.70; the
