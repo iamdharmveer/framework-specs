@@ -1,6 +1,6 @@
-# Framework_MockTestCreate v8.31
-# v8.31 — 2026-12-15 — release 2026.12.27 R1.9: every band written from a real past question; bands by real share.
-#   Entry v8.30 moved to SPEC_HISTORY.md.
+# Framework_MockTestCreate v8.30
+# v8.30 — 2026-12-14 — release 2026.12.26 R1.8: G-PYQ-COPY / G-PYQ-REUSE (C_PYQ_CHEM).
+#   Entry v8.29 moved to SPEC_HISTORY.md.
 # ════════════════════════════════════════════════════════════════════════
 #
 # VERSION HISTORY:
@@ -3840,18 +3840,6 @@ action: the same paper, the same two files, the same "continue".
           _moved = sum(1 for q in _plan_before if _plan_before[q] != difficulty_plan.get(q))
           print(f"S3-12e: top-band slots placed by measured subtopic share — {_moved} slot(s) moved; "
                 f"band counts unchanged in every section (and in every subject of an F-11 Part)")
-          # v8.31 (R1.9 C_BAND_BY_SHARE, fresh paper only): every band then moves to the slots whose subtopic's real past
-          # questions sit in it most often on the same ladder (bc.band_share_plan — the same sections, counts and qtype
-          # floors; a slot without ladder data never moves). Off = v8.30 exactly.
-          if getattr(bc, 'C_BAND_BY_SHARE', False):
-              _sh19 = bc.ld_band_shares_by_subtopic(globals().get('LADDER'), difficulty_labels)
-              if _sh19:
-                  _pb19 = dict(difficulty_plan)
-                  difficulty_plan = bc.band_share_plan(difficulty_plan, subtopic_by_qnum, _sh19, _qtype_by_q,
-                                                       difficulty_labels, section_of_q=_sec_of_q)
-                  print(f"S3-12e: bands placed by the real share of each band per subtopic — "
-                        f"{sum(1 for q in _pb19 if _pb19[q] != difficulty_plan.get(q))} slot(s) moved; "
-                        f"band counts unchanged in every section")
       else:
           print("S3-12e: hard_share_by_subtopic absent from the blueprint — current band spread kept")
   AXIS2_FORMAT_FLOOR = dict((bp.get('axis2_format_floor_per_paper') or {}).get(str(N)) or {})
@@ -4771,6 +4759,10 @@ action: the same paper, the same two files, the same "continue".
         — this specific mock simply has no figural Qs while others in the series do.
   HS-15a: (v5.13 REVERSE; v5.88 SELF-CORRECTING — LAW F3.4) figural_present is False
         but ≥1 subtopic in this mock has format==FIGURAL. The blueprint flag is wrong.
+        Pre-v5.88 this was described as "reducing early warning"; its ACTUAL cost was
+        that S3-18, S4-5 CHECK 5 AND the S13-4 figure-record commit were skipped, so
+        the paper shipped with no object_types / figure_specs / semantic_objects and
+        every figure gate dormant-green (6 of 21 scoped papers on the reference exam).
         Now: S3-2a derives the flag from the allocation (bc.derive_presence_flags), sets
         figural_present=True in session, prints the correction, and proceeds — S3-18 and
         CHECK 5 run, S13-4 commits on existence regardless (final_assembly v1.10). Still
@@ -5033,8 +5025,6 @@ action: the same paper, the same two files, the same "continue".
            v8.28-29: a packet or climb_brief 'variant_source', or PRE-REVIEW G-VARIANT-MISSING (bv 'variant_offer') =
            write FROM that past question as VARIANT says; record 'variant_of'. G-VARIANT-COPY sends back a copy.
            v8.30: G-PYQ-COPY (any past question) sends back a copy; G-PYQ-REUSE is advice, asked once.
-           v8.31: a slot of ANY band may carry 'variant_source' (C_VARIANT_EVERY_BAND): write it at that source's
-           level, neither easier nor harder, as its VARIANT (R1.9) line says; record 'variant_of'.
            Make a top-band question hard with at least one real lever (coupled decisions, a hidden intermediate,
            data to translate, method choice, trap-resistant options) — never by adding rows, statements, species or
            named principles that do not feed one another; three fresh reviewers place it among real past questions
@@ -5721,6 +5711,8 @@ action: the same paper, the same two files, the same "continue".
   "Mock[N]" ZERO-PADDED to 2 digits for a mock (e.g. Mock01, Mock07, Mock12), else the
   scoped paper_id with "::" collapsed to a single "_" first, then remaining ":" to "_"
   (e.g. TOPIC:Physics::Mechanics:01 → TOPIC_Physics_Mechanics_01 — single underscore).
+  BEHAVIOUR CHANGE from pre-v5.28: single-digit mock filenames were unpadded (Mock1);
+  they are now zero-padded (Mock01) — confirmed with Radheshyam (v5.28 changelog).
 
   Per-batch cumulative: [ExamCode]_[paper_slug]_Q1to[last_q].docx
     (mock e.g. SSC_CGL_TIER1_Mock07_Q1to30.docx; scoped e.g. NEET_SUBJ_Physics_03_Q1to30.docx)
@@ -15863,7 +15855,7 @@ discrimination; Hard integration of >= 2 concepts / data interpretation /
 exception reasoning). Once new-era papers exist, measured NEW-content
 difficulty replaces inheritance (R12/R10 cadence).
 
-# END OF Framework_MockTestCreate v8.31
+# END OF Framework_MockTestCreate v8.30
 # The v1.0 → v3.9 version summary that stood here: SPEC_HISTORY.md, section "Framework_MockTestCreate.md"
 #   (moved verbatim at release 2026.12.18 R1.3.3, T-5).
 # Total guard gates: 81 (see the §12 catalogue + §17 DoD, current through v5.70; the
