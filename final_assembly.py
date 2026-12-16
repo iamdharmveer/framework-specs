@@ -18,6 +18,11 @@ PROVENANCE
     by the old global cap is measured by its settlement batch 'S', which keeps its own round count (self-test
     bv_final_stranded_slot_migrates_and_is_measured — the live SSC_CGL_TIER1 P1 state).
 
+    v1.47.0 — release 2026.12.27 R1.9 (C_SELF_MATCH, frozen per paper): STEP A2 passes self_filter to
+      bc.bv_split_reviewer_result, so a reviewer copy report (D-PARAPHRASE / D-EASIER-THAN-SOURCE) that names the
+      question's OWN rank label is dropped before the findings are counted (R1.8 bench: 14 of 16 copy reports did).
+      Switch off = v1.46.0.
+
     v1.46.0 — release 2026.12.26 R1.8 (C_PYQ_CHEM, frozen per paper): bv_pyq_index / bv_pyq_copy / bv_pyq_reuse /
       bv_pyq_findings / bv_pyq_advice — every question is compared with EVERY past question of the exam's difficulty
       profile (not only the writing pool): G-PYQ-COPY (a shared starting structure AND a shared answer structure, 3+
@@ -3687,7 +3692,8 @@ def bv_batch_step(exam, n, ruler=None, manifest=None, bank=None, op_profile=None
                 _k = int(_role_j.rsplit('_', 1)[-1])
                 _split = bc.bv_split_reviewer_result(_k, _rv, _labs_bv, _j.get('qs'), _j['sha256'],
                                                      {q: (_cm_bv.get(q) or {}).get('figure_dicts') for q in (_j.get('qs') or [])},
-                                                     tasks_by_q=(_j.get('tasks') or {}) if _j.get('r3') else None)
+                                                     tasks_by_q=(_j.get('tasks') or {}) if _j.get('r3') else None,
+                                                     self_filter=bc.r15_on(_bs_bv.get('r15_flags'), 'C_SELF_MATCH'))
                 for _q2, _rr in _split.items():
                     _res_bv.setdefault(_q2, {}).update(_rr)
             continue

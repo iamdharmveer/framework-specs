@@ -141,7 +141,9 @@ LEGACY_CUTS = {
 # paper's own state PROVES the feature is absent (bootstrap _absent_features); unknown -> served (the default is safe).
 FEATURE_SECTIONS = {
     'Framework_MockTestCreate.md': {
-        'figures': ('## S10-7',),
+        # release 2026.12.27 R1.9: the other figure-only top-level sections join S10-7 (drawing, registration,
+        # placement and taxonomy of GENERATED figures; a paper whose state proves it has no figure never uses them)
+        'figures': ('## S10-7', '## S7-NEW-B', '## S7-NEW-B2', '## S8-6', '## S10-6A', '## S10-8', '## S10-8A'),
         # release 2026.12.16 R1.3.1 C1 (R1.3 plan T4): served only when the paper's saved state cannot rule them out
         # (bootstrap._absent_features + Create S3-16 batch_state.features_possible). The S10-4 OMML library is NOT here:
         # G-MATH-RESIDUE is blocking on every paper and its repair is render_mock_text in S10-4.
@@ -936,8 +938,15 @@ def self_test():
     _ff = (_mi.get('feature_ranges') or {}).get('figures') or []
     _rp_nf = _lineset(read_plan(doc, 'Framework_MockTestCreate.md', 'NON-FINAL'))
     _rp_nf_nofig = _lineset(read_plan(doc, 'Framework_MockTestCreate.md', 'NON-FINAL', drop_features=('figures',)))
-    check('t17_feature_cut_is_exactly_S10_7_and_only_on_request',
-          len(_ff) == 1 and _ml17[_ff[0][0] - 1].startswith('## S10-7 ') and _ml17[_ff[0][1]].startswith('## S10-7C')
+    # release 2026.12.27 R1.9: the figure cut is exactly the FEATURE_SECTIONS['figures'] sections (S10-7 plus the six
+    # figure-only sections), each a whole top-level section, S10-7C (domain drawing contract) never among them
+    _fig19 = FEATURE_SECTIONS['Framework_MockTestCreate.md']['figures']
+    check('t19_feature_cut_is_exactly_the_figure_sections_and_only_on_request',
+          len(_ff) == len(_fig19) == 7
+          and sorted(_ml17[a - 1].split(' — ')[0] for a, _b in _ff) == sorted(_fig19)
+          and all(_ml17[b].startswith('#') or not _ml17[b].strip() for _a, b in _ff)    # next section or banner
+          and not any(_ml17[a - 1].startswith('## S10-7C') for a, _b in _ff)
+          and _ml17[[b for a, b in _ff if _ml17[a - 1].startswith('## S10-7 ')][0]].startswith('## S10-7C')
           and _rp_nf - _rp_nf_nofig == _lineset(_ff) - (_lineset(_mi.get('run_block_ranges') or [])
                                                           | _lineset(_mi.get('engine_ranges') or []))
           and _rp_nf_nofig < _rp_nf)

@@ -1,5 +1,51 @@
 # Changelog
 
+## 2026.12.27 — R1.9 (stage 1): Medium and every band written from a real past question; bands placed where the exam's real questions of that band are; false PYQ-copy reports dropped (owner decision 2026-12-15)
+
+(over release 2026.12.26. blueprint_core v2.30; final_assembly v1.47.0; spec_sections (figure-only feature tags);
+Framework_MockTestCreate v8.31. No new HARD STOP, no new loop, no change to the key rule, the three solvers,
+adjudication, the 2-of-3 quorum, the difficulty measurement, rendering, figure proofs, STEP A3 binding, the rung ladder
+or the two delivered files. Orchestrate, DeliveryFooter, SKILL and LEAN_AGENT_DEFS unchanged.)
+
+**Why (R1.8 bench 2026-12-15; R1.5b-R1.8 review folders, answer keys and batch states; the exam's ladder and profile).**
+1. Medium: 36 of 36 Medium slots in 9 benches delivered Easy. The four Medium slots sat on subtopics whose real past
+   questions place Easy on the exam's own ladder (spectroscopy: 0.07 / 0.13 / 0.27) or that have no ranked Medium
+   question; bands were spread by question number only (schedule_place). Hard slots are written from a real past question
+   (C_PYQ_VARIANT, top band only) and reached Hard 15 of 29 times; every other slot 4 of 19.
+2. False copy reports: in R1.8, 14 of 16 D-PARAPHRASE / D-EASIER-THAN-SOURCE reports named the question's OWN entry in
+   the reviewer's ranking list (R1.5b: 5 of 10; R1.6 / R1.7: 0). None was a real copy (Q16's text is in no past paper);
+   one was the only defect behind Q3's second rewrite and one stayed open on Q16 as "a copy of a PYQ".
+
+**Change.**
+- C_SELF_MATCH (frozen per paper): bv_split_reviewer_result drops a D-PARAPHRASE / D-EASIER-THAN-SOURCE report whose
+  evidence names the rank label that maps to the question itself (task map 'ITEM'); a report naming another label, or
+  no label, is kept. Replayed on R1.5b-R1.8: 19 of 28 copy reports dropped (all self-matches); the 9 kept name no label
+  or a T-ref. G-VARIANT-COPY / G-PYQ-COPY are unchanged.
+- C_VARIANT_EVERY_BAND (frozen per paper): r15_variant_for offers a writing-pool source of the slot's OWN band for every
+  band (top band exactly as R1.8); a lower-band packet carries VARIANT_GUIDANCE_LEVEL (keep the source's level, neither
+  easier nor harder; never its wording, structures, numbers or options). The copy gates apply as for top-band variants.
+- C_BAND_BY_SHARE (fresh plans only): Create S3-12e, after band_subtopic_plan, runs band_share_plan — pairwise swaps
+  inside a section that raise the expected on-band count from ld_band_shares_by_subtopic (each subtopic's real ranked
+  questions per band on the exam's ladder, smoothed by 2 pseudo-questions towards its scope's mix). Counts per section,
+  qtype floors and F-11 subject groups are kept; a slot without ladder data never moves. Replayed on R1.8's plan: Medium
+  moves from Q6 / Q8 (biogenesis, carbenes) to Q16 (nomenclature) and Q1 (addition-elimination); Q2 / Q17 stay Medium.
+- spec_sections FEATURE_SECTIONS['figures'] also names S7-NEW-B, S7-NEW-B2, S8-6, S10-6A, S10-8 and S10-8A (figure-only
+  text), so a paper whose saved state proves it has no figure reads about 37,500 B less after its state exists.
+- Two superseded-behaviour notes (HS-15a pre-v5.88, S5 pre-v5.28 filenames) moved verbatim to SPEC_HISTORY.md to keep
+  the TestCreate read inside SPEC-READ-GROWTH (the read is 273 B smaller than R1.8's).
+
+**Measured expectation (one bench).** Medium 0 -> 1 to 2 of 4; Hard about 10 (one top-share slot gives its band to a
+Medium slot); tokens and time: no material change from this stage alone.
+
+**Not in this stage (evidence in the R1.9 plan).** Parallel batch 2 (the time lever) and a shorter rule text are stage 2.
+A text-question values copy check and an exact worker-1 total are stage 2. Dropped after checking the code: a
+first-write level target (r3_author_packet already gives levers and band examples at the first write); Orchestrate PART A
+and footer step cuts (ROLE_CUTS and TRIGGER_CUTS already serve them); an Easy-only-subtopic settle (no slot of this paper
+qualifies: every such subtopic has fewer than 3 ranked questions).
+
+**Verified.** Engine self-tests: blueprint_core 2008/2008 (9 new), final_assembly 421/421, spec_sections 43/43 (t17 figure-cut check updated to the seven figure sections); validate.yml: run 1 caught the stale
+spec_sections t17 check (fixed), run 2 on the final files 23/23 green, check 3 re-ran the fast gates and the four touched engines' self-tests; RULE_LEDGER.json carries the R1.9 proof (0 lost, 4 moved, 4 changed).
+
 ## 2026.12.26 — R1.8: every question checked against EVERY past question's chemistry; stale token totals said at once (owner decision 2026-12-14)
 
 (over release 2026.12.25. blueprint_core v2.29; final_assembly v1.46.0; bootstrap (USAGE STALE NOW);

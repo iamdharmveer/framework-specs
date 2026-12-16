@@ -2387,6 +2387,28 @@ History moved at framework release 2026.12.18 R1.3.3 (GAP-2026-12-08-R1.3.3-PLAN
 #              stem_format. No new gate/rule — pure closure.
 ```
 
+HS-15a pre-v5.88 note and the S5 pre-v5.28 filename note moved at framework release 2026.12.27 R1.9 (both describe
+behaviour that no current release has; the rules they sat beside are unchanged).
+
+```
+        Pre-v5.88 this was described as "reducing early warning"; its ACTUAL cost was
+        that S3-18, S4-5 CHECK 5 AND the S13-4 figure-record commit were skipped, so
+        the paper shipped with no object_types / figure_specs / semantic_objects and
+        every figure gate dormant-green (6 of 21 scoped papers on the reference exam).
+```
+
+```
+  BEHAVIOUR CHANGE from pre-v5.28: single-digit mock filenames were unpadded (Mock1);
+  they are now zero-padded (Mock01) — confirmed with Radheshyam (v5.28 changelog).
+```
+
+Entry v8.30 moved at framework release 2026.12.27 R1.9 (v8.31 supersedes).
+
+```
+# v8.30 — 2026-12-14 — release 2026.12.26 R1.8: G-PYQ-COPY / G-PYQ-REUSE (C_PYQ_CHEM).
+#   Entry v8.29 moved to SPEC_HISTORY.md.
+```
+
 Appendix A v5.11 note moved at framework release 2026.12.26 R1.8 (Step 6 has generated the auditor since v1.20).
 
 ```

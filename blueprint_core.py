@@ -42,6 +42,12 @@ PROVENANCE
       map_difficulty_level ..... RETIRED (GAP-2026-08-27-DIFFICULTY-PROFILE)
 
 VERSION
+    v2.30 (2026-12-15) — release 2026.12.27 R1.9. NEW frozen switches: C_SELF_MATCH (r19_self_label /
+      r19_drop_self_matches; bv_split_reviewer_result(self_filter=) drops a D-PARAPHRASE / D-EASIER-THAN-SOURCE report
+      that names the question's own rank label), C_VARIANT_EVERY_BAND (r15_variant_for offers a writing-pool source of
+      the slot's own band for EVERY band; a lower-band source carries 'band' and r3_author_packet takes it only for a
+      slot of that band, with VARIANT_GUIDANCE_LEVEL; the top band exactly as v2.29), C_BAND_BY_SHARE
+      (ld_band_shares_by_subtopic + band_share_plan, run by Create S3-12e on a fresh plan). Switches off = v2.29.
     v2.29 (2026-12-14) — release 2026.12.26 R1.8. NEW frozen switch C_PYQ_CHEM (final_assembly bv_pyq_*): G-PYQ-COPY
       joins R3_HARD_GATES and qg_item_gates reads it from context 'variant_findings' beside G-VARIANT-COPY. Switch off
       = v2.28.
@@ -654,6 +660,7 @@ __all__ = [
     "closeness_mechanism_tokens", "reagent_names_of", "build_method_lexicon", "method_tier_of",
     "level_vector", "level_model", "level_record", "level_check", "level_model_for_scope",
     "level_bands", "hard_supply_record", "band_subtopic_plan", "mechanism_smiles_check",
+    "ld_band_shares_by_subtopic", "band_share_plan",          # R1.9 C_BAND_BY_SHARE
     "stereo_declaration_locant_check", "reconcile_level", "figural_quota_guard", "quality_rule_of",
     "hard_share_by_subtopic",
     "diff_band_tolerance",
@@ -11525,6 +11532,94 @@ def _r17_self_test(check):
           and 'variant_offer' in VARIANT_MISSING_LINE and len(VARIANT_MISSING_LINE) < 400)
 
 
+def _r19_self_test(check):
+    """Release 2026.12.27 R1.9 — C_SELF_MATCH (a copy report naming the question's own rank label is dropped; any other
+    copy report kept; the split honours the switch), C_VARIANT_EVERY_BAND (every band gets a writing-pool source only
+    with the switch; the top band exactly as R1.6; the lower-band packet line) and C_BAND_BY_SHARE (shares on the
+    ladder; swaps keep counts, sections, qtype floors and fixed slots; nothing without data). Switches off = R1.8."""
+    L3 = ['Easy', 'Medium', 'Hard']
+    _t = {'map': {'A': 'a1', 'E': 'ITEM', 'F': 'a2'}}
+    _own = {'code': 'D-PARAPHRASE', 'severity': 'blocking',
+            'evidence': 'The stem, all four options and the structure are word-for-word the same as past question T5 '
+                        '(rank label E), so this is a copy of a PYQ and not a new item.'}
+    _oth = {'code': 'D-PARAPHRASE', 'evidence': 'Same substrate and options as past question T2 (rank label F).'}
+    _none = {'code': 'D-PARAPHRASE', 'evidence': 'As far as I recall it repeats a past quasi-Favorskii question.'}
+    _ets = {'code': 'D-EASIER-THAN-SOURCE', 'evidence': 'mirrors label E but asks less'}
+    _lk = {'code': 'D-LEAK', 'evidence': 'label E gives it away'}
+    _rec = {'defects': [_own, _oth, _none, _ets, _lk], 'answer': 2}
+    _r, _n = r19_drop_self_matches(_rec, _t)
+    check('r19_self_label', r19_self_label(_t) == 'E' and r19_self_label({'map': {'A': 'ITEM', 'B': 'ITEM'}}) is None
+          and r19_self_label({'map': {'A': 'x'}}) is None and r19_self_label(None) is None and r19_self_label('x') is None)
+    check('r19_self_match_dropped_others_kept', _n == 2 and _r['defects'] == [_oth, _none, _lk]
+          and _rec['defects'] == [_own, _oth, _none, _ets, _lk] and _r['answer'] == 2
+          and r19_drop_self_matches(_rec, None) == (_rec, 0) and r19_drop_self_matches(_rec, {'map': {}}) == (_rec, 0)
+          and r19_drop_self_matches({'defects': [dict(_own, evidence='labels E and F both match')]}, _t)[1] == 0
+          and r19_drop_self_matches({'defects': [dict(_own, evidence='label E and label F')]}, _t)[1] == 0
+          and r19_drop_self_matches({'defects': 'x'}, _t)[1] == 0 and r19_drop_self_matches(None, _t)[1] == 0)
+    _res = {'items': {'1': dict(_rec, ranking=['A', 'E', 'F'], band='Medium', confidence='high', assumptions=[])}}
+    _on = bv_split_reviewer_result(1, _res, L3, ['1'], 'sha', {}, tasks_by_q={'1': _t}, self_filter=True)
+    _off = bv_split_reviewer_result(1, _res, L3, ['1'], 'sha', {}, tasks_by_q={'1': _t})
+    _cd = lambda sp: [d['code'] + ':' + d['evidence'][:10] for d in sp['1']['solver_1']['result'].get('defects') or []]
+    check('r19_split_honours_switch', len(_cd(_on)) == 3 and len(_cd(_off)) == 5
+          and r3_findings([_on['1']['solver_1']['result']] * 2) == r3_findings([{'defects': [_oth, _none, _lk]}] * 2)
+          and not any(x.startswith('D-EASIER-THAN-SOURCE') for x in r3_findings([_on['1']['solver_1']['result']] * 3)))
+    check('r19_switches_frozen', all(k in R15_SWITCHES and r15_flags_now()[k] is True
+                                     for k in ('C_SELF_MATCH', 'C_VARIANT_EVERY_BAND', 'C_BAND_BY_SHARE'))
+          and not r15_on({k: True for k in R15_SWITCHES if k != 'C_SELF_MATCH'}, 'C_SELF_MATCH'))
+    # C_VARIANT_EVERY_BAND
+    lad = {'examples': {'E1': {'scope': 'oc', 'band': 'Easy', 'subtopic_id': 'oc.mech.add', 'text': 'easy one'},
+                        'M1': {'scope': 'oc', 'band': 'Medium', 'subtopic_id': 'oc.mech.add', 'text': 'medium one'},
+                        'H1': {'scope': 'oc', 'band': 'Hard', 'subtopic_id': 'oc.mech.add', 'text': 'hard one'}}}
+    F8 = {k: True for k in R15_SWITCHES if k != 'C_VARIANT_EVERY_BAND'}
+    F9 = {k: True for k in R15_SWITCHES}
+    sl = {'q': '2', 'subtopic_id': 'oc.mech.add', 'ask_format': 'forward_product'}
+    _v = {b: r15_variant_for(F9, lad, 'oc', dict(sl, band=b), L3, R3_MODE_LADDER) for b in L3}
+    check('r19_every_band_gets_its_own_band', _v['Easy']['id'] == 'E1' and _v['Medium']['id'] == 'M1'
+          and _v['Hard']['id'] == 'H1'
+          and r15_variant_for(F8, lad, 'oc', dict(sl, band='Medium'), L3, R3_MODE_LADDER) is None
+          and r15_variant_for(F8, lad, 'oc', dict(sl, band='Hard'), L3, R3_MODE_LADDER) == _v['Hard']
+          and r15_variant_for({'C_VARIANT_EVERY_BAND': True}, lad, 'oc', dict(sl, band='Medium'), L3,
+                              R3_MODE_LADDER) is None
+          and r15_variant_for(F9, lad, 'oc', dict(sl, band='Medium', stimulus=True), L3, R3_MODE_LADDER) is None
+          and r15_variant_for(F9, lad, 'oc', dict(sl, band='Medium'), L3, R3_MODE_LEGACY) is None
+          and r15_variant_for(F9, lad, 'oc', dict(sl, band='Other'), L3, R3_MODE_LADDER) is None)
+    _pk0 = r3_author_packet(dict(sl, band='Medium'), labels=L3)
+    _pkm = r3_author_packet(dict(sl, band='Medium'), labels=L3, variant=_v['Medium'])
+    _pkh = r3_author_packet(dict(sl, band='Hard'), labels=L3, variant=_v['Hard'])
+    check('r19_packet_line_by_band', 'variant_source' not in _pk0
+          and _pkm['variant_source']['id'] == 'M1' and _pkm['guidance'][0].startswith('VARIANT (R1.9)')
+          and "'M1'" in _pkm['guidance'][0] and '<ID>' not in _pkm['guidance'][0]
+          and _pkh['guidance'][0] == VARIANT_GUIDANCE.replace('<ID>', 'H1')
+          and _pkm['guidance'][1:] == _pk0['guidance'])
+    # C_BAND_BY_SHARE
+    ladd = {'schema': LD_SCHEMA, 'labels': L3, 'cuts': [0.4, 0.75], 'status': 'ok', 'anchors': {},
+            'scopes': {'oc': {'positions': {'a1': 0.1, 'a2': 0.2, 'a3': 0.3, 'b1': 0.5, 'b2': 0.6, 'b3': 0.9,
+                                            'c1': 0.8, 'c2': 0.9, 'c3': 0.95},
+                              'subtopic_of': {'a1': 'oc.s', 'a2': 'oc.s', 'a3': 'oc.s', 'b1': 'oc.m', 'b2': 'oc.m',
+                                              'b3': 'oc.m', 'c1': 'oc.h', 'c2': 'oc.h', 'c3': 'oc.h'}}}}
+    sh = ld_band_shares_by_subtopic(ladd, L3)
+    check('r19_shares_on_the_ladder', set(sh) == {'oc.s', 'oc.m', 'oc.h'}
+          and sh['oc.s']['Easy'] > sh['oc.s']['Medium'] and sh['oc.m']['Medium'] > sh['oc.m']['Hard']
+          and sh['oc.h']['Hard'] > sh['oc.h']['Medium'] and all(abs(sum(v.values()) - 1.0) < 1e-3 for v in sh.values())
+          and ld_band_shares_by_subtopic(dict(ladd, cuts=[0.5]), L3) == {} and ld_band_shares_by_subtopic(None) == {}
+          and ld_band_shares_by_subtopic(dict(ladd, status='building'), L3) == {})
+    sub = {1: 'oc.h', 2: 'oc.m', 3: 'oc.s', 4: 'oc.h', 5: 'oc.x'}
+    pl = {1: 'Medium', 2: 'Hard', 3: 'Hard', 4: 'Hard', 5: 'Hard'}
+    got = band_share_plan(pl, sub, sh, {}, L3)
+    _cnt = lambda d: sorted(d.values())
+    check('r19_band_moves_to_its_subtopic', got[1] == 'Hard' and got[2] == 'Medium' and got[5] == 'Hard'
+          and _cnt(got) == _cnt(pl) and pl == {1: 'Medium', 2: 'Hard', 3: 'Hard', 4: 'Hard', 5: 'Hard'})
+    check('r19_band_share_guards',
+          band_share_plan(pl, sub, sh, {}, L3, fixed=['1', '2']) == pl
+          and band_share_plan(pl, sub, sh, {}, L3, section_of_q={1: 'A', 2: 'B', 3: 'B', 4: 'B', 5: 'B'})[1] == 'Medium'
+          and band_share_plan(pl, sub, {}, {}, L3) == pl and band_share_plan(pl, {}, sh, {}, L3) == pl
+          and band_share_plan({}, sub, sh, {}, L3) == {} and band_share_plan(None, sub, sh, {}, L3) == {}
+          and band_share_plan(pl, sub, sh, {}, ['X']) == pl
+          and band_share_plan({1: 'Easy', 2: 'Hard'}, {1: 'oc.h', 2: 'oc.s'}, sh, {1: 'mcq', 2: 'nat'},
+                              ['Easy', 'Medium', 'Hard']) == {1: 'Easy', 2: 'Hard'}
+          if difficulty_min_band('nat', L3) not in (None, 'Easy') else True)
+
+
 def _r16_self_test(check):
     """Release 2026.12.24 R1.6 — C_PYQ_VARIANT: source choice (top band only, subtopic / topic only, writing pool only,
     least used first, deterministic, every switch / mode off path), the packet (byte-identical without a variant), the
@@ -17451,6 +17546,7 @@ PYQ_IMAGE_ANALYSIS:
     _r15b_self_test(check)                   # release 2026.12.22 R1.5b (GAP-2026-12-11 R1.5b/R1.5c rev 3)
     _r16_self_test(check)                    # release 2026.12.24 R1.6 (PYQ variant for top-band slots)
     _r17_self_test(check)                    # release 2026.12.25 R1.7 (Medium settle, variant on every top slot)
+    _r19_self_test(check)                    # release 2026.12.27 R1.9 (self-match filter, every-band variants, bands by share)
     print(f"SELF-TEST: {passed}/{total} PASS")
     if fails:
         print("FAILED: " + ", ".join(fails))
@@ -21731,6 +21827,112 @@ def band_subtopic_plan(plan, subtopic_by_q, hard_share_by_subtopic, qtype_by_q, 
             if sum(1 for q in qs if out[q] == lab) != sum(1 for q in qs if plan[q] == lab):
                 return dict(plan)                           # never change a (per-section) count
     return out
+
+
+R19_SHARE_PRIOR = 2.0       # C_BAND_BY_SHARE: pseudo-count pulling a subtopic with few ranked questions to its scope's mix
+R19_SWAP_MIN_GAIN = 0.05    # C_BAND_BY_SHARE: a swap must raise the expected on-band count by more than this
+
+
+def ld_band_shares_by_subtopic(ladder, labels=None):
+    """R1.9 C_BAND_BY_SHARE — {subtopic_id: {band: share}} on the exam's OWN ladder: the share of the subtopic's ranked
+    past questions (anchors and writing-pool examples, ladder['scopes'][sc]['positions']) in each band (cut lines
+    ladder['cuts']), pulled towards its scope's whole mix by R19_SHARE_PRIOR pseudo-questions (a subtopic with one or two
+    ranked questions is never read as 100% of one band). {} when the ladder is not usable or its cuts do not make
+    len(labels) bands. Pure; never raises."""
+    try:
+        lad = ladder if isinstance(ladder, dict) else {}
+        labs = _qf_labels(labels) or _qf_labels(lad.get('labels'))
+        if validate_ladder(lad) or lad.get('status') != 'ok' or not lad.get('cuts') or not labs:
+            return {}
+        cuts = sorted(float(c) for c in lad['cuts'])
+        if len(cuts) != len(labs) - 1:
+            return {}
+
+        def band_of(p_):
+            return labs[sum(1 for c in cuts if p_ >= c)]
+        anc = lad.get('anchors') if isinstance(lad.get('anchors'), dict) else {}
+        exs = lad.get('examples') if isinstance(lad.get('examples'), dict) else {}
+        out = {}
+        for sc, v in sorted((lad.get('scopes') or {}).items()):
+            if not isinstance(v, dict):
+                continue
+            sof = v.get('subtopic_of') if isinstance(v.get('subtopic_of'), dict) else {}
+            by, mix = {}, {b: 0 for b in labs}
+            for i, p_ in (v.get('positions') or {}).items():
+                if not isinstance(p_, (int, float)) or isinstance(p_, bool):
+                    continue
+                sid = sof.get(i) or (anc.get(i) or {}).get('subtopic_id') or (exs.get(i) or {}).get('subtopic_id')
+                b = band_of(float(p_))
+                mix[b] += 1
+                if sid:
+                    by.setdefault(str(sid), {x: 0 for x in labs})[b] += 1
+            tot = sum(mix.values())
+            if not tot:
+                continue
+            for sid, cnt in by.items():
+                n = sum(cnt.values())
+                out[sid] = {b: round((cnt[b] + R19_SHARE_PRIOR * mix[b] / tot) / (n + R19_SHARE_PRIOR), 4) for b in labs}
+        return out
+    except Exception:                                   # noqa: BLE001
+        return {}
+
+
+def band_share_plan(plan, subtopic_by_q, shares, qtype_by_q, labels, section_of_q=None, fixed=None):
+    """R1.9 C_BAND_BY_SHARE — the plan with each band moved to the slots whose subtopic's REAL past questions sit in
+    that band most often (ld_band_shares_by_subtopic): repeated pairwise swaps inside one section (section_of_q), each
+    raising the expected number of on-band questions (sum over slots of share[subtopic][band]) by more than
+    R19_SWAP_MIN_GAIN, best swap first, until none does. Every band count per section is kept exactly; a swap never
+    gives a slot a band below its qtype floor (difficulty_min_band); slots in `fixed` (the exam's fixed position
+    pattern) never move; a slot whose subtopic has no share is never moved. Bounded (at most one swap per slot pair
+    improvement, n^2 rounds); deterministic; the input plan is returned unchanged when nothing qualifies or a count
+    would change. Pure; never raises."""
+    try:
+        labs = _qf_labels(labels)
+        if not isinstance(plan, dict) or not plan or not 2 <= len(labs) <= 5 or not isinstance(shares, dict):
+            return dict(plan) if isinstance(plan, dict) else {}
+        fx = {str(x) for x in (fixed or [])}
+        sec_map = section_of_q if isinstance(section_of_q, dict) else {}
+
+        def sec_of(q):
+            return str(sec_map.get(q, sec_map.get(str(q), '')))
+
+        def sh(q, b):
+            sid = (subtopic_by_q or {}).get(q, (subtopic_by_q or {}).get(str(q)))
+            row = shares.get(str(sid)) if sid is not None else None
+            return float(row.get(b, 0.0)) if isinstance(row, dict) else None
+
+        def floor_ok(q, b):
+            mb = difficulty_min_band((qtype_by_q or {}).get(q, (qtype_by_q or {}).get(str(q), 'mcq')), labs)
+            return mb is None or mb not in labs or labs.index(b) >= labs.index(mb)
+        out = dict(plan)
+        movable = [q for q in sorted(plan, key=_qkey) if str(q) not in fx and out[q] in labs
+                   and sh(q, out[q]) is not None]
+        for _round in range(len(movable) * len(movable) + 1):
+            best = None
+            for i, a in enumerate(movable):
+                for b_ in movable[i + 1:]:
+                    if sec_of(a) != sec_of(b_) or out[a] == out[b_]:
+                        continue
+                    ba, bb = out[a], out[b_]
+                    if not (floor_ok(a, bb) and floor_ok(b_, ba)):
+                        continue
+                    gain = (sh(a, bb) + sh(b_, ba)) - (sh(a, ba) + sh(b_, bb))
+                    if gain > R19_SWAP_MIN_GAIN and (best is None or gain > best[0] + 1e-12):
+                        best = (gain, a, b_)
+            if best is None:
+                break
+            _g, a, b_ = best
+            out[a], out[b_] = out[b_], out[a]
+        groups = {}
+        for q in plan:
+            groups.setdefault(sec_of(q), []).append(q)
+        for _sec, qs in groups.items():
+            for lab in labs:
+                if sum(1 for q in qs if out[q] == lab) != sum(1 for q in qs if plan[q] == lab):
+                    return dict(plan)                       # never change a (per-section) count
+        return out
+    except Exception:                                   # noqa: BLE001
+        return dict(plan) if isinstance(plan, dict) else {}
 
 
 def mechanism_smiles_check(mechanisms_by_option, option_smiles, key_smiles):
@@ -32692,11 +32894,54 @@ def _bv_reviewer_job(k, qs, needs, entries, anchors_by_q, labels, band_guide=Non
                 'brief': BV_BRIEF_REVIEWER}
 
 
-def bv_split_reviewer_result(k, result, labels, qs=None, sha=None, figure_dicts_by_q=None, tasks_by_q=None):
+R19_SELF_CODES = ('D-PARAPHRASE', 'D-EASIER-THAN-SOURCE')   # the copy codes a reviewer can aim at a rank label
+_R19_LABEL_RE = re.compile(r'\b(?:rank\s+)?label\s+([A-Z])\b')
+
+
+def r19_self_label(task):
+    """R1.9 C_SELF_MATCH — the rank label under which a 'rank' task shows the question ITSELF (task['map'] value
+    'ITEM'), or None. Pure; never raises."""
+    try:
+        m = (task or {}).get('map') if isinstance(task, dict) else None
+        hits = [str(lb) for lb, aid in (m or {}).items() if aid == 'ITEM'] if isinstance(m, dict) else []
+        return hits[0] if len(hits) == 1 else None
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def r19_drop_self_matches(rec, task):
+    """R1.9 C_SELF_MATCH — (record, dropped): a copy of one reviewer record without the D-PARAPHRASE /
+    D-EASIER-THAN-SOURCE defects whose evidence names the rank label that IS the question (r19_self_label): the
+    reviewer compared the question with its own entry in the ranking list (R1.8 bench: 14 of 16 copy reports). A
+    copy report that names another label, or no label, is kept unchanged. The record itself is never mutated.
+    Pure; never raises."""
+    try:
+        r = rec if isinstance(rec, dict) else {}
+        own = r19_self_label(task)
+        ds = r.get('defects')
+        if own is None or not isinstance(ds, list):
+            return r, 0
+        keep, dropped = [], 0
+        for d in ds:
+            if isinstance(d, dict) and str(d.get('code') or '').strip().upper() in R19_SELF_CODES:
+                named = set(_R19_LABEL_RE.findall(str(d.get('evidence') or '')))
+                if named and named <= {own}:
+                    dropped += 1
+                    continue
+            keep.append(d)
+        return (dict(r, defects=keep) if dropped else r), dropped
+    except Exception:                                   # noqa: BLE001
+        return rec, 0
+
+
+def bv_split_reviewer_result(k, result, labels, qs=None, sha=None, figure_dicts_by_q=None, tasks_by_q=None,
+                             self_filter=False):
     """v2.2 — one reviewer's result.json -> {q: {role: {'result', 'sha256', 'context': 'fresh'}}}: grader_k always,
     solver_k for every k <= len(BV_ROLES_SOLVE) (v2.6, R2: all three reviewers are solvers; the solver record carries
     the reviewer's moves and checklist fields), vision_<i>_k per transcribed figure (matched
-    by file name). Only the questions the job carried (qs) are taken. Never raises."""
+    by file name). Only the questions the job carried (qs) are taken. R1.9 self_filter (C_SELF_MATCH, frozen per
+    paper): a copy defect that names the question's own rank label is dropped first (r19_drop_self_matches).
+    Never raises."""
     out = {}
     items = (result or {}).get('items') if isinstance(result, dict) else None
     if not isinstance(items, dict):
@@ -32712,6 +32957,8 @@ def bv_split_reviewer_result(k, result, labels, qs=None, sha=None, figure_dicts_
              else bv_read_result('grader', rec, labels))
         if g is not None:
             row[f'grader_{k}'] = g
+        if self_filter and isinstance(tasks_by_q, dict):
+            rec, _drop = r19_drop_self_matches(rec, (tasks_by_q or {}).get(q))
         if k <= len(BV_ROLES_SOLVE):
             sv = bv_read_result('solver', rec, labels)
             if sv is not None:
@@ -33133,13 +33380,21 @@ C_MEDIUM_SETTLE = True              # R1.7: a level-only miss of the MIDDLE band
 #                                     benches: 28 of 28 Medium slots delivered Easy; their level rewrites lifted 0 of 41)
 C_VARIANT_ALL = True                # R1.7: a top-band first draft offered a variant but recording none is asked once to
 #                                     write from it; a top-band level-only rewrite is written from the NEXT unused source
+C_SELF_MATCH = True                 # R1.9 (release 2026.12.27): a reviewer copy report (D-PARAPHRASE /
+#                                     D-EASIER-THAN-SOURCE) that names the question's OWN rank label is dropped (R1.8 bench:
+#                                     14 of 16 copy reports did; the copy gates still compare every past question)
+C_BAND_BY_SHARE = True              # R1.9: a FRESH plan moves each band to the slots whose subtopic's real past questions
+#                                     sit in it most often (band_share_plan; counts, sections, qtype floors kept)
+C_VARIANT_EVERY_BAND = True         # R1.9: every band of the ladder (not only the top) is written FROM a real past question
+#                                     of its band (R1.6-R1.8 benches: variant top slots 15 of 29 on band, others 4 of 19)
 C_PYQ_CHEM = True                   # R1.8 (release 2026.12.26): every question against EVERY past question of the exam's
 #                                     difficulty profile — G-PYQ-COPY (same starting + answer structure, 3+ equal option
 #                                     structures, or all of its 2+ structures) is a HARD gate; G-PYQ-REUSE (a shared structure of 10+ heavy atoms, or a
 #                                     variant close to its source) is advice asked ONCE per question (final_assembly)
 R15_SWITCHES = ('C_GATE_SHORT', 'C_WORKER_TURN_LOG', 'C_JOBPACK', 'C_ADJ_WITH_REWRITE', 'C_SETTLE_OR_REVERT',
                 'C_SETTLE_REPAIR', 'C_EARLY_WRITE', 'C_ADJ_GROUP8', 'C_PYQ_VARIANT', 'C_EARLY_TOKEN_ASK',
-                'C_MEDIUM_SETTLE', 'C_VARIANT_ALL', 'C_PYQ_CHEM')
+                'C_MEDIUM_SETTLE', 'C_VARIANT_ALL', 'C_PYQ_CHEM', 'C_SELF_MATCH', 'C_VARIANT_EVERY_BAND',
+                'C_BAND_BY_SHARE')
 
 
 def r15_flags_now():
@@ -36289,10 +36544,14 @@ def r3_author_packet(slot, ladder=None, labels=None, mode=None, examples=None, f
         out['notation'] = notation
     # R1.6 (C_PYQ_VARIANT): a top-band slot with a variant source (r15_variant_for) is written FROM that real past
     # question; variant None = the packet exactly as before
-    if top and isinstance(variant, dict) and variant.get('id') and str(variant.get('text') or '').strip():
+    # R1.9 (C_VARIANT_EVERY_BAND): a lower-band slot is offered a source only when that switch is on (r15_variant_for);
+    # its guidance line asks for the source's level, neither harder nor easier
+    if isinstance(variant, dict) and (top or (band is not None and variant.get('band') == band)) \
+            and variant.get('id') and str(variant.get('text') or '').strip():
         out['variant_source'] = {'id': str(variant['id']), 'text': str(variant['text']),
                                  'subtopic_id': variant.get('subtopic_id'), 'ask_format': variant.get('ask_format')}
-        out['guidance'] = [VARIANT_GUIDANCE.replace('<ID>', str(variant['id']))] + list(out['guidance'])
+        out['guidance'] = [(VARIANT_GUIDANCE if top else VARIANT_GUIDANCE_LEVEL).replace('<ID>', str(variant['id']))] \
+            + list(out['guidance'])
     return out
 
 
@@ -36303,6 +36562,16 @@ VARIANT_GUIDANCE = (
     "substance, reagents / conditions, data or scenario so the answer is different, and write your own stem and options "
     "— never reuse its wording, any of its structures or its option set (G-VARIANT-COPY sends a copy back). Keep this "
     "slot's subtopic and planned ask type; prove the key on YOUR question. Record quality 'variant_of': '<ID>'.")
+
+
+VARIANT_GUIDANCE_LEVEL = (
+    "VARIANT (R1.9): write this question FROM the real past question in 'variant_source' (it measured at THIS slot's "
+    "level in the real exam). Keep its level: the same chain of dependent decisions (the same number, not fewer) and a "
+    "substance, data set or scenario of the same complexity — neither easier nor harder. Make it a NEW question: change "
+    "the specific substance, reagents / conditions, data or scenario so the answer is different, and write your own "
+    "stem and options — never reuse its wording, any of its structures, its numbers or its option set (the copy gates "
+    "send a copy back). Keep this slot's subtopic and planned ask type; prove the key on YOUR question. Record quality "
+    "'variant_of': '<ID>'.")
 
 
 def ld_variant_source(ladder, scope, subtopic_id, band, ask_format=None, slot=None, used=None, exclude=None):
@@ -36343,17 +36612,22 @@ def ld_variant_source(ladder, scope, subtopic_id, band, ask_format=None, slot=No
 
 def r15_variant_for(flags, ladder, scope, slot, labels, mode, used=None, exclude=None):
     """R1.6 — the variant source for one slot ({'q', 'band', 'subtopic_id', 'ask_format' / 'shape'}) of a paper whose
-    FROZEN flags have C_PYQ_VARIANT on: top band only, ladder / counted mode only (never 'br1'), else None. Pure."""
+    FROZEN flags have C_PYQ_VARIANT on: top band only (R1.9: every band when C_VARIANT_EVERY_BAND is also on), ladder /
+    counted mode only (never 'br1'), else None. Pure."""
     try:
         s = slot if isinstance(slot, dict) else {}
         labs = _dl_labels(labels)
         if s.get('stimulus'):                           # a passage / stimulus member is written with its set (today)
             return None
-        if not r15_on(flags, 'C_PYQ_VARIANT') or not labs or s.get('band') != labs[-1] or not scope \
+        # R1.9 C_VARIANT_EVERY_BAND (frozen per paper): every band of the ladder, not only the top band
+        _bands = labs if r15_on(flags, 'C_VARIANT_EVERY_BAND') else labs[-1:]
+        if not r15_on(flags, 'C_PYQ_VARIANT') or not labs or s.get('band') not in _bands or not scope \
                 or str(mode or '') not in (R3_MODE_LADDER, R3_MODE_COUNTED):
             return None
-        return ld_variant_source(ladder, scope, s.get('subtopic_id'), s.get('band'),
-                                 s.get('ask_format') or s.get('shape'), s.get('q'), used, exclude)
+        src = ld_variant_source(ladder, scope, s.get('subtopic_id'), s.get('band'),
+                                s.get('ask_format') or s.get('shape'), s.get('q'), used, exclude)
+        # R1.9: a lower-band source carries its band, so the packet takes it only for a slot of that band
+        return dict(src, band=s.get('band')) if (src and s.get('band') != labs[-1]) else src
     except Exception:                                   # noqa: BLE001
         return None
 
