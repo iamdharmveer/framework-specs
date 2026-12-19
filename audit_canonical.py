@@ -15,6 +15,9 @@
 # section_rules.md / subtopic_manifest.json / registry.json. The SAME script
 # audits any exam with valid Step 0/1/2 outputs.
 #
+# v2.55 — 2026-12-19 — GAP-2026-12-19-TABLE-PICTURE-ID-REUSE (release 2026.12.28): block_image_paras de-duplicates on
+#   the paragraph ELEMENT, not on id(). Freed lxml proxies let addresses repeat, so pictures in table cells were skipped
+#   at random: item_hash of an unchanged match-table question differed between runs and STEP A3 refused it. No new gate.
 # v2.54 — 2026-12-11 — GAP-2026-12-11-RPAR-HASH-IMAGES (release 2026.12.21): LAW-HASH-1 ONE-HASH-PRODUCER. NEW
 #   _media_scan (gate_zip's pure archive scan; gate_zip unchanged in result), load_blocks, item_hashes_of,
 #   block_item_hashes, block_hash_and_reading, block_text_only_hash (heal proof only). The CLI's --item-hashes now
@@ -632,16 +635,18 @@ def block_image_paras(b):
     paragraphs inside its tables. Figural options are placed one-per-paragraph
     (S10-8), but a DI chart or a figure/option fusion table puts drawings inside
     table cells, and a block-level paras scan would miss those entirely."""
+    # v2.55: the set holds the ELEMENTS, never their id(). An lxml proxy nothing references is freed and its
+    # address reused, so an id()-keyed set skipped table-cell pictures at random (item_hash changed between runs).
     seen = set()
     for p in b.paras:
-        if id(p._element) not in seen:
-            seen.add(id(p._element)); yield p
+        if p._element not in seen:
+            seen.add(p._element); yield p
     for t in b.tables:
         for row in t.rows:
             for cell in row.cells:
                 for p in cell.paragraphs:
-                    if id(p._element) not in seen:
-                        seen.add(id(p._element)); yield p
+                    if p._element not in seen:
+                        seen.add(p._element); yield p
 
 
 def extract_media(docx_path, media_map):
@@ -7894,7 +7899,7 @@ def gate_cert(src, args):
 # cert_contract before writing). Readers: gate_cert / gate_cert_late (S13-4c). A new quality_status prefix MUST be
 # added to QUALITY_STATUS_PREFIXES and CERT_OUTCOME in the same release, with a writer->reader round-trip self-test
 # naming it (CI gate CERT-CONTRACT, mock_sync_audit MS-CERT).
-AUDITOR_ID = 'audit_canonical v2.54'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
+AUDITOR_ID = 'audit_canonical v2.55'               # == the newest '# vX.YY' header line (self-test CERTGAP-25)
 CERT_SCHEMAS = (2, 3)                              # 2: v2.35-v2.43 writers (still read); 3: v2.44+
 QUALITY_STATUS_PREFIXES = ('CERTIFIED', 'UNRESOLVED', 'DISCLOSED', 'ESCALATED')
 # The certificate outcome of each stamp prefix: 'none' (no accepted finding), 'uncertified' (uncertified_items ->
@@ -16396,6 +16401,24 @@ def self_test():
     finally:
         globals()['para_text'] = _pt0
     _reset()
+
+    # ---- v2.55 — GAP-2026-12-19-TABLE-PICTURE-ID-REUSE: every table-cell picture is seen, on every load ----
+    def _tpir_counts(merged):
+        from types import SimpleNamespace as _NS
+        _d = Document(); _tb = _d.add_table(rows=20, cols=2)
+        for _r in range(20):
+            if merged:
+                _tb.cell(_r, 0).merge(_tb.cell(_r, 1))
+            for _c in range(1 if merged else 2):
+                _tb.cell(_r, _c).paragraphs[0].add_run().add_picture(io.BytesIO(_png_bytes()), width=Inches(0.3))
+        _buf = io.BytesIO(); _d.save(_buf); _got = set()
+        for _i in range(5):
+            _doc = Document(io.BytesIO(_buf.getvalue()))
+            _got.add(sum(len(para_images_ext(_p))
+                         for _p in block_image_paras(_NS(paras=[], tables=[_doc.tables[0]]))))
+        return _got
+    check('v255 TABLE-PICTURE-ID-REUSE: all 40 table-cell pictures counted on every load', _tpir_counts(False) == {40})
+    check('v255 TABLE-PICTURE-ID-REUSE: a merged cell is still counted once', _tpir_counts(True) == {20})
 
     print(f'SELF-TEST: {passed}/{total} PASS' if passed == total
           else f'SELF-TEST: {passed}/{total} PASS  (FAILURES: {fails})')

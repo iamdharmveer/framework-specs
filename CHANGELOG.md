@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026.12.28 — table-cell pictures are counted the same way on every run (GAP-2026-12-19-TABLE-PICTURE-ID-REUSE)
+
+(over commit 4f2604f, the tree of release 2026.12.26. audit_canonical v2.55. No spec, gate, rule, route or other engine changes.)
+
+**Why (CSIR_NET_CHEMICALSCIENCES M13, 2026-12-19).** STEP A3 refused Q36, a batch 4 match-table question with 4 pictures in
+its List-I cells, although its text and pictures were unchanged. audit_canonical.block_image_paras de-duplicated paragraphs
+on id(p._element) without keeping the element. lxml frees a proxy nothing references and reuses its address, so a later
+table-cell paragraph could look already seen and its picture was skipped. The count (3, sometimes 2, of 4) and so the
+item_hash differed between runs on the same file. No worker repair can settle that.
+
+**Change.** The set holds the elements themselves. Merged cells are still counted once.
+
+**Effect on a paper in progress.** The item_hash of a question with pictures in TABLE CELLS can change once, to the value
+that covers all its pictures; its binding must be recorded again. Questions without table-cell pictures are unaffected.
+
+**Verified.** audit_canonical --self-test 746/746 (2 new; both FAIL on the v2.54 function).
+
 ## 2026.12.26 — R1.8: every question checked against EVERY past question's chemistry; stale token totals said at once (owner decision 2026-12-14)
 
 (over release 2026.12.25. blueprint_core v2.29; final_assembly v1.46.0; bootstrap (USAGE STALE NOW);

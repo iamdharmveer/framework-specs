@@ -198,9 +198,9 @@
     },
     "audit_canonical.py": {
       "end_sentinel": "    main()",
-      "lines": 16557,
-      "sha256": "7eb30dbe26a26af0b4dc89529b29a270903ebedd90a3268fef9e2b4de64412c8",
-      "size_bytes": 1015480,
+      "lines": 16580,
+      "sha256": "62829b2a1188aa96d63babc4a15a36e277abca46423bcc6243f281325042a9da",
+      "size_bytes": 1017109,
       "version_header": "#!/usr/bin/env python3"
     },
     "audit_deep.py": {
